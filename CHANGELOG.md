@@ -15,6 +15,7 @@ Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGE
 - `/restart` outside the background service now points Windows users to `install_service_windows.bat` instead of the Mac-only `./install_service.sh`.
 - `debug_session.py` no longer adds fake reply timings to your real `logs/metrics.jsonl`.
 - The phone GPS server no longer publishes the automatic `/docs`, `/redoc` and `/openapi.json` pages (they were reachable through the public tunnel and showed an old version number).
+- `requirements.txt` now asks for anthropic 0.77.0 or newer. Older versions that the file used to allow make every chat reply fail; if you set NineS up before, run `pip install -r requirements.txt` again to upgrade.
 
 ## 1.6.0
 - Many trips per traveler, countdown heads-ups, day-by-day planning on request, and "elsewhere mode" for places the phone is not in. See `docs/CHANGES_1.6.0.md`.
