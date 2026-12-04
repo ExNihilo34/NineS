@@ -9,9 +9,9 @@ installing 1.5.1 brings both. Nothing about trips, the journal, memory, privacy 
 ## What changed
 1. `services/roundtable.py` (#break_room): the shared revision 3. Smith is in `AGENTS`, so a `Smith=<bot id>`
    entry on AGENT_PEERS is kept and NineS hears Smith's bot; "all five" joined the everyone words; `fixes` joined
-   the command words. sha256 0f29d863509b66c7c29896a7cac1027d677e19cbadb26fb32241e94ac789269c.
+   the command words. sha256 13cf71ac80e91be1a3303a9e97641b08ce72cfce946be6b5408fc4b53ce6870c (public copy).
 2. `services/partners.py` (#meeting_room): the shared revision 3. Smith takes the seventh seat; Smith does not
-   trade and has no settings in the room. sha256 40dfc1c98c55d7d65bee0d7f4361c997a912a0cbf4c5125657fb83073fca0f5e.
+   trade and has no settings in the room. sha256 95904634423077f270a8b5edbc3049523a5ca3d934d6ab9366327ffad37a89f8 (public copy).
 3. `tools/install_v151.py` (from 1.5.0's `install_v150.py`) and `tools/smith_peer.py` (new): the installer stops
    before changing anything when Smith's bot is not set up (setup_rooms_smith.bat), adds `Smith=<id>` at the end of
    AGENT_PEERS in the home `.env` (only that line; a zip of `.env` is written first; nothing of it is printed),

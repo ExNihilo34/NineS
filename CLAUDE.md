@@ -1,5 +1,9 @@
 # NineS — operations runbook for Claude
 
+> These are the author's own notes for running NineS on the author's PC. The other agents named here (Zapp,
+> Key, Meowth, Morpheus, Smith, Claudia) are private and not in this repo. In your own copy, the copy-to-the-
+> other-agents steps do not apply: leave AGENTS_CHANNEL_ID / AGENT_PEERS blank and set NINES_MEETING_ROOM=0.
+
 NineS is Owner's AI travel companion: a discord.py bot (posts to #nines on the "Agents" server)
 plus a FastAPI phone-GPS server on port 8765, exposed at your Tailscale Funnel address (https://<your-pc>.<your-tailnet>.ts.net)
 through Tailscale Funnel. It runs on this Windows PC as the hidden scheduled task
@@ -60,7 +64,7 @@ proposals are not. A new chat path that calls the model must do the same allow /
 runs the file lives in `data\fleet_rehearsal\`, never in `C:\AI Agent\fleet`.
 
 ## The meeting room (1.5.0)
-`services\partners.py` (REVISION 3 since 1.5.1, sha256 40dfc1c9...0f5e; Smith has the seventh seat) is one identical file in Zapp, Meowth, Morpheus, NineS and Smith;
+`services\partners.py` (REVISION 3 since 1.5.1, sha256 95904634...89f8 for this public copy; Smith has the seventh seat) is one identical file in Zapp, Meowth, Morpheus, NineS and Smith;
 its hash is pinned in each agent's tests, so change it in one place, copy it to the others and run every suite.
 The room is files in `C:\AI Agent\fleet\partners\`; Discord `#meeting_room` only shows the talk. NineS's glue is
 `services\meeting.py` (desk, model call as "peer" through `ChatBudget`, posts) plus `_start_meeting_room`,

@@ -24,7 +24,7 @@ from services import llm, meeting, partners
 from services.fleet_budget import FleetBudget
 from services.fleet_gate import ChatBudget
 
-PARTNERS_SHA256 = "95904634423077f270a8b5edbc3049523a5ca3d934d6ab9366327ffad37a89f8"   # public copy of REVISION 3: owner's name replaced by "Owner" (private fleet copy: 40dfc1c9...0f5e)
+PARTNERS_SHA256 = "95904634423077f270a8b5edbc3049523a5ca3d934d6ab9366327ffad37a89f8"   # public copy of REVISION 3: owner's name replaced by "Owner"
 ROOT = Path(__file__).resolve().parents[2]
 
 
