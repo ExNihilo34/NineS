@@ -14,6 +14,7 @@ Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGE
 - NineS no longer renames your Discord bot to "NineS" on every start; only a bot still called "9S" (the old name) is renamed.
 - `/restart` outside the background service now points Windows users to `install_service_windows.bat` instead of the Mac-only `./install_service.sh`.
 - `debug_session.py` no longer adds fake reply timings to your real `logs/metrics.jsonl`.
+- The phone GPS server no longer publishes the automatic `/docs`, `/redoc` and `/openapi.json` pages (they were reachable through the public tunnel and showed an old version number).
 
 ## 1.6.0
 - Many trips per traveler, countdown heads-ups, day-by-day planning on request, and "elsewhere mode" for places the phone is not in. See `docs/CHANGES_1.6.0.md`.

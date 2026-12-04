@@ -183,3 +183,18 @@ def test_a_command_that_fails_before_answering_says_so_privately():
     error = discord.app_commands.AppCommandError("boom")
     asyncio.run(bot_module.OwnerOnlyTree.on_error(MagicMock(), inter, error))
     inter.response.send_message.assert_awaited_once_with(bot_module.OOPS, ephemeral=True)
+
+
+# =========================================================================== the public tracker server
+def test_the_tracker_server_publishes_no_api_docs(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from services.storage import CompanionStorage
+    from web.server import create_tracker_app
+
+    cfg = SimpleNamespace(tracker_secret_token="a-long-enough-test-secret-0123456789", discord_default_user_id=None)
+    app = create_tracker_app(cfg, CompanionStorage(tmp_path / "t.db"), MagicMock(), MagicMock())
+    client = TestClient(app)
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404, path
+    assert client.get("/health").json() == {"ok": True}
