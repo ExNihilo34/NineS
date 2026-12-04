@@ -8,6 +8,7 @@ Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGE
 - Safer start-up: NineS now refuses to start (with a plain explanation) when `DISCORD_DEFAULT_USER_ID` is blank, instead of answering anyone who can reach the bot. Existing setups that already list your user ID are not affected.
 - `DISCORD_TOKEN` now works as another name for `DISCORD_BOT_TOKEN`, as the docs already said (before, NineS started without Discord).
 - A blank number in `.env` (for example `LOCATION_HISTORY_DAYS=`) now means "use the default" instead of crashing; a value that is not a number stops start-up with a plain message.
+- With `HOME_LAT` / `HOME_LON` left blank, NineS no longer thinks you are always out of town (it used to measure from the 0,0 point in the Atlantic and post daily briefs). It now logs a reminder at start-up to set your home.
 
 ## 1.6.0
 - Many trips per traveler, countdown heads-ups, day-by-day planning on request, and "elsewhere mode" for places the phone is not in. See `docs/CHANGES_1.6.0.md`.

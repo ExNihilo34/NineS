@@ -82,9 +82,15 @@ def miles_from_home(lat: float, lon: float, cfg: "Config") -> float:
     return meters_to_miles(haversine_meters(lat, lon, cfg.home_lat, cfg.home_lon))
 
 
+def home_is_set(cfg: "Config") -> bool:
+    """False while HOME_LAT/HOME_LON are blank (both 0.0, the default)."""
+    return bool(getattr(cfg, "home_lat", 0.0) or getattr(cfg, "home_lon", 0.0))
+
+
 def is_away_from_home(lat: float | None, lon: float | None, cfg: "Config") -> bool:
-    """True when the phone is further than AWAY_DISTANCE_MILES from home (HOME_LAT/HOME_LON)."""
-    if lat is None or lon is None or (lat == 0.0 and lon == 0.0):
+    """True when the phone is further than AWAY_DISTANCE_MILES from home (HOME_LAT/HOME_LON).
+    Always False while home is not set: measuring from 0,0 would make every place look "away"."""
+    if lat is None or lon is None or (lat == 0.0 and lon == 0.0) or not home_is_set(cfg):
         return False
     return miles_from_home(lat, lon, cfg) >= cfg.away_distance_miles
 

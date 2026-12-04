@@ -556,6 +556,12 @@ async def run_debug_suite() -> int:
                 and is_away_from_home(35.6595, 139.7004, home_cfg)
                 and is_away_from_home(50.8225, -0.1372, home_cfg),
             )
+            no_home_cfg = dataclasses.replace(test_cfg, home_lat=0.0, home_lon=0.0)
+            report.check(
+                "With HOME_LAT/HOME_LON blank nowhere counts as away (no out-of-town posts)",
+                not is_away_from_home(47.6062, -122.3321, no_home_cfg)
+                and not is_away_from_home(35.6595, 139.7004, no_home_cfg),
+            )
             scrubbed = redact("key sk-ant-api03-abcdefghijklmnop token=abc123def at 47.60621,-122.33207")
             report.check(
                 "Proposal evidence redacts API keys, tokens and exact coordinates",

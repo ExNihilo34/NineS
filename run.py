@@ -100,7 +100,7 @@ try:
     from services.location import LocationService
     from services.proposals import ProposalWriter
     from services.storage import CompanionStorage
-    from services.updates import UpdateScheduler
+    from services.updates import UpdateScheduler, home_is_set
     from services.weather_currency import WeatherAndCurrencyService
     from web.server import create_tracker_app
 except Exception:
@@ -196,6 +196,11 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
     except ConfigError as exc:
         logger.error("%s", exc)
         sys.exit(1)
+    if not home_is_set(cfg):
+        logger.warning(
+            "HOME_LAT / HOME_LON are not set in .env, so NineS can't tell when you're away from home: "
+            "the out-of-town note, morning briefs and evening digests stay off until you set them."
+        )
 
     storage = CompanionStorage(cfg.db_path)
     await storage.init_db()
