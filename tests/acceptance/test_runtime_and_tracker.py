@@ -56,6 +56,8 @@ def _run_module(
         value for value in (str(guard), project_root, existing_path) if value
     )
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    # As setup_and_test.bat runs it: never read the repo's .env or start the real bot (database, port 8765).
+    environment["TRIUMVIRATE_SANDBOX"] = "1"
     if extra_env:
         environment.update(extra_env)
 

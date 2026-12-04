@@ -50,6 +50,8 @@ def _run(tmp_path: Path, *arguments: str, env: dict[str, str] | None = None):
         for part in (str(guard), str(Path(__file__).resolve().parents[2]), process_env.get("PYTHONPATH", ""))
         if part
     )
+    # As setup_and_test.bat runs it: never read the repo's .env or start the real bot (database, port 8765).
+    process_env["TRIUMVIRATE_SANDBOX"] = "1"
     if env:
         process_env.update(env)
     return subprocess.run(
