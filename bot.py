@@ -20,7 +20,7 @@ from discord.ext import commands
 import nines
 from config import Config
 from services.agent import TravelCompanionAgent
-from services.location import LocationService, extract_coordinates_from_text
+from services.location import LocationService, extract_shared_location
 from services.fleet_gate import OWNER, PEER
 from services.llm import usage_scope
 from services import meeting as meeting_room
@@ -196,6 +196,19 @@ class OwnerOnlyTree(app_commands.CommandTree):
                 await interaction.response.send_message("🛰️ Use NineS's commands in #nines.", ephemeral=True)
             return False
         return True
+
+    async def on_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError) -> None:
+        """A slash command that fails without its own @guarded wrapper still answers, instead of leaving
+        "NineS is thinking..." up forever (discord.py's default only logs)."""
+        name = interaction.command.qualified_name if interaction.command is not None else "?"
+        logger.error("/%s failed", name, exc_info=error)
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(OOPS)
+            else:
+                await interaction.response.send_message(OOPS, ephemeral=True)
+        except Exception:
+            logger.debug("Could not report that /%s failed", name, exc_info=True)
 
 
 PRESENCE = "the map"            # Discord shows "Watching the map" next to NineS (Zapp: the markets, Key: the kitchen)
@@ -640,23 +653,28 @@ class TravelCompanionBot(commands.Bot):
         )
         started_at = time.time()
         async with reply_channel.typing():
-            coords = extract_coordinates_from_text(content)
+            # Only a map link, or a message that is just "lat, lon", moves the stored location.
+            coords = extract_shared_location(content)
             if coords:
-                geo = await self.location_service.reverse_geocode(coords[0], coords[1])
-                await self.storage.upsert_location(
-                    user_id=message.author.id,
-                    latitude=coords[0],
-                    longitude=coords[1],
-                    neighborhood=geo.neighborhood,
-                    city=geo.city,
-                    region=geo.region,
-                    country=geo.country,
-                    country_code=geo.country_code,
-                    formatted_address=geo.formatted_address,
-                    source="discord_link",
-                    dwell_minutes_threshold=self.cfg.dwell_minutes,
-                    dwell_radius_meters=self.cfg.dwell_radius_meters,
-                )
+                try:
+                    geo = await self.location_service.reverse_geocode(coords[0], coords[1])
+                    await self.storage.upsert_location(
+                        user_id=message.author.id,
+                        latitude=coords[0],
+                        longitude=coords[1],
+                        neighborhood=geo.neighborhood,
+                        city=geo.city,
+                        region=geo.region,
+                        country=geo.country,
+                        country_code=geo.country_code,
+                        formatted_address=geo.formatted_address,
+                        source="discord_link",
+                        dwell_minutes_threshold=self.cfg.dwell_minutes,
+                        dwell_radius_meters=self.cfg.dwell_radius_meters,
+                    )
+                except Exception as exc:
+                    # The map service being down must not swallow the answer: reply anyway.
+                    logger.warning("Could not look up the shared location; answering anyway: %s", exc)
 
             try:
                 reply = await self.agent.ask(
