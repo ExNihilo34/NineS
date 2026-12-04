@@ -19,6 +19,16 @@ Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGE
 - Windows: the restart, install, uninstall and rename scripts now stop only this NineS folder's own Python and restart loop. Before, they force-closed every Python program on the PC started as `run.py` (for example another bot).
 - macOS/Linux: the shared chat budget and the meeting room files now live in `data/fleet` inside the NineS folder (or wherever `FLEET_BUDGET_DIR` points), instead of a folder literally named `C:\AI Agent\fleet` in the current directory. Windows is unchanged.
 - GitHub now runs the test suite on every push and pull request (new "Tests" workflow, Python 3.12). The secret scan moved to current action versions that run on Node 24.
+- `debug_session.py` now accepts an Anthropic key or a Gemini key; before, it reported a setup with only an Anthropic key as missing a key.
+- README, SECURITY.md, `.env.example` and USER_GUIDE.txt were corrected:
+  - The privacy note now says plainly what leaves your computer: your chats, position, address and journal notes go to the AI provider, and your coordinates go to map and weather services.
+  - Setup now asks for your Discord user ID and NineS's channel ID, to turn off "Public Bot", and to keep NineS's channel private: answers to DMs and location alerts are posted there.
+  - `.env.example` turns the meeting room off for new installs (`NINES_MEETING_ROOM=0`) and explains `FLEET_BUDGET_DIR`, `PARTNERS_DIR` and `DISCORD_TOKEN`. Gemini is marked optional and the Anthropic key as the main AI key. It also says that `DRY_RUN` does not affect `run.py` and that the running server only checks `TRACKER_SECRET_TOKEN`.
+  - The Mac steps now create the Python environment. The Windows steps run `.venv\Scripts\python.exe` directly, so PowerShell's script policy no longer gets in the way. Python 3.11 or newer is the one minimum everywhere.
+  - The command list now includes `/trip`, `/itinerary`, `/settings`, `/keyword`, `/meeting`, `/restart` and `/help`. The timing of weekly code proposals and what `_claude_heartbeat_check.bat` does (it restarts NineS) are now described correctly.
+  - The docs no longer say the secret scan stops keys from reaching GitHub: it flags them after a push. Journal exports are no longer called self-contained: their photos are Discord links that expire.
+  - The docs now say that #break_room, the meeting room and the shared budget are for running NineS next to the author's other agents, which are private and not in this repo. SECURITY.md has a fallback for when the "Report a vulnerability" button is not shown.
+- The published file checksums (`docs/RELEASE_MANIFEST.json`) and the hashes quoted in the docs now match the files in this repo.
 
 ## 1.6.0
 - Many trips per traveler, countdown heads-ups, day-by-day planning on request, and "elsewhere mode" for places the phone is not in. See `docs/CHANGES_1.6.0.md`.

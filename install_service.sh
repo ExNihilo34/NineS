@@ -12,7 +12,8 @@ PY="$DIR/.venv/bin/python"
 
 if [ ! -x "$PY" ]; then
   echo "❌ $PY not found. Create the environment first:"
-  echo "   python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+  echo "   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+  echo "   (python3 must be 3.11 or newer: check with python3 --version)"
   exit 1
 fi
 SERVICE_LOADED=0

@@ -7,10 +7,13 @@
 ## Download and set up
 
 1. Click the green **Code** button, then **Download ZIP**, and unzip it (or `git clone` this repo).
-2. Copy `.env.example` to `.env` and fill it in: your Discord bot token and user id, an Anthropic (and optionally Gemini and Google Maps) key, a long random `TRACKER_SECRET_TOKEN`, and your own `HOME_LAT` / `HOME_LON`.
-3. Follow **Running NineS** below. On Windows, double-click `setup_and_test.bat`, then `NineS.bat`.
+2. Copy `.env.example` to `.env` and fill it in: your Discord bot token, your own Discord user ID (`DISCORD_DEFAULT_USER_ID`; NineS will not start without it), the ID of the channel NineS should use (`DISCORD_ALERT_CHANNEL_ID`), an Anthropic (and optionally Gemini and Google Maps) key, a long random `TRACKER_SECRET_TOKEN`, and your own `HOME_LAT` / `HOME_LON`. To copy an ID, turn on Discord's *Settings > Advanced > Developer Mode*, then right-click your name or the channel and choose *Copy User ID* / *Copy Channel ID*.
+3. In the Discord Developer Portal, open your bot's **Bot** page and turn off **Public Bot**, so only you can add it to a server. Make NineS's channel private (only you and the bot): NineS posts everything there, including answers to your DMs, location alerts and `/status` with your position.
+4. Follow **Running NineS** below. On Windows, double-click `setup_and_test.bat`, then `NineS.bat`.
 
-Your keys, GPS history and journal stay on your computer; see [SECURITY.md](SECURITY.md).
+Your keys and your stored GPS history, journal and chats live on your own computer (`.env` and `data/`), but NineS uses online services to answer: your chats, exact position, address and journal notes go to the AI provider (Anthropic, or Google Gemini); your coordinates go to map, place and weather services (OpenStreetMap servers, Open-Meteo, and Google Maps if you add its key); and NineS's answers are posted on Discord. [SECURITY.md](SECURITY.md) lists exactly what goes where.
+
+**On your own?** #break_room, the meeting room and the shared chat budget below let NineS work next to the author's other agents, which are private and not part of this repo. Leave `AGENTS_CHANNEL_ID` / `AGENT_PEERS` blank (the default) and keep `NINES_MEETING_ROOM=0` (the default in `.env.example`) and NineS runs on its own; the $2.00 daily chat cap then simply applies to NineS alone.
 
 ---
 
@@ -19,12 +22,12 @@ Your keys, GPS history and journal stay on your computer; see [SECURITY.md](SECU
 - **Live Phone GPS -> Discord Bridge (`/tracker` & Webhook):**
   - **Mobile Web Companion (`/tracker`):** Open your personal tracker link in Safari/Chrome on your phone and tap **Start Live Tracking** (keeps screen awake while tracking).
   - **OwnTracks / iOS Shortcuts Webhook (`POST /api/location`):** Hands-free background location updates while your phone is locked in your pocket.
-  - **Smart Dwell & Transit Awareness:** Suppresses alerts while you're moving at train/car speeds (`>13.4 mph`) and triggers a proactive Discord DM once you've settled (`15+ minutes`) in a new neighborhood (`>500m`), logging the stop automatically.
+  - **Smart Dwell & Transit Awareness:** Suppresses alerts while you're moving at train/car speeds (`>13.4 mph`) and posts a proactive briefing in your #nines channel (a DM when no channel is set) once you've settled (`15+ minutes`) in a new neighborhood (`>500m`), logging the stop automatically.
 - **📸 Multimodal Camera Vision (Menus, Signs, Receipts & Ticket Machines):**
-  - Snap and send any photo in a Discord DM or `@mention`—NineS translates every item into English, converts every visible price into **USD ($)** using live exchange rates, flags allergens, and gives you **American-English phonetic pronunciation** to order.
+  - Snap and send any photo in #nines, a Discord DM or an `@mention` (the answer is posted in #nines)—NineS translates every item into English, converts every visible price into **USD ($)** using live exchange rates, flags allergens, and gives you **American-English phonetic pronunciation** to order.
 - **📓 Integrated Travel Log & Journal (`/log`, `/journal`, `/recap`, `📓` Reaction):**
   - **Passive + Active Logging:** Combines your automatic `15+ minute` GPS dwell stops (`trip_stops`) with personal notes, 1–5 star ratings, and photos (`/log` or reacting with `📓` to any Discord message). Every entry is automatically stamped with your exact GPS coordinates, neighborhood, local time, and °F weather.
-  - **AI Narrative & Keepsake Export:** Run `/journal action:story` to weave your notes and stops into a travelogue chapter, or `/journal action:export` to download a self-contained **Illustrated HTML & Markdown Travel Journal Book**.
+  - **AI Narrative & Keepsake Export:** Run `/journal action:story` to weave your notes and stops into a travelogue chapter, or `/journal action:export` to download an **Illustrated HTML & Markdown Travel Journal Book**. Photos in it are links to the pictures on Discord, not copies, and Discord's links expire after a while, so keep your own copy of photos you care about.
 - **💬 Real Conversation, Remembered (`/memory`, `/reset`):**
   - Chat is sent to Claude as real multi-turn history (the exchanges since the last memory summary verbatim, usually 8 to 14 of them, older chat as a running summary), stored in SQLite so NineS still remembers after a restart. Follow-ups, corrections and "continue" just work.
   - Runs on **Claude Haiku 5.5** at low effort for everyday replies ($0.10/$0.50 per million tokens, with the system prompt and history served from cache), Sonnet 5.5 for long write-ups.
@@ -35,7 +38,7 @@ Your keys, GPS history and journal stay on your computer; see [SECURITY.md](SECU
   - **Self-Tuning Rules:** A nightly reflection (only on nights after you chatted with NineS; GPS stops alone don't trigger it) reviews the day's chats and reactions and may add up to two standing rules to NineS's own instructions (`data/self_rules.json`), announcing each in #nines. `/rules remove r3` undoes one for good.
 - **📬 Proactive Updates & Journal Digests (`/digest`, `/propose`):**
   - More than **5 miles from home (HOME_LAT/HOME_LON)**: a ☀️ morning brief (8–11 AM local) and a 📓 evening journal digest written from the day's GPS stops, notes and photos, saved to the Travel Journal; a 🧳 trip wrap-up when you're back. At home: a weekly digest on Sunday evening if you logged anything.
-  - **Code-change proposals:** Monday nights (or `/propose`), NineS reads its own logs and drafts a Markdown proposal into `proposals/` with evidence, a suggested diff and test steps. It never changes its own code.
+  - **Code-change proposals:** early on Monday morning (3–6 AM local), only if the past week's log shows errors (or any time with `/propose`), NineS reads its own logs and drafts a Markdown proposal into `proposals/` with evidence, a suggested diff and test steps. It never changes its own code.
 - **🏨 Home-Base Hotel Card (`/hotel`), Audio Phrases (`/phrase`), & Offline Pack (`/offline`):**
   - Save your hotel via `/hotel` to get a local-script **"Show to Taxi Driver" Card** and live distance-to-hotel in every briefing.
   - `/phrase` attaches a playable `.mp3` audio pronunciation clip alongside phonetic text.
@@ -68,12 +71,29 @@ Your keys, GPS history and journal stay on your computer; see [SECURITY.md](SECU
 | `/digest [days]` | Write a journal digest of the last N days right now |
 | `/propose [focus]` | Draft a code-change proposal from NineS's own logs into `proposals/` |
 | `/status` | View your last synced GPS coordinates, stationary dwell time, weather in °F, and USD rate |
-| `/proactive <True/False>` | Toggle automatic Discord DMs when your phone settles in a new neighborhood |
+| `/proactive <True/False>` | Toggle the automatic briefing (posted in #nines) when your phone settles in a new neighborhood |
 | `/reset` | Clear NineS's short-term memory of your recent conversation |
+| `/trip <add\|list\|show\|plan\|note\|edit\|use\|remove\|restore>` | Your trips: save upcoming trips, count down to them, plan them day by day, keep notes |
+| `/itinerary <plan\|show\|clear\|save\|saved>` | The day-by-day itinerary of the trip in focus |
+| `/settings <view\|set\|reset>` | View or change NineS's settings while it runs (no restart) |
+| `/keyword <add\|remove\|list\|test\|reset>` | Teach NineS your own words for kinds of places |
+| `/meeting [show]` | The agents' meeting room: who is there, their plans, NineS's notes (read-only) |
+| `/restart` | Restart NineS to load new code (background service only) |
+| `/help` | Everything NineS can do, and every command |
 
 ---
 
 ## 🚀 Running NineS
+
+On macOS or Linux you need Python 3.11 or newer (`python3 --version`; a Mac's built-in Python is often older, so install one from python.org or Homebrew if needed). The first time, create the Python environment:
+
+```bash
+cd "/path/to/NineS"
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Then, every time:
 
 ```bash
 cd "/path/to/NineS"
@@ -81,12 +101,11 @@ source .venv/bin/activate
 python run.py
 ```
 
-On Windows (PowerShell), from the NineS folder:
+On Windows, double-click `NineS.bat` (it sets everything up the first time), or from a command window in the NineS folder:
 
 ```powershell
-.venv\Scripts\Activate.ps1
-python run.py            # the full bot (Discord + phone tracker server)
-python -m nines.run      # the 1.2.0 entry point with crash-safe exit codes (see below)
+.venv\Scripts\python.exe run.py            # the full bot (Discord + phone tracker server)
+.venv\Scripts\python.exe -m nines.run      # the 1.2.0 entry point with crash-safe exit codes (see below)
 ```
 
 ## Run NineS in the background (recommended)
@@ -100,7 +119,7 @@ tail -f logs/nines.log      # watch the live log
 ## Moving NineS to Windows
 1. **On the Mac:** `./export_for_windows.sh` makes `NineS-transfer-<date>.zip` next to the NineS folder
    (code, `.env` with your keys, and `data/` with your journal, settings and keywords). Move it privately.
-2. **On Windows:** install Python 3.12+ from python.org (tick *Add python.exe to PATH*), unzip, then
+2. **On Windows:** install Python 3.11+ from python.org (tick *Add python.exe to PATH*), unzip, then
    double-click **`NineS.bat`** once. It creates `.venv`, installs everything and starts NineS in a window.
    Check it comes online in #nines, then close it.
 3. Double-click **`install_service_windows.bat`** to run NineS in the background: it starts at sign-in, restarts
@@ -129,16 +148,16 @@ After every Discord reply, NineS appends one line to `logs\metrics.jsonl` (`logs
 - **Best-effort:** if the file cannot be written, NineS logs a warning and the reply itself is unaffected.
 - **Validation:** non-finite (NaN/inf) or negative durations are rejected and not written.
 - **No personal data:** the line holds only the timestamp, the metric name and the duration. It contains no message text, user IDs or secrets.
-- **Dry run never writes metrics:** with `--dry-run` or `DRY_RUN=1`, no line is added.
+- **Dry run never writes metrics:** the `python -m nines` runner adds no line with `--dry-run` or `DRY_RUN=1`. `DRY_RUN` only affects `python -m nines` and `python -m nines.run`, and only when it is set in the command window (for example `$env:DRY_RUN = "1"`), not in `.env`. `run.py` and `NineS.bat` ignore it and run the real bot.
 
-This gives Claudia's measurement real data. The proposal's success metric is the owner's judgement after 7 days. To read the numbers, for example in PowerShell:
+This gives Claudia (one of the author's private agents, not part of this repo) real data to measure. The proposal's success metric is the owner's judgement after 7 days. To read the numbers, for example in PowerShell:
 
 ```powershell
 Get-Content logs\metrics.jsonl | ConvertFrom-Json | Where-Object metric -eq reply_seconds |
   Measure-Object -Property seconds -Average -Maximum
 ```
 
-The behaviour of the `<#900000000000000001>` channel and the `services/roundtable.py` round-table logic are unchanged.
+The behaviour of the #break_room channel and the `services/roundtable.py` round-table logic are unchanged.
 
 ### Command-line runner (`python -m nines`)
 
@@ -226,7 +245,7 @@ curl.exe "https://<your-tunnel>/health?token=<your tracker token>"
 - The token is compared in constant time (`hmac.compare_digest`).
 - If no token is configured, the private status is never shown. Every caller gets `{"ok": true}`.
 - Query text is treated as untrusted data. Anything other than the exact token gets the public answer.
-- The small stdlib tracker app in `nines/tracker.py` reads its token from `TRACKER_TOKEN` or `PHONE_TRACKER_TOKEN` (see `.env.example`). Set either one to the same value as `TRACKER_SECRET_TOKEN`.
+- The server that `run.py` starts checks `TRACKER_SECRET_TOKEN` only; you don't need to set anything else. The separate small stdlib tracker app in `nines/tracker.py` (not started by `run.py`; it is used by the tests) reads `TRACKER_TOKEN` or `PHONE_TRACKER_TOKEN` instead.
 
 ### Measuring the change
 
@@ -281,13 +300,14 @@ NineS also answers about places the phone is not in: "any good spots in Wedding?
 - All of Owner's agents now share ONE chat budget: $2.00 a day for the whole fleet, of which bot-to-bot talk in
   #break_room may use at most 75% ($1.50). The rules are in `services/fleet_budget.py` (the same file, byte for
   byte, in every agent); NineS's glue is `services/fleet_gate.py`. The day's numbers are in
-  `C:\AI Agent\fleet\chat_budget.json`.
+  `chat_budget.json` in the fleet folder: `C:\AI Agent\fleet` on Windows, `data/fleet` inside the NineS folder on
+  macOS/Linux, or the folder you set as `FLEET_BUDGET_DIR` in `.env`.
 - Counted: ordinary chat with NineS in #nines, its answers in #break_room, and its once-a-day message to another
   agent. NOT counted and never blocked: morning briefs, arrival briefings, journals, reflections, proposals and
   every slash command.
 - When the day's budget is used up NineS says so in #nines and gives its no-model answer; in #break_room it stays
   quiet. If the budget file cannot be read, NineS does not chat (fail closed).
-- To lower the cap: `C:\AI Agent\fleet\chat_budget_settings.json` with `{"daily_cap_usd": 1.0}` (0 = no chat).
+- To lower the cap: `chat_budget_settings.json` in that folder with `{"daily_cap_usd": 1.0}` (0 = no chat).
   The file can only lower the cap, never raise it above $2.
 - `services/roundtable.py` is unchanged (revision 2). Details: `docs/CHANGES_1.4.0.md`.
 
@@ -320,7 +340,7 @@ A short description of every file and folder, so you know what each one is for b
 | `CHANGELOG.md` · `VERSION` | What changed in each version, and the current version number. |
 | `SECURITY.md` | How keys and personal data are kept safe, and how to report a security problem. |
 | `LICENSE` | The MIT licence: anyone may use, change and share NineS. |
-| `CLAUDE.md` | Operating notes for Claude Code when it helps maintain NineS (where things live, rules for changing code). |
+| `CLAUDE.md` | The author's own operating notes for Claude Code on the author's PC (where things live, rules for changing code). The other agents it names are private and not in this repo. |
 
 ### Programs you run
 
@@ -342,7 +362,7 @@ A short description of every file and folder, so you know what each one is for b
 | `uninstall_service_windows.bat` | Stops the background task and removes it. |
 | `setup_ops_line_windows.bat` | Sets up the optional "ops line": a second Discord bot that lets you ask Claude on your PC to check, fix and restart NineS from your phone. |
 | `NineS-ops.bat` | A backup way to open that ops line as a Claude Code terminal session. |
-| `_claude_heartbeat_check.bat` | A one-off check that the heartbeat is being written correctly; results go to `logs\`. |
+| `_claude_heartbeat_check.bat` | Compiles the main files and runs `debug_session.py`; if both pass, it **restarts the background NineS** (about 15 s offline) and shows `health.json`. Results go to `logs\claude_heartbeat_check.txt`. |
 | `rename_to_NineS.bat` | One-time helper that moved an older "9S" install to the "NineS" name. |
 
 Every `.bat` file starts with a safety guard: inside a version folder named `NineS_v…` it does nothing, so an unpacked copy can never start a second NineS by accident.
@@ -363,11 +383,11 @@ Every `.bat` file starts with a safety guard: inside a version folder named `Nin
 | `nines/` | The command-line agent (`python -m nines`) and the crash-safe entry point (`python -m nines.run`): action limits, reply-time metrics, health file and the private `/health` check. |
 | `web/` | The phone-tracker web server (`server.py`) and the page your phone opens to share its location (`templates/tracker.html`). |
 | `windows/` | PowerShell scripts behind the Windows launchers: install, uninstall, restart, the keep-running loop, the ops line setup and a read-only status report (`ops_status.ps1`). |
-| `tools/` | One-off helpers: `install_v160.py` installs or rolls back version 1.6.0 next to the running version; `smith_peer.py` adds or removes the Smith agent from the #break_room list. |
+| `tools/` | The author's own helpers for the author's folder layout, not needed for a new install: `install_v160.py` installs or rolls back version 1.6.0 next to the running version (it needs the `CURRENT` file of the author's home folder); `smith_peer.py` adds or removes the author's Smith agent from the #break_room list. |
 | `tests/` | Automated tests: `unit/` checks each part on its own, `acceptance/` checks whole features. |
 | `evals/heldout/` | Extra tests kept separate while the code was written, used to check the finished build fairly. |
 | `docs/` | The build and review record: design, contract, evaluation plan, independent reviews, verification reports, cost report, a manifest of file checksums for the release, and the change notes for each version (`CHANGES_<version>.md`). |
-| `.github/workflows/` | Runs an automatic secret scan on every upload, so keys and passwords can't slip into GitHub. |
+| `.github/workflows/` | Runs the tests and a secret scan on GitHub for every push and pull request. The scan cannot stop an upload: it flags any key or password it finds in what was pushed, so you can remove it and change that key at once. |
 
 ### `services/`, file by file
 
