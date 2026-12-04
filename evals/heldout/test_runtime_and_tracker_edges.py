@@ -46,7 +46,8 @@ def _run(tmp_path: Path, *arguments: str, env: dict[str, str] | None = None):
     process_env = os.environ.copy()
     process_env["PYTHONPATH"] = os.pathsep.join(
         part
-        for part in (str(guard), str(Path.cwd()), process_env.get("PYTHONPATH", ""))
+        # The repo root, not the current folder: _reset_environment moved the cwd to tmp_path.
+        for part in (str(guard), str(Path(__file__).resolve().parents[2]), process_env.get("PYTHONPATH", ""))
         if part
     )
     if env:
