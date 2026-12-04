@@ -305,6 +305,93 @@ NineS also answers about places the phone is not in: "any good spots in Wedding?
 - The file must be identical in every agent: Key, Zapp and Meowth get the same revision in their own updates.
 
 
+## 🗂️ What's in this repo
+
+A short description of every file and folder, so you know what each one is for before you open it.
+
+### Start here
+
+| File | What it does |
+| --- | --- |
+| `README.md` | This page: what NineS does, how to set it up and how to run it. |
+| `USER_GUIDE.txt` | The plain-text user guide, step by step (written for 1.1.0; later features are described in this README and in `docs/CHANGES_<version>.md`). |
+| `.env.example` | Template for your private settings. Copy it to `.env` and fill in your own keys; `.env` is never uploaded. |
+| `requirements.txt` | The Python packages NineS needs (installed automatically by `setup_and_test.bat` / `NineS.bat`). |
+| `CHANGELOG.md` · `VERSION` | What changed in each version, and the current version number. |
+| `SECURITY.md` | How keys and personal data are kept safe, and how to report a security problem. |
+| `LICENSE` | The MIT licence: anyone may use, change and share NineS. |
+| `CLAUDE.md` | Operating notes for Claude Code when it helps maintain NineS (where things live, rules for changing code). |
+
+### Programs you run
+
+| File | What it does |
+| --- | --- |
+| `run.py` | Starts the full bot: the Discord bot plus the phone-tracker web server. |
+| `bot.py` | The Discord bot itself: slash commands, chat replies, the #break_room and meeting-room glue. |
+| `config.py` | Reads `.env` and checks that every required setting is filled in before NineS starts. |
+| `heartbeat.py` | Writes a small "I'm alive" file that other tools (and other agents) can check. |
+| `debug_session.py` | The full self-test: runs NineS's checks in phases (settings, database, stop detection, #break_room and more) without contacting anyone. |
+
+### Windows launchers (double-click)
+
+| File | What it does |
+| --- | --- |
+| `setup_and_test.bat` | First-time setup: creates the Python environment, installs packages and runs the tests with your keys removed. |
+| `NineS.bat` | Runs NineS in a window (sets itself up on first use). |
+| `install_service_windows.bat` | Runs NineS in the background: starts at sign-in, restarts after a crash or `/restart`. |
+| `uninstall_service_windows.bat` | Stops the background task and removes it. |
+| `setup_ops_line_windows.bat` | Sets up the optional "ops line": a second Discord bot that lets you ask Claude on your PC to check, fix and restart NineS from your phone. |
+| `NineS-ops.bat` | A backup way to open that ops line as a Claude Code terminal session. |
+| `_claude_heartbeat_check.bat` | A one-off check that the heartbeat is being written correctly; results go to `logs\`. |
+| `rename_to_NineS.bat` | One-time helper that moved an older "9S" install to the "NineS" name. |
+
+Every `.bat` file starts with a safety guard: inside a version folder named `NineS_v…` it does nothing, so an unpacked copy can never start a second NineS by accident.
+
+### Mac launchers
+
+| File | What it does |
+| --- | --- |
+| `install_service.sh` | Runs NineS in the background on a Mac (starts at login, restarts after a crash). |
+| `uninstall_service.sh` | Stops that background service. |
+| `export_for_windows.sh` | Packs NineS (code, your `.env` and `data/`) into one zip to move it to another computer. Keep that zip private. |
+
+### Folders
+
+| Folder | What's inside |
+| --- | --- |
+| `services/` | The brains of NineS, one file per job (listed below). |
+| `nines/` | The command-line agent (`python -m nines`) and the crash-safe entry point (`python -m nines.run`): action limits, reply-time metrics, health file and the private `/health` check. |
+| `web/` | The phone-tracker web server (`server.py`) and the page your phone opens to share its location (`templates/tracker.html`). |
+| `windows/` | PowerShell scripts behind the Windows launchers: install, uninstall, restart, the keep-running loop, the ops line setup and a read-only status report (`ops_status.ps1`). |
+| `tools/` | One-off helpers: `install_v160.py` installs or rolls back version 1.6.0 next to the running version; `smith_peer.py` adds or removes the Smith agent from the #break_room list. |
+| `tests/` | Automated tests: `unit/` checks each part on its own, `acceptance/` checks whole features. |
+| `evals/heldout/` | Extra tests kept separate while the code was written, used to check the finished build fairly. |
+| `docs/` | The build and review record: design, contract, evaluation plan, independent reviews, verification reports, cost report, a manifest of file checksums for the release, and the change notes for each version (`CHANGES_<version>.md`). |
+| `.github/workflows/` | Runs an automatic secret scan on every upload, so keys and passwords can't slip into GitHub. |
+
+### `services/`, file by file
+
+| File | What it does |
+| --- | --- |
+| `agent.py` | Decides how NineS answers: builds the prompt, picks the model, and decides which self-learned rules it may adopt. |
+| `llm.py` | One connection to the AI models (Claude, or Gemini as a backup), with prompt caching to keep costs down. |
+| `memory.py` | Remembers your conversations across restarts and keeps a running summary. |
+| `location.py` | Finds places near you (food, sights, services), with filters such as price and "open now". |
+| `categories.py` | The list of every kind of place NineS can look up. |
+| `places.py` | "Elsewhere mode": answers about a place you name rather than where your phone is. |
+| `trip.py` | Your trips: dates, notes and day-by-day plans for places you're going. |
+| `journal.py` | Builds the Travel Log & Journal and its exports. |
+| `storage.py` | The local database (stops, GPS history, journal). |
+| `backup.py` | Makes a daily copy of the database and keeps the last 14. |
+| `updates.py` | Things NineS posts without being asked: away-from-home alerts, trip countdowns, morning briefs, journal digests, nightly reflection. |
+| `live_config.py` | Settings and keywords you can change from Discord while NineS runs. |
+| `proposals.py` | Reads NineS's own logs and drafts suggested code fixes for you to review. NineS never changes its own code. |
+| `weather_currency.py` | Weather, currency and handy country facts for an American traveler. |
+| `tts.py` | Makes short audio clips that pronounce a word or phrase in the local language. |
+| `roundtable.py` | Rules for the shared #break_room channel with your other agents (identical copy in each agent). |
+| `partners.py` · `meeting.py` | The shared "meeting room" where agents work things out together (`partners.py` is identical in each agent; `meeting.py` is NineS's seat). |
+| `fleet_budget.py` · `fleet_gate.py` | One shared daily spending cap on AI chat across all agents (`fleet_budget.py` is identical in each agent; `fleet_gate.py` is NineS's side). |
+
 ## License
 
 [MIT](LICENSE).
