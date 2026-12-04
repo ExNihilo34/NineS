@@ -1,0 +1,25 @@
+# Secrets and personal data (never upload)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Your own travel data, logs and generated files
+data/
+logs/
+proposals/
+health.json
+*.db
+*.sqlite*
+_backup_before_claude/
+_to_delete/
+backups/
+*.zip
+
+# Python and tools
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

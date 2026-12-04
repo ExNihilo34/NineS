@@ -1,0 +1,2292 @@
+from __future__ import annotations
+
+import asyncio
+import functools
+import inspect
+import io
+import json
+import time
+import re
+import logging
+from datetime import date, datetime, timedelta
+from typing import Any, Callable, Literal, Optional
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+import nines
+from config import Config
+from services.agent import TravelCompanionAgent
+from services.location import LocationService, extract_coordinates_from_text
+from services.fleet_gate import OWNER, PEER
+from services.llm import usage_scope
+from services import meeting as meeting_room
+from services import partners
+from services import trip as trips
+from services.roundtable import Message as RtMessage, Roundtable, parse_peers
+from services.storage import CompanionStorage
+from services.weather_currency import WeatherAndCurrencyService
+
+logger = logging.getLogger("nines.bot")
+
+# Version string posted on startup and written to health.json (Claudia's heartbeat patch).
+NINES_VERSION = nines.RUNTIME_VERSION
+
+# logs\metrics.jsonl lives in the agent's own folder, whatever the working directory is.
+AGENT_DIR = Path(__file__).resolve().parent
+
+BOT_NAME = "NineS"
+# Home channel: new name first, then the name it had while the agent was called 9S.
+HOME_CHANNEL_NAMES = ("nines", "9s")
+LEGACY_CHANNEL_NAMES = ("9s",)
+
+POSITIVE_EMOJIS = {"👍", "❤️", "❤", "🔥", "⭐", "🌟", "🙌", "✅"}
+NEGATIVE_EMOJIS = {"👎", "🔇", "⏳", "❌", "😕"}
+JOURNAL_EMOJIS = {"📓", "📔", "📖", "📌"}
+
+IMAGE_MIME_TYPES = {
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "image/heic",
+    "image/heif",
+}
+
+
+# --- 1.6.0 -------------------------------------------------------------------
+OOPS = "⚠️ Something went wrong on my side. Try again in a moment."
+BAD_DATES = "❌ I couldn't read those dates. Use something like `11/13` and `11/19`, or `2026-11-13`."
+
+# Posted once in #nines after an update (see _post_whats_new). Keep each note under 900 characters.
+WHATS_NEW = {
+    "1.6.0": (
+        "🆕 **What's new in NineS 1.6.0**\n"
+        "**✈️ Trip planner.** I now keep as many trips as you like. Tell me about one (*I'm going to Tokyo "
+        "March 3–10*) or use `/trip add`: I save it, count down to it (a heads-up 14, 7 and 1 days before) "
+        "and build its day-by-day plan when you ask (*plan my Tokyo trip*). `/trip list` shows them all, and "
+        "*note for Tokyo: book teamLab* keeps a to-do with the trip.\n"
+        "**🌍 Other places.** Ask about anywhere, not only where your phone is: *any good spots in Wedding?*, "
+        "*best ramen in Shinjuku*, *brief me on Lisbon*, *what did I do in Munich?* "
+        "`/nearby`, `/briefing`, `/log` and `/digest` take a `place:` too.\n"
+        "`/help` has the details."
+    ),
+}
+
+
+def past_day(text: str, today: Optional[date] = None) -> Optional[date]:
+    """The day a `/log when:` means: "today", "yesterday", "3 days ago" or a date. A date typed without a
+    year is the last time that day came round (a journal note is about the past). None when it cannot be
+    read or lies in the future."""
+    today = today or date.today()
+    t = " ".join((text or "").lower().split())
+    if t in ("today", "now"):
+        return today
+    if t == "yesterday":
+        return today - timedelta(days=1)
+    if m := re.fullmatch(r"(\d{1,3}) days? ago", t):
+        return today - timedelta(days=int(m[1]))
+    day = trips.parse_date(t, today)
+    if day is None:
+        return None
+    if day > today and not re.search(r"\d{4}|^\d{1,2}/\d{1,2}/\d{2}$", t):
+        try:
+            day = day.replace(year=day.year - 1)
+        except ValueError:
+            return None
+    return day if day <= today else None
+
+
+_MD_LINK = re.compile(r"\]\((https?://[^)\s>]+)\)")
+_BARE_URL = re.compile(r"(?<![<(\w])(https?://[^\s)>\]]+)")
+
+
+def suppress_link_previews(text: str) -> str:
+    """Stop Discord from adding a preview card for every link (the stack of
+    "Google Maps" cards under a reply): [name](<url>) and <url> don't unfurl."""
+    text = _MD_LINK.sub(r"](<\1>)", text)
+    return _BARE_URL.sub(r"<\1>", text)
+
+
+def split_discord_message(text: str, max_len: int = 1950) -> list[str]:
+    """Safely chunk responses exceeding Discord's 2000-character message limit."""
+    text = suppress_link_previews(text)
+    if len(text) <= max_len:
+        return [text]
+    chunks: list[str] = []
+    remaining = text
+    while len(remaining) > max_len:
+        split_idx = remaining.rfind("\n", 0, max_len)
+        if split_idx == -1:
+            split_idx = max_len
+        chunks.append(remaining[:split_idx].strip())
+        remaining = remaining[split_idx:].strip()
+    if remaining:
+        chunks.append(remaining)
+    return chunks
+
+
+class _SafeSender:
+    """Wraps wherever a reply goes and splits anything over Discord's 2000-character
+    limit into several messages, so no command can fail with "Must be 2000 or fewer"
+    (which leaves Discord stuck on "thinking...")."""
+
+    def __init__(self, target) -> None:  # type: ignore[no-untyped-def]
+        self._target = target
+
+    async def send(self, content: Optional[str] = None, **kwargs):  # type: ignore[no-untyped-def]
+        if content is None or len(content) <= 2000:
+            return await self._target.send(content, **kwargs)
+        chunks = split_discord_message(content)
+        msg = await self._target.send(chunks[0], **kwargs)
+        extra = {k: v for k, v in kwargs.items() if k == "ephemeral"}
+        for chunk in chunks[1:]:
+            await self._target.send(chunk, **extra)
+        return msg
+
+
+class _RoutedFollowup:
+    """Stands in for interaction.followup: posts into the NineS home channel instead.
+
+    The first post also resolves the slash command's "thinking..." state with a
+    short pointer, so the command doesn't hang where it was typed.
+    """
+
+    def __init__(self, interaction: discord.Interaction, channel: discord.abc.Messageable) -> None:
+        self.interaction = interaction
+        self.channel = channel
+        self._acked = False
+
+    async def send(self, content: Optional[str] = None, **kwargs):  # type: ignore[no-untyped-def]
+        if kwargs.get("ephemeral"):
+            # Private replies (e.g. anything containing secrets) stay where they were asked.
+            return await self.interaction.followup.send(content, **kwargs)
+        kwargs.pop("thinking", None)
+        kwargs.pop("ephemeral", None)
+        msg = await self.channel.send(content, **kwargs)
+        if not self._acked:
+            self._acked = True
+            try:
+                await self.interaction.followup.send(f"📨 Answered in {msg.jump_url}", ephemeral=True)
+            except Exception:
+                pass
+        return msg
+
+
+class OwnerOnlyTree(app_commands.CommandTree):
+    """Rejects slash commands from anyone not in ALLOWED_DISCORD_USER_IDS, and any typed
+    in a server channel other than #nines (DMs still work)."""
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        allowed = getattr(self.client, "cfg", None)
+        allowed_ids = allowed.allowed_discord_user_ids if allowed else frozenset()
+        if allowed_ids and interaction.user.id not in allowed_ids:
+            await interaction.response.send_message(
+                "🔒 NineS is a private travel companion and only answers its owner.", ephemeral=True
+            )
+            return False
+        if interaction.guild_id is not None and not (
+            interaction.channel is not None and self.client.is_own_channel(interaction.channel)
+        ):
+            # Autocomplete runs through here too and can't take a message; only answer real commands.
+            if interaction.type is discord.InteractionType.application_command:
+                await interaction.response.send_message("🛰️ Use NineS's commands in #nines.", ephemeral=True)
+            return False
+        return True
+
+
+PRESENCE = "the map"            # Discord shows "Watching the map" next to NineS (Zapp: the markets, Key: the kitchen)
+
+
+class TravelCompanionBot(commands.Bot):
+    """NineS Discord Travel Companion Bot with Camera Vision, Travel Journal, and Autonomous Strategy."""
+
+    def __init__(
+        self,
+        config: Config,
+        storage: CompanionStorage,
+        location_service: LocationService,
+        weather_currency: WeatherAndCurrencyService,
+        agent: TravelCompanionAgent,
+    ) -> None:
+        intents = discord.Intents.default()
+        intents.message_content = True
+        intents.dm_messages = True
+        intents.reactions = True
+        super().__init__(command_prefix="!", intents=intents, tree_cls=OwnerOnlyTree, status=discord.Status.online,
+                         activity=discord.Activity(type=discord.ActivityType.watching, name=PRESENCE))
+
+        self.cfg = config
+        self.storage = storage
+        self.location_service = location_service
+        self.weather_currency = weather_currency
+        self.agent = agent
+        self.home_channel: Optional[discord.TextChannel] = None
+        self._routers: dict[int, _RoutedFollowup] = {}
+        # Set by run.py: the proactive-update scheduler (/digest) and proposal writer (/propose).
+        self.updates: Any = None
+        self.proposals: Any = None
+        # Covers every "!" command, the built-in !help included.
+        self.add_check(self._only_in_nines)
+        # #agents: the channel shared with Owner, Zapp, Key and Meowth (off until AGENTS_CHANNEL_ID is set).
+        self.roundtable = Roundtable(
+            "NineS", config.agents_channel_id, parse_peers(config.agent_peers),
+            config.discord_default_user_id, str(config.db_path.parent),
+        )
+        self._roundtable_task: Optional[asyncio.Task] = None
+        # 1.5.0: NineS's seat in the meeting room (services/meeting.py), set up on the first on_ready.
+        self.meeting: Any = None
+        self._meeting_task: Optional[asyncio.Task] = None
+        self._meeting_channel_id: int = 0
+        # Set by run.py: starts the health.json heartbeat. Called once, on the first
+        # on_ready, so a bot that never connects never looks healthy to Claudia.
+        self.on_ready_callback: Optional[Callable[[], object]] = None
+        self._ready_callback_done = False
+        self._whats_new_done = False      # 1.6.0: the one-time "what's new" note (see _post_whats_new)
+        self._register_commands()
+
+    def set_ready_callback(self, fn: Optional[Callable[[], object]]) -> None:
+        """Register what to run once Discord has connected (the heartbeat start)."""
+        self.on_ready_callback = fn
+        self._ready_callback_done = False
+
+    async def _fire_ready_callback(self) -> None:
+        if self._ready_callback_done or self.on_ready_callback is None:
+            return
+        self._ready_callback_done = True
+        try:
+            result = self.on_ready_callback()
+            if inspect.isawaitable(result):
+                await result
+            logger.info("Heartbeat started after Discord connected.")
+        except Exception:
+            logger.exception("Could not start the heartbeat after on_ready")
+
+    def in_agents_channel(self, channel) -> bool:  # type: ignore[no-untyped-def]
+        return self.roundtable.enabled and channel.id == self.roundtable.channel_id
+
+    def is_own_channel(self, channel) -> bool:  # type: ignore[no-untyped-def]
+        """#nines (and its threads) or #agents: the only server channels NineS acts in."""
+        return self.in_nines_channel(channel) or self.in_agents_channel(channel)
+
+    def in_nines_channel(self, channel) -> bool:  # type: ignore[no-untyped-def]
+        """True for NineS's own channel (DISCORD_ALERT_CHANNEL_ID) and threads inside it.
+        Matched by ID only, so other agents' channels never count, whatever they're named."""
+        want = self.cfg.discord_alert_channel_id
+        if not want:
+            return False
+        return channel.id == want or getattr(channel, "parent_id", None) == want
+
+    async def _only_in_nines(self, ctx: commands.Context) -> bool:
+        return ctx.guild is None or self.in_nines_channel(ctx.channel)
+
+    async def _resolve_home_channel(self) -> None:
+        """Find the channel every NineS message goes to (#nines in the Agents server)."""
+        ch = None
+        if self.cfg.discord_alert_channel_id:
+            ch = self.get_channel(self.cfg.discord_alert_channel_id)
+            if ch is None:
+                try:
+                    ch = await self.fetch_channel(self.cfg.discord_alert_channel_id)
+                except Exception as exc:
+                    logger.error("Couldn't open DISCORD_ALERT_CHANNEL_ID: %s", exc)
+        elif self.cfg.discord_home_channel:
+            want_guild = self.cfg.discord_home_guild.lower()
+            want_channel = self.cfg.discord_home_channel.lower()
+            # The agent was renamed 9S -> NineS: accept the channel under either name.
+            names = [want_channel] + [n for n in HOME_CHANNEL_NAMES if want_channel in HOME_CHANNEL_NAMES and n != want_channel]
+            for name in names:
+                for g in self.guilds:
+                    if want_guild and g.name.lower() != want_guild:
+                        continue
+                    ch = discord.utils.find(lambda c, n=name: c.name.lower() == n, g.text_channels)
+                    if ch:
+                        break
+                if ch:
+                    break
+            if ch is None:
+                seen = "; ".join(
+                    f"{g.name}: " + ", ".join("#" + c.name for c in g.text_channels) for g in self.guilds
+                ) or "no servers"
+                logger.error(
+                    "Couldn't find #%s in server '%s'. Channels NineS can see: %s",
+                    self.cfg.discord_home_channel, self.cfg.discord_home_guild or "(any)", seen,
+                )
+        if isinstance(ch, discord.TextChannel):
+            self.home_channel = ch
+            logger.info("All NineS messages will be posted in #%s (%s)", ch.name, ch.guild.name)
+            perms = ch.permissions_for(ch.guild.me)
+            if not (perms.send_messages and perms.view_channel):
+                logger.error("NineS can't send messages in #%s. Give its role View + Send in that channel.", ch.name)
+        elif ch is not None:
+            logger.error("The configured NineS channel isn't a normal text channel; replying in place instead.")
+
+    def out(self, interaction: discord.Interaction):  # type: ignore[no-untyped-def]
+        """Where a slash command's output goes: the home channel if there is one."""
+        if self.home_channel is None or interaction.channel_id == self.home_channel.id or (
+            interaction.channel is not None and self.in_agents_channel(interaction.channel)
+        ):
+            return _SafeSender(interaction.followup)
+        # One router per command, so the "Answered in #nines" pointer is posted only once.
+        routed = self._routers.get(interaction.id)
+        if routed is None:
+            if len(self._routers) > 200:
+                self._routers.clear()
+            routed = self._routers[interaction.id] = _RoutedFollowup(interaction, self.home_channel)
+        return _SafeSender(routed)
+
+    def is_allowed(self, user_id: int) -> bool:
+        allowed = self.cfg.allowed_discord_user_ids
+        return not allowed or user_id in allowed
+
+    async def setup_hook(self) -> None:
+        if not self.cfg.allowed_discord_user_ids:
+            logger.warning(
+                "DISCORD_DEFAULT_USER_ID is not set, so ANY Discord user who can reach this bot "
+                "can use it (and your AI API credits). Set it in .env to lock NineS to you."
+            )
+        if not self.cfg.discord_alert_channel_id:
+            logger.warning(
+                "DISCORD_ALERT_CHANNEL_ID is not set, so NineS ignores every server message "
+                "(DMs still work). Put #nines's channel ID in .env."
+            )
+        if self.cfg.agents_channel_id and not self.roundtable.enabled:
+            logger.warning(
+                "AGENTS_CHANNEL_ID is set but AGENT_PEERS is missing NineS (or DISCORD_DEFAULT_USER_ID is "
+                "blank), so #agents is off."
+            )
+        try:
+            synced = await self.tree.sync()
+            logger.info("Synced %d NineS slash commands with Discord.", len(synced))
+        except Exception as exc:
+            # Don't take the whole bot down if command registration fails;
+            # DMs and @mentions still work without slash commands.
+            logger.error(
+                "Slash command sync failed (%s). Make sure the bot was invited with the "
+                "'applications.commands' scope.", exc
+            )
+
+    async def _apply_branding(self) -> None:
+        """Make the Discord side say NineS (renamed from 9S): bot username, server nickname, home channel.
+        Each step is skipped once done, and a failure only logs what to do by hand."""
+        if self.user and self.user.name != BOT_NAME:
+            try:
+                await self.user.edit(username=BOT_NAME)
+                logger.info("Renamed the Discord bot to %s.", BOT_NAME)
+            except discord.HTTPException as exc:
+                logger.warning(
+                    "Couldn't rename the bot to %s (%s). Rename it in the Developer Portal > Bot > Username.",
+                    BOT_NAME, exc.text or exc,
+                )
+        for g in self.guilds:
+            me = g.me
+            if me is not None and me.nick and "9s" in me.nick.lower():
+                try:
+                    await me.edit(nick=None)
+                except discord.HTTPException:
+                    logger.warning("Couldn't clear the old '%s' nickname in %s; change it in Server Settings.", me.nick, g.name)
+        ch = self.home_channel
+        if ch is not None and ch.name.lower() in LEGACY_CHANNEL_NAMES:
+            try:
+                await ch.edit(name=HOME_CHANNEL_NAMES[0], reason="9S was renamed to NineS")
+                logger.info("Renamed #%s to #%s.", LEGACY_CHANNEL_NAMES[0], HOME_CHANNEL_NAMES[0])
+            except discord.HTTPException:
+                logger.warning(
+                    "Couldn't rename #%s to #%s (NineS needs 'Manage Channels' for that). "
+                    "Rename it yourself: right-click the channel > Edit Channel. NineS finds it under either name.",
+                    ch.name, HOME_CHANNEL_NAMES[0],
+                )
+
+    async def on_ready(self) -> None:
+        logger.info("NineS online as %s (ID: %s)", self.user, self.user.id if self.user else "?")
+        await self._resolve_home_channel()
+        # Only now, connected to Discord, does health.json start being written.
+        await self._fire_ready_callback()
+        # Startup line in #nines: a fallback heartbeat for Claudia's Deployer (docs/HEARTBEAT_PATCH.md).
+        try:
+            await self.announce(f"NineS v{NINES_VERSION} up")
+        except Exception:
+            logger.exception("Could not post the startup line (NineS keeps working)")
+        try:
+            await self._post_whats_new()
+        except Exception:
+            logger.exception("Could not post the what's-new note (NineS keeps working)")
+        if self.roundtable.enabled and self._roundtable_task is None:
+            self._roundtable_task = self.loop.create_task(self._roundtable_loop(), name="roundtable")
+            logger.info("#agents is on: NineS answers there and may write to the other agents once a day.")
+        if self._meeting_task is None:
+            self._start_meeting_room()
+        try:
+            await self._apply_branding()
+        except Exception:
+            logger.exception("Rename to NineS on Discord failed (NineS keeps working)")
+        names = ", ".join(g.name for g in self.guilds) or "none"
+        logger.info("NineS is in %d Discord server(s): %s", len(self.guilds), names)
+        if self.user:
+            invite = discord.utils.oauth_url(
+                self.user.id,
+                permissions=discord.Permissions(
+                    view_channel=True, send_messages=True, read_message_history=True,
+                    create_public_threads=True, send_messages_in_threads=True,
+                    add_reactions=True, attach_files=True, embed_links=True,
+                ),
+                scopes=("bot", "applications.commands"),
+            )
+            if not self.guilds:
+                logger.warning("NineS isn't in any server yet. Invite it with: %s", invite)
+            else:
+                logger.info("Invite link for another server: %s", invite)
+
+    async def _post_whats_new(self) -> None:
+        """1.6.0: after an update, tell the owner once in #nines what is new. The version is written to
+        data/whats_new.json BEFORE the note is posted, so a file that cannot be written means no note
+        rather than one note per restart. Never in tests or dry runs."""
+        if self._whats_new_done:
+            return
+        self._whats_new_done = True
+        from services import fleet_gate, live_config
+        text = WHATS_NEW.get(NINES_VERSION)
+        if not text or fleet_gate.rehearsing() or self.home_channel is None:
+            return
+        path = live_config.DATA_DIR / "whats_new.json"
+        try:
+            seen = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        except (OSError, ValueError):
+            seen = {}
+        if not isinstance(seen, dict):
+            seen = {}
+        if NINES_VERSION in seen:
+            return
+        seen[NINES_VERSION] = time.time()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(seen, indent=2), encoding="utf-8")
+        tmp.replace(path)
+        await self.announce(text)
+
+    async def _command_failed(self, interaction: discord.Interaction, label: str) -> None:
+        """1.6.0: log what broke in a slash command and tell the user in plain words."""
+        logger.exception("/%s failed", label)
+        try:
+            await self.out(interaction).send(OOPS)
+        except Exception:
+            logger.debug("Could not report that /%s failed", label, exc_info=True)
+
+    async def _noon_on(self, user_id: int, day: date, focus: Any = None) -> float:
+        """Noon of `day` as a timestamp, by the clock of the place (or of the phone), so a note logged
+        for Nov 13 shows up on Nov 13 there. Never later than now."""
+        spot = (focus.lat, focus.lon) if focus is not None else await self.agent._phone_position(user_id)
+        zone = None
+        if spot:
+            try:
+                weather = await self.weather_currency.get_local_weather(spot[0], spot[1])
+                zone = ZoneInfo(weather.timezone) if weather and getattr(weather, "timezone", None) else None
+            except Exception:
+                zone = None
+        noon = datetime(day.year, day.month, day.day, 12, 0, tzinfo=zone)
+        return min(noon.timestamp(), time.time())
+
+    async def send_proactive_briefing(self, user_id: int) -> bool:
+        """Called by the GPS webhook server when the user's phone settles in a new neighborhood."""
+        if not self.is_ready():
+            return False
+
+        try:
+            briefing = await self.agent.generate_proactive_neighborhood_briefing(user_id)
+            state = await self.storage.get_user_state(user_id)
+            header = (
+                f"🛰️ **NineS Live Location Alert — Settled in {state.neighborhood}, {state.city}**\n"
+                if state
+                else "🛰️ **NineS Live Location Alert**\n"
+            )
+            footer = "\n\n*(React 👍/👎 so NineS learns your style, or 📓 to bookmark in your Travel Journal)*"
+            full_text = header + briefing + footer
+
+            target: Optional[discord.abc.Messageable] = self.home_channel
+            if target is None and self.cfg.discord_alert_channel_id:
+                ch = self.get_channel(self.cfg.discord_alert_channel_id)
+                if ch is None:
+                    ch = await self.fetch_channel(self.cfg.discord_alert_channel_id)
+                if isinstance(ch, discord.abc.Messageable):
+                    target = ch
+
+            if target is None:
+                user = self.get_user(user_id) or await self.fetch_user(user_id)
+                target = user
+
+            for chunk in split_discord_message(full_text):
+                await target.send(chunk)
+            return True
+        except Exception as exc:
+            logger.error("Failed to send proactive briefing to user %s: %s", user_id, exc)
+            return False
+
+    async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent) -> None:
+        """Capture one-tap emoji feedback (👍/👎) for self-improvement or 📓 to save to Travel Journal."""
+        if self.user and payload.user_id == self.user.id:
+            return
+        if not self.is_allowed(payload.user_id):
+            return
+
+        emoji = str(payload.emoji.name or "")
+        if emoji not in (POSITIVE_EMOJIS | NEGATIVE_EMOJIS | JOURNAL_EMOJIS):
+            return
+
+        try:
+            channel = self.get_channel(payload.channel_id) or await self.fetch_channel(
+                payload.channel_id
+            )
+            if not isinstance(channel, discord.abc.Messageable):
+                return
+            msg = await channel.fetch_message(payload.message_id)
+        except Exception:
+            return
+
+        state = await self.storage.get_user_state(payload.user_id)
+        neighborhood = state.neighborhood if state else ""
+        city = state.city if state else ""
+
+        if emoji in JOURNAL_EMOJIS:
+            media_url = msg.attachments[0].url if msg.attachments else None
+            excerpt = msg.content or "Bookmarked photo / moment from Discord"
+            await self.agent.log_user_moment(
+                user_id=payload.user_id,
+                note=excerpt[:800],
+                media_url=media_url,
+                entry_type="highlight",
+            )
+            try:
+                await msg.add_reaction("✅")
+            except Exception:
+                pass
+            return
+
+        sentiment = "positive" if emoji in POSITIVE_EMOJIS else "negative"
+        signals = await self.storage.log_feedback(
+            user_id=payload.user_id,
+            sentiment=sentiment,
+            emoji=emoji,
+            message_excerpt=msg.content or "",
+            neighborhood=neighborhood,
+            city=city,
+        )
+        if signals >= 4:
+            self.agent._maybe_schedule_auto_evolve(payload.user_id)
+
+    async def on_message(self, message: discord.Message) -> None:
+        # Ignore Discord system messages ("pinned a message", "joined", thread created...):
+        # only answer things a person actually typed.
+        if message.type not in (discord.MessageType.default, discord.MessageType.reply):
+            return
+        if self.in_agents_channel(message.channel):
+            # The other agents are bots, so this comes before the bot filter below.
+            await self._on_roundtable_message(message)
+            return
+        if message.author.bot:
+            return
+        if not self.is_allowed(message.author.id):
+            return
+
+        is_dm = isinstance(message.channel, discord.DMChannel)
+        if not (is_dm or self.in_nines_channel(message.channel)):
+            # Another channel in the server (e.g. another agent's): stay silent.
+            return
+        is_mentioned = self.user is not None and self.user.mentioned_in(message)
+        in_home = self.home_channel is not None and message.channel.id == self.home_channel.id
+        if not (is_dm or is_mentioned or in_home):
+            await self.process_commands(message)
+            return
+
+        content = message.content
+        if self.user:
+            content = content.replace(f"<@{self.user.id}>", "").replace(
+                f"<@!{self.user.id}>", ""
+            ).strip()
+
+        # Check for attached photos (menus, street signs, receipts, train ticket machines)
+        images: list[tuple[bytes, str]] = []
+        first_image_url: Optional[str] = None
+        for att in message.attachments[:3]:
+            ctype = (att.content_type or "").split(";")[0].strip().lower()
+            if ctype in IMAGE_MIME_TYPES or att.filename.lower().endswith(
+                (".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic")
+            ):
+                try:
+                    img_bytes = await att.read()
+                    images.append((img_bytes, ctype or "image/jpeg"))
+                    if first_image_url is None:
+                        first_image_url = att.url
+                except Exception as exc:
+                    logger.warning("Failed to read image attachment: %s", exc)
+
+        if not content:
+            if images:
+                content = (
+                    "Analyze this photo for an English-speaking American traveling abroad. "
+                    "If it is a menu, price board, or receipt, translate the items to English, "
+                    "convert every price to USD ($) using the live exchange rate, highlight top local dishes "
+                    "or allergen warnings, and provide American-English phonetic pronunciation for ordering. "
+                    "If it is a sign, transit screen, ticket machine, or product label, translate it and "
+                    "explain step-by-step what the user should do."
+                )
+            else:
+                content = "(The user pinged you with no text. Say hi in one short line and ask what they need.)"
+
+        reply_channel: discord.abc.Messageable = (
+            self.home_channel if (self.home_channel is not None and not in_home) else message.channel
+        )
+        started_at = time.time()
+        async with reply_channel.typing():
+            coords = extract_coordinates_from_text(content)
+            if coords:
+                geo = await self.location_service.reverse_geocode(coords[0], coords[1])
+                await self.storage.upsert_location(
+                    user_id=message.author.id,
+                    latitude=coords[0],
+                    longitude=coords[1],
+                    neighborhood=geo.neighborhood,
+                    city=geo.city,
+                    region=geo.region,
+                    country=geo.country,
+                    country_code=geo.country_code,
+                    formatted_address=geo.formatted_address,
+                    source="discord_link",
+                    dwell_minutes_threshold=self.cfg.dwell_minutes,
+                    dwell_radius_meters=self.cfg.dwell_radius_meters,
+                )
+
+            try:
+                reply = await self.agent.ask(
+                    message.author.id, content, images=images if images else None
+                )
+            except Exception:
+                logger.exception("Failed to answer message from %s", message.author.id)
+                reply = "⚠️ Something went wrong on my side. Try again in a moment."
+            chunks = split_discord_message(reply)
+            sent = None
+            if reply_channel is message.channel:
+                for chunk in chunks:
+                    try:
+                        sent = await message.reply(chunk, mention_author=False)
+                    except discord.HTTPException:
+                        # The original message can't be replied to (deleted, system message...):
+                        # post the answer in the channel instead of losing it.
+                        sent = await message.channel.send(chunk)
+                self._record_reply_seconds(sent, started_at)
+            else:
+                # Asked somewhere else (a DM, another channel): answer in #nines and say what it's about.
+                asked = (message.content or "📷 photo").replace("\n", " ")
+                quote = asked[:150] + ("…" if len(asked) > 150 else "")
+                prefix = f"> {quote}\n"
+                # Leave room for the quoted question so nothing gets cut off.
+                chunks = split_discord_message(reply, max_len=1950 - len(prefix))
+                sent = await reply_channel.send(prefix + chunks[0])
+                for chunk in chunks[1:]:
+                    sent = await reply_channel.send(chunk)
+                self._record_reply_seconds(sent, started_at)
+                try:
+                    await message.add_reaction("📨")
+                except Exception:
+                    pass
+
+    @staticmethod
+    def _record_reply_seconds(sent, started_at: float) -> None:  # type: ignore[no-untyped-def]
+        """Append reply_seconds to logs\\metrics.jsonl (Claudia's measurement). Never affects the reply."""
+        try:
+            nines.after_discord_reply(sent, started_at=started_at, finished_at=time.time(), base_dir=AGENT_DIR)
+        except Exception:
+            logger.debug("Could not record reply_seconds", exc_info=True)
+
+    # ------------------------------------------------------------------------
+    # #agents: the channel shared with Owner, Zapp, Key and Meowth (rules in services/roundtable.py)
+    # ------------------------------------------------------------------------
+    async def _on_roundtable_message(self, message: discord.Message) -> None:
+        rt = self.roundtable
+        msg = RtMessage(message.author.id, message.author.display_name, message.content or "",
+                        is_bot=message.author.bot, ts=message.created_at.timestamp())
+        decision = rt.decide(msg)
+        if decision.kind == "ignore":
+            return
+        if decision.kind == "command":
+            # NineS's commands are slash commands: "@NineS !help" (or another known command word,
+            # see COMMAND_WORDS in services/roundtable.py) shows them.
+            for embed in self._help_embeds():
+                await message.channel.send(embed=embed)
+            return
+        async with message.channel.typing():
+            prompt = rt.prompt_for(msg, decision)
+            if decision.kind == "answer" and getattr(decision, "must_answer", False):
+                # 1.6.0: Owner asked NineS about a place by name ("any good ramen in Shinjuku?"): add map
+                # facts about it. Public facts only; nothing of his location, trips, journal or chats.
+                try:
+                    extra = await asyncio.wait_for(self.agent.public_place_context(message.content or ""), 8)
+                except Exception:
+                    extra = ""
+                if isinstance(extra, str) and extra:
+                    prompt = f"{prompt}\n\n{extra}"
+            reply = await self._roundtable_answer(prompt, kind=PEER if decision.kind == "peer_reply" else OWNER)
+        if not reply or rt.is_pass(reply):
+            return
+        if decision.kind == "peer_reply":
+            reply = rt.outgoing(decision.peer, reply)
+            rt.record_peer_reply()
+        await self._roundtable_post(message.channel, reply, reply_to=message if decision.kind == "answer" else None)
+
+    async def _roundtable_answer(self, prompt: str, kind: str = OWNER) -> str:
+        """One answer from Claude with NineS's own system prompt; the channel's memory is inside `prompt`.
+
+        1.4.0: checked against, and counted in, the fleet's shared daily chat budget (services/fleet_gate.py).
+        `kind` is OWNER for an answer to Owner and PEER for bot-to-bot talk (an answer to another agent, or
+        NineS's own daily message), which may use only a share of the day. When the budget says no, NineS
+        stays quiet here, the same as when the model is unreachable."""
+        client = self.agent._client
+        if client is None:
+            return ""
+        budget = self.agent.chat_budget
+        if not budget.allow(kind):
+            logger.info("#agents: no reply, the fleet chat budget does not allow %s talk right now.", kind)
+            return ""
+        with usage_scope() as spent:
+            try:
+                return (await client.generate(prompt, system=self.agent.system_prompt(), max_tokens=700)).strip()
+            except Exception:
+                logger.exception("#agents answer failed")
+                return ""
+            finally:
+                budget.charge(spent, kind)
+
+    async def _roundtable_post(self, channel: discord.abc.Messageable, text: str,
+                               reply_to: Optional[discord.Message] = None) -> None:
+        self.roundtable.remember_mine(text)
+        for i, chunk in enumerate(split_discord_message(text)):
+            try:
+                if reply_to is not None and i == 0:
+                    await reply_to.reply(chunk, mention_author=False)
+                else:
+                    await channel.send(chunk)
+            except discord.HTTPException as exc:
+                logger.warning("#agents post failed: %s", exc)
+                break
+
+    async def _roundtable_loop(self) -> None:
+        """Once a day, at a random time, NineS may write one message to Zapp, Key or Meowth."""
+        await asyncio.sleep(60)
+        while not self.is_closed():
+            try:
+                if self.roundtable.start_due():
+                    await self._roundtable_start()
+            except Exception:
+                logger.exception("#agents daily message failed")
+            await asyncio.sleep(60)
+
+    async def _roundtable_start(self) -> None:
+        rt = self.roundtable
+        rt.record_start()  # one try a day, whether or not the model has something to say
+        choice = rt.parse_start(await self._roundtable_answer(rt.start_prompt(), kind=PEER))
+        if choice is None:
+            logger.info("#agents: nothing to say to the other agents today.")
+            return
+        channel = self.get_channel(rt.channel_id) or await self.fetch_channel(rt.channel_id)
+        if isinstance(channel, discord.abc.Messageable):
+            peer, text = choice
+            await self._roundtable_post(channel, rt.outgoing(peer, text))
+
+    def _guarded(self, label: str):  # type: ignore[no-untyped-def]
+        """1.6.0: a slash command that fails says so instead of leaving "NineS is thinking..." up."""
+        def wrap(fn):  # type: ignore[no-untyped-def]
+            @functools.wraps(fn)
+            async def inner(interaction: discord.Interaction, *args: Any, **kwargs: Any) -> None:
+                try:
+                    await fn(interaction, *args, **kwargs)
+                except Exception:
+                    await self._command_failed(interaction, label)
+            return inner
+        return wrap
+
+    async def _find_place(self, interaction: discord.Interaction, name: str, tail: str = ""):  # type: ignore[no-untyped-def]
+        """The place a `place:` option names (a PlaceFocus), or None after saying it is not on the map."""
+        name = " ".join(name.split())
+        focus = await self.agent.places.resolve(name, near=await self.agent._phone_position(interaction.user.id))
+        if focus is None:
+            await self.out(interaction).send(
+                f"❌ I couldn't find **{name[:80]}** on the map. Try adding the city or country.{tail}"
+            )
+        return focus
+
+    def _register_commands(self) -> None:
+        guarded, find_place = self._guarded, self._find_place
+
+        @self.tree.command(
+            name="checkin",
+            description="Update your location (address, landmark, or lat,lon) and get an on-the-ground briefing",
+        )
+        @app_commands.describe(
+            location="Neighborhood, landmark, address, Google Maps link, or 'lat, lon'"
+        )
+        async def cmd_checkin(interaction: discord.Interaction, location: str) -> None:
+            await interaction.response.defer(thinking=True)
+            geo = await self.location_service.geocode(location)
+            if not geo:
+                await self.out(interaction).send(
+                    f"❌ Could not find coordinates for `{location}`. Try a clearer landmark, city, or `lat, lon`."
+                )
+                return
+
+            await self.storage.upsert_location(
+                user_id=interaction.user.id,
+                latitude=geo.latitude,
+                longitude=geo.longitude,
+                neighborhood=geo.neighborhood,
+                city=geo.city,
+                region=geo.region,
+                country=geo.country,
+                country_code=geo.country_code,
+                formatted_address=geo.formatted_address,
+                source="slash_checkin",
+                dwell_minutes_threshold=self.cfg.dwell_minutes,
+                dwell_radius_meters=self.cfg.dwell_radius_meters,
+            )
+            briefing = await self.agent.generate_proactive_neighborhood_briefing(
+                interaction.user.id
+            )
+            await self.storage.mark_proactive_notified(
+                interaction.user.id, geo.latitude, geo.longitude, geo.neighborhood
+            )
+            header = (
+                f"📍 **Checked in at {geo.neighborhood}, {geo.city} ({geo.country})**\n"
+                f"`{geo.latitude:.5f}, {geo.longitude:.5f}`\n\n"
+            )
+            for chunk in split_discord_message(header + briefing):
+                await self.out(interaction).send(chunk)
+
+        @self.tree.command(
+            name="tracker",
+            description="Get your personal Phone GPS Live Tracker link & iOS Shortcuts / OwnTracks setup",
+        )
+        async def cmd_tracker(interaction: discord.Interaction) -> None:
+            uid = interaction.user.id
+            url = (
+                f"{self.cfg.public_tracker_url}/tracker"
+                f"?user_id={uid}&token={self.cfg.tracker_secret_token}"
+            )
+            api_url = f"{self.cfg.public_tracker_url}/api/location"
+            owntracks_url = f"{api_url}?user_id={uid}&token={self.cfg.tracker_secret_token}"
+            msg = (
+                "🛰️ **NineS Real-Time Phone GPS Setup**\n\n"
+                f"**1. One-Tap Live Mobile Web Companion:**\n"
+                f"Open [NineS Live GPS Companion](<{url}>) on your phone's browser (Safari/Chrome) and tap **Start Live Tracking** (or *Add to Home Screen*).\n\n"
+                f"**2. Automatic iOS Shortcuts Webhook:**\n"
+                f"- **POST URL:** `{api_url}`\n"
+                f"- **JSON Body:**\n"
+                f"```json\n"
+                f'{{\n  "user_id": {uid},\n  "token": "{self.cfg.tracker_secret_token}",\n  "lat": <Current Latitude>,\n  "lon": <Current Longitude>\n}}\n'
+                f"```\n"
+                f"**3. OwnTracks (best for hands-free background tracking while your phone is locked):**\n"
+                f"Mode: HTTP, URL: `{owntracks_url}`\n\n"
+                f"⚠️ Keep this link private: anyone with it can post locations as you.\n"
+                f"Whenever you settle for **{self.cfg.dwell_minutes}+ min** in a new neighborhood (`>{int(self.cfg.proactive_distance_meters)}m`), NineS automatically DMs you a live briefing and logs the stop for `/recap` and `/journal`!"
+            )
+            await interaction.response.send_message(msg, ephemeral=True)
+
+        @self.tree.command(
+            name="hotel",
+            description="Save your hotel/Airbnb home base and get a local-script 'Show to Taxi Driver' card",
+        )
+        @app_commands.describe(
+            name_or_address="Hotel name and city or full street address (e.g. 'Park Hyatt Tokyo, Shinjuku')"
+        )
+        async def cmd_hotel(interaction: discord.Interaction, name_or_address: str) -> None:
+            await interaction.response.defer(thinking=True)
+            reply = await self.agent.generate_hotel_card(interaction.user.id, name_or_address)
+            for chunk in split_discord_message(reply):
+                await self.out(interaction).send(chunk)
+
+        @self.tree.command(
+            name="nearby",
+            description="Find verified places near your phone's GPS, or in any place you name",
+        )
+        @app_commands.describe(
+            category="Anything: restroom, vegan ramen, cheap tacos open late, SIM card, laundry, luggage, ferry",
+            place="Somewhere else than where you are, e.g. Shinjuku, Tokyo (optional)",
+        )
+        @guarded("nearby")
+        async def cmd_nearby(
+            interaction: discord.Interaction, category: str = "restaurant", place: Optional[str] = None
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            if place and place.strip():
+                # 1.6.0: somewhere else than where the phone is; no GPS fix needed.
+                where = " ".join(place.split())[:120]
+                reply = await self.agent.ask(
+                    interaction.user.id,
+                    f"The user is looking for **{category}** in or near **{where}**, which is NOT where their "
+                    "phone is. Recommend the best options from the verified places list for that place, with "
+                    "clickable Google Maps links and one line on why each is worth it.",
+                    include_nearby_category=category, place=where,
+                )
+                for chunk in split_discord_message(reply):
+                    await self.out(interaction).send(chunk)
+                return
+            state = await self.storage.get_user_state(interaction.user.id)
+            if not state or (state.latitude == 0.0 and state.longitude == 0.0):
+                await self.out(interaction).send(
+                    "📍 I don't have your phone's GPS fix yet! Use `/tracker` on your phone or `/checkin <place>` first."
+                )
+                return
+
+            prompt = (
+                f"The user is looking for **{category}** near their current phone GPS location "
+                f"({state.neighborhood}, {state.city}). Recommend the best options from the verified nearby places list, "
+                "include walking distance in miles/minutes, clickable Google Maps links, and any American-specific payment/tipping/ordering tips."
+            )
+            reply = await self.agent.ask(
+                interaction.user.id, prompt, include_nearby_category=category
+            )
+            for chunk in split_discord_message(reply):
+                await self.out(interaction).send(chunk)
+
+        @self.tree.command(
+            name="prep",
+            description="Prepare for an upcoming international trip (visas, plugs, USD rates, customs, packing)",
+        )
+        @app_commands.describe(
+            destination="City and/or Country (e.g. 'Tokyo, Japan' or 'Rome, Italy')",
+            departure_date="Optional departure date (e.g. 'Nov 15, 2026')",
+            notes="Optional notes (e.g. '10 days, carrying prescription meds, remote work')",
+        )
+        async def cmd_prep(
+            interaction: discord.Interaction,
+            destination: str,
+            departure_date: Optional[str] = None,
+            notes: Optional[str] = None,
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            await self.storage.set_trip_details(
+                interaction.user.id, destination, departure_date, notes
+            )
+            reply = await self.agent.generate_pre_trip_briefing(
+                interaction.user.id, destination, departure_date, notes
+            )
+            for chunk in split_discord_message(reply):
+                await self.out(interaction).send(chunk)
+
+        @self.tree.command(
+            name="log",
+            description="Log a memory, review, rating or photo to your Travel Journal: here, or at a place you name",
+        )
+        @app_commands.describe(
+            note="Your travel memory, restaurant review, highlight, or expense note",
+            rating="Optional 1 to 5 star rating",
+            photo="Optional photo to attach to this journal entry",
+            place="File it at another place than where you are, e.g. Cologne (optional)",
+            when="File it on another day: yesterday, 11/13, Nov 13 or 2026-11-13 (optional)",
+        )
+        @guarded("log")
+        async def cmd_log(
+            interaction: discord.Interaction,
+            note: str,
+            rating: Optional[app_commands.Range[int, 1, 5]] = None,
+            photo: Optional[discord.Attachment] = None,
+            place: Optional[str] = None,
+            when: Optional[str] = None,
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            uid = interaction.user.id
+            # 1.6.0: `place` files the note somewhere else than where the phone is, `when` on another day.
+            extra: dict[str, Any] = {}
+            day: Optional[date] = None
+            if when and when.strip():
+                day = past_day(when)
+                if day is None:
+                    await self.out(interaction).send(
+                        "❌ I couldn't read that day (or it is in the future). Use `yesterday`, `11/13`, `Nov 13` "
+                        "or `2026-11-13`. Nothing was saved."
+                    )
+                    return
+            focus = None
+            if place and place.strip():
+                focus = await find_place(interaction, place, " Nothing was saved.")
+                if focus is None:
+                    return
+                extra["place"] = focus
+            if day is not None:
+                extra["when"] = await self._noon_on(uid, day, focus)
+            media_url = photo.url if photo else None
+            entry = await self.agent.log_user_moment(
+                user_id=uid,
+                note=note,
+                rating=rating,
+                media_url=media_url,
+                entry_type="photo" if media_url else "note",
+                **extra,
+            )
+            stars = f" ({'⭐' * entry.rating})" if entry.rating else ""
+            w_info = f" · `{entry.weather_summary}`" if entry.weather_summary else ""
+            filed = f" · filed for {day:%b} {day.day}, {day.year}" if day is not None else ""
+            await self.out(interaction).send(
+                f"📓 **Saved to Travel Journal #{entry.id}** — *{entry.title}*{stars}{w_info}{filed}\n"
+                f"> {entry.body}"
+            )
+
+        @self.tree.command(
+            name="journal",
+            description="View your chronological Travel Log, generate an AI Travelogue story, or export your Journal Book",
+        )
+        @app_commands.describe(
+            action="'view' timeline, 'story' AI travelogue narrative, or 'export' downloadable HTML/Markdown book",
+            days="How many days back to include (default: 7)",
+        )
+        async def cmd_journal(
+            interaction: discord.Interaction,
+            action: Literal["view", "story", "export"] = "view",
+            days: int = 7,
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            clamped_days = max(1, min(days, 90))
+            if action == "view":
+                reply = await self.agent.generate_journal_view(
+                    interaction.user.id, days=clamped_days
+                )
+                for chunk in split_discord_message(reply):
+                    await self.out(interaction).send(chunk)
+            elif action == "story":
+                reply = await self.agent.generate_journal_story(
+                    interaction.user.id, days=clamped_days
+                )
+                for chunk in split_discord_message(reply):
+                    await self.out(interaction).send(chunk)
+            else:
+                md_text, html_text, stem = await self.agent.export_travel_journal_files(
+                    interaction.user.id, days=clamped_days
+                )
+                files = [
+                    discord.File(
+                        fp=io.BytesIO(html_text.encode("utf-8")),
+                        filename=f"{stem}.html",
+                    ),
+                    discord.File(
+                        fp=io.BytesIO(md_text.encode("utf-8")),
+                        filename=f"{stem}.md",
+                    ),
+                ]
+                await self.out(interaction).send(
+                    f"📓 **Here is your exported Travel Journal ({clamped_days}-day window)** in both interactive HTML and Markdown:",
+                    files=files,
+                )
+
+        @self.tree.command(
+            name="recap",
+            description="Build an evening trip-journal recap from the places you stopped today (15+ min stays)",
+        )
+        @app_commands.describe(
+            hours="How many hours back to include in your recap (default: 18)"
+        )
+        async def cmd_recap(
+            interaction: discord.Interaction,
+            hours: int = 18,
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            reply = await self.agent.generate_trip_journal_recap(
+                interaction.user.id, hours=max(1, min(hours, 168))
+            )
+            for chunk in split_discord_message(reply):
+                await self.out(interaction).send(chunk)
+
+        @self.tree.command(
+            name="offline",
+            description="Download a single-page Offline Survival Pack (USD chart, emergency info, hotel taxi card, nearby)",
+        )
+        async def cmd_offline(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            html_content, filename = await self.agent.generate_offline_pack_html(
+                interaction.user.id
+            )
+            file_obj = discord.File(
+                fp=io.BytesIO(html_content.encode("utf-8")),
+                filename=filename,
+            )
+            await self.out(interaction).send(
+                "📴 **Here is your Offline Pocket Survival Pack!** Open and save this file on your phone before heading into a dead zone or subway:",
+                file=file_obj,
+            )
+
+        @self.tree.command(
+            name="strategy",
+            description="Inspect, evolve, or reset NineS's self-improving strategy profile for your travel style",
+        )
+        @app_commands.describe(
+            action="'view' current learned profile, 'evolve' run reflection pass now, or 'reset' clear learned rules"
+        )
+        async def cmd_strategy(
+            interaction: discord.Interaction,
+            action: Literal["view", "evolve", "reset"] = "view",
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            uid = interaction.user.id
+            if action == "reset":
+                await self.storage.reset_strategy_profile(uid)
+                await self.out(interaction).send(
+                    "🧹 **Reset complete:** NineS's learned strategy profile has been restored to factory defaults."
+                )
+                return
+
+            if action == "evolve":
+                prof = await self.agent.evolve_strategy(uid)
+                header = "🧠 **NineS Autonomous Strategy Reflection Complete**\n"
+            else:
+                prof = await self.storage.get_strategy_profile(uid)
+                header = "🧠 **NineS Learned Traveler Strategy Profile**\n"
+
+            prefs = (
+                "\n".join(f"  • {p}" for p in prof.learned_preferences)
+                if prof.learned_preferences
+                else "  • *Collecting GPS visit & reaction telemetry...*"
+            )
+            rules = (
+                "\n".join(f"  • {r}" for r in prof.communication_rules)
+                if prof.communication_rules
+                else "  • *Standard American-abroad briefing style*"
+            )
+            dist_m = int(prof.effective_distance_meters or self.cfg.proactive_distance_meters)
+            dwell_m = int(prof.effective_dwell_minutes or self.cfg.dwell_minutes)
+            cool_m = int(prof.effective_cooldown_minutes or self.cfg.proactive_cooldown_minutes)
+
+            msg = (
+                f"{header}"
+                f"- **Learned Traveler Tastes:**\n{prefs}\n"
+                f"- **Adapted Communication Rules:**\n{rules}\n"
+                f"- **Preferred Walking Radius:** `{prof.preferred_walk_miles:.2f} miles`\n"
+                f"- **Auto-Tuned Alert Thresholds:** Move `>={dist_m}m` · Dwell `>={dwell_m} min` · Cooldown `{cool_m} min`\n"
+                + (
+                    f"- **Latest Reflection Summary:** {prof.reflection_summary}\n"
+                    if prof.reflection_summary
+                    else ""
+                )
+                + (
+                    "- **Keywords learned this time:** "
+                    + "; ".join(self.agent.last_learned_keywords.get(uid, []))
+                    + "\n"
+                    if action == "evolve" and self.agent.last_learned_keywords.get(uid)
+                    else ""
+                )
+                + (
+                    "- **Rules added to my instructions this time:** "
+                    + "; ".join(self.agent.last_learned_rules.get(uid, []))
+                    + "\n"
+                    if action == "evolve" and self.agent.last_learned_rules.get(uid)
+                    else ""
+                )
+                + "\n*(Tip: React with 👍/❤️ or 👎/🔇 on any NineS message, or walk to recommended spots, and NineS automatically refines these rules!)*"
+            )
+            await self.out(interaction).send(msg)
+
+        @self.tree.command(
+            name="convert",
+            description="Convert local prices to USD ($) with tipping and payment rules for where you are",
+        )
+        @app_commands.describe(
+            amount="Amount to convert (e.g., 2500)",
+            from_currency="3-letter currency code (leave blank to use your current country's currency)",
+        )
+        async def cmd_convert(
+            interaction: discord.Interaction,
+            amount: float,
+            from_currency: Optional[str] = None,
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            state = await self.storage.get_user_state(interaction.user.id)
+            cc = state.country_code if state and state.country_code else "US"
+            country_ctx = await self.weather_currency.get_country_context(cc)
+            curr = (from_currency or country_ctx.currency_code or "").upper().strip()
+            if not curr or curr == "USD":
+                await self.out(interaction).send(
+                    "💱 I don't know your local currency yet. Add a code, e.g. `/convert 2500 JPY`, "
+                    "or check in first with `/checkin` or `/tracker`."
+                )
+                return
+
+            try:
+                res = await self.weather_currency.convert_amount(amount, curr, "USD")
+                usd_val = res["amount_in_usd"]
+                rate = res["usd_to_from_rate"]
+                msg = (
+                    f"💵 **Live USD Currency Check**\n"
+                    f"- **{amount:,.2f} {curr}** = **${usd_val:,.2f} USD**\n"
+                    f"- **Live Rate:** $1.00 USD = `{rate:,.2f} {curr}`\n"
+                    f"- **Quick Mental Math Cheat-Sheet:**\n"
+                    f"  • $5 USD ≈ `{rate * 5:,.0f} {curr}`\n"
+                    f"  • $20 USD ≈ `{rate * 20:,.0f} {curr}`\n"
+                    f"  • $50 USD ≈ `{rate * 50:,.0f} {curr}`\n"
+                    f"- **Tipping Here:** {country_ctx.tipping_norm}\n"
+                    f"- **Card Terminal Reminder:** {country_ctx.payment_norm}"
+                )
+                await self.out(interaction).send(msg)
+            except Exception as exc:
+                await self.out(interaction).send(f"❌ Currency lookup error: `{exc}`")
+
+        @self.tree.command(
+            name="phrase",
+            description="Get local survival phrases with American phonetic pronunciation + playable MP3 audio",
+        )
+        @app_commands.describe(
+            situation="What you need to say (e.g., 'ask for the check', 'no peanuts', 'where is the restroom')"
+        )
+        async def cmd_phrase(interaction: discord.Interaction, situation: str) -> None:
+            await interaction.response.defer(thinking=True)
+            reply, mp3_bytes, lang = await self.agent.generate_phrase_with_audio(
+                interaction.user.id, situation
+            )
+            chunks = split_discord_message(reply)
+            if mp3_bytes:
+                audio_file = discord.File(
+                    fp=io.BytesIO(mp3_bytes),
+                    filename=f"pronunciation_{lang}.mp3",
+                )
+                await self.out(interaction).send(chunks[0], file=audio_file)
+                for chunk in chunks[1:]:
+                    await self.out(interaction).send(chunk)
+            else:
+                for chunk in chunks:
+                    await self.out(interaction).send(chunk)
+
+        @self.tree.command(
+            name="emergency",
+            description="Get immediate local 911 equivalents, nearest hospitals/pharmacies, and US Embassy info",
+        )
+        async def cmd_emergency(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            prompt = (
+                "URGENT SAFETY & MEDICAL BRIEFING: Provide the user's immediate local emergency numbers "
+                "(police/ambulance vs US 911), the closest verified hospitals/clinics/pharmacies from the nearby list "
+                "with Google Maps links, and how an American citizen can contact the nearest US Embassy/Consulate."
+            )
+            reply = await self.agent.ask(
+                interaction.user.id,
+                prompt,
+                include_nearby_category=["hospital", "pharmacy"],
+                use_web_search=True,
+                remember=False,
+            )
+            for chunk in split_discord_message(reply):
+                await self.out(interaction).send(chunk)
+
+        @self.tree.command(
+            name="status",
+            description="View your current tracked GPS location, local weather (°F), USD rate, and alert status",
+        )
+        async def cmd_status(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            context_block, state, _, _ = await self.agent.build_live_context_block(
+                interaction.user.id
+            )
+            proactive_str = (
+                "🟢 Enabled" if (not state or state.proactive_enabled) else "⚪ Paused"
+            )
+            # The status block has grown past one message: send it in pieces, each its own
+            # code block so the formatting survives the split.
+            header = f"🛰️ **NineS Companion Status** (Proactive Alerts: {proactive_str})"
+            pieces = split_discord_message(context_block.strip(), max_len=1880)
+            for i, piece in enumerate(pieces):
+                await self.out(interaction).send((header + "\n" if i == 0 else "") + f"```\n{piece}\n```")
+
+        @self.tree.command(
+            name="reset",
+            description="Clear NineS's memory of your recent conversation",
+        )
+        async def cmd_reset(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            await self.agent.clear_history(interaction.user.id)
+            await interaction.followup.send("🧹 Conversation memory cleared (recent turns and the summary).")
+
+        @self.tree.command(
+            name="briefing",
+            description="The full report on where you are now, or on any place you name: vibe, weather, money, spots",
+        )
+        @app_commands.describe(place="Somewhere else than where you are, e.g. Shibuya, Tokyo (optional)")
+        @guarded("briefing")
+        async def cmd_briefing(interaction: discord.Interaction, place: Optional[str] = None) -> None:
+            await interaction.response.defer(thinking=True)
+            uid = interaction.user.id
+            if place and place.strip():
+                # 1.6.0: the report on a place the phone is not at (nothing is marked as "briefed" for it).
+                focus = await find_place(interaction, place)
+                if focus is None:
+                    return
+                text = await self.agent.generate_place_briefing(uid, focus)
+                for chunk in split_discord_message(f"🛰️ **Report — {focus.label}**\n{text}"):
+                    await self.out(interaction).send(chunk)
+                return
+            state = await self.storage.get_user_state(uid)
+            if not state or (state.latitude == 0.0 and state.longitude == 0.0):
+                await self.out(interaction).send(
+                    "📍 I don't have your phone's GPS fix yet! Use `/tracker` on your phone or `/checkin <place>` first."
+                )
+                return
+            text = await self.agent.generate_proactive_neighborhood_briefing(uid)
+            await self.storage.mark_proactive_notified(
+                uid, state.latitude, state.longitude, state.neighborhood, state.city
+            )
+            header = f"🛰️ **Neighborhood Report — {state.neighborhood}, {state.city}**\n"
+            for chunk in split_discord_message(header + text):
+                await self.out(interaction).send(chunk)
+
+        @self.tree.command(
+            name="memory",
+            description="What NineS remembers of your conversation (it survives restarts)",
+        )
+        async def cmd_memory(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            info = await self.agent.memory.describe(interaction.user.id)
+            summary = info["summary"] or "*(nothing summarized yet; the recent turns are sent verbatim)*"
+            await self.out(interaction).send(
+                f"🧠 **Conversation memory**\n- Recent turns sent verbatim: `{info['recent_turns']}`\n"
+                f"- Older chat, as a summary ({info['summary_chars']} chars):\n{summary[:1500]}\n"
+                "`/reset` forgets everything."
+            )
+
+        @self.tree.command(
+            name="rules",
+            description="The rules NineS added to its own instructions (self-tuning): view, remove, reset",
+        )
+        @app_commands.describe(
+            action="'view' the rules, 'remove' one by id (NineS won't relearn it), or 'reset' them all",
+            rule_id="For remove: the id shown by view, e.g. r3",
+        )
+        async def cmd_rules(
+            interaction: discord.Interaction,
+            action: Literal["view", "remove", "reset"] = "view",
+            rule_id: Optional[str] = None,
+        ) -> None:
+            from services import live_config
+
+            await interaction.response.defer(thinking=True)
+            if action == "remove":
+                if not rule_id:
+                    await self.out(interaction).send("Tell me which one: `/rules remove rule_id:r3`.")
+                    return
+                gone = live_config.remove_rule(rule_id)
+                if gone is None:
+                    await self.out(interaction).send(f"No rule `{rule_id}`. `/rules` lists them.")
+                    return
+                await self.out(interaction).send(
+                    f"🗑️ Removed `{gone['id']}`: {gone['text']}\nI won't learn that one again."
+                )
+                return
+            if action == "reset":
+                live_config.reset_rules()
+                await self.out(interaction).send(
+                    "🧹 All self-tuned rules removed. (Rules you removed one by one stay blocked.)"
+                )
+                return
+            data = live_config.load_rules()
+            on = live_config.get_setting("self_tuning", True)
+            if not data["rules"]:
+                body = "*(none yet; I add one when a reflection finds a clear pattern in your reactions and corrections)*"
+            else:
+                body = "\n".join(
+                    f"- `{r['id']}` {r['text']}" + (f"\n  ↳ *{r['reason']}*" if r.get("reason") else "")
+                    for r in data["rules"]
+                )
+            await self.out(interaction).send(
+                f"🛠️ **Rules I taught myself** (self-tuning is {'on' if on else 'off'})\n{body}\n"
+                f"Blocked (removed by you): {len(data['rejected'])}. "
+                "`/rules remove rule_id:<id>` · `/settings set self_tuning off`"
+            )
+
+        @self.tree.command(
+            name="digest",
+            description="Write a journal digest now: the last N days, or your last visit to a place you name",
+        )
+        @app_commands.describe(
+            days="How many days back to cover (1-14; default 1, or your last visit when you name a place)",
+            place="Only what happened at this place, e.g. Munich (optional)",
+        )
+        @guarded("digest")
+        async def cmd_digest(
+            interaction: discord.Interaction,
+            days: Optional[app_commands.Range[int, 1, 14]] = None,
+            place: Optional[str] = None,
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            if self.updates is None:
+                await self.out(interaction).send("Digests aren't running (no AI model configured).")
+                return
+            if place and place.strip():
+                # 1.6.0: the digest of a visit to a place the phone is not at now.
+                focus = await find_place(interaction, place)
+                if focus is None:
+                    return
+                for chunk in split_discord_message(await self.updates.place_digest(interaction.user.id, focus, days=days)):
+                    await self.out(interaction).send(chunk)
+                return
+            days = days or 1
+            now = time.time()
+            kind = "day" if days == 1 else "trip"
+            text = await self.updates.build_digest(interaction.user.id, now - days * 86400, now, kind=kind)
+            if not text:
+                await self.out(interaction).send(
+                    f"📓 Nothing to digest for the last {days} day(s): no GPS stops, notes or movement logged."
+                )
+                return
+            for chunk in split_discord_message(
+                f"📓 **Journal digest — last {days} day(s)**\n{text}\n\n*(Saved to your Travel Journal.)*"
+            ):
+                await self.out(interaction).send(chunk)
+
+        @self.tree.command(
+            name="propose",
+            description="Have NineS read its own logs and draft a code-change proposal for you to review",
+        )
+        @app_commands.describe(focus="Optional: what to look at (e.g. 'web search failures', 'slow replies')")
+        async def cmd_propose(interaction: discord.Interaction, focus: str = "") -> None:
+            await interaction.response.defer(thinking=True)
+            if self.proposals is None:
+                await self.out(interaction).send("Proposals aren't available (no AI model configured).")
+                return
+            result = await self.proposals.write(focus=focus[:200])
+            if not result:
+                await self.out(interaction).send("⚠️ I couldn't draft a proposal just now; check the log.")
+                return
+            path, summary = result
+            await self.out(interaction).send(
+                f"🧾 **Code-change proposal drafted:** `proposals/{path.name}`\n{summary}\n\n"
+                "I don't change my own code. Review it with Claude Code; the file has the evidence, "
+                "a suggested diff, risks and how to test."
+            )
+
+        @self.tree.command(
+            name="proactive",
+            description="Toggle automatic Discord briefings when your phone enters a new neighborhood",
+        )
+        @app_commands.describe(enabled="True to enable automatic briefings, False to pause")
+        async def cmd_proactive(interaction: discord.Interaction, enabled: bool) -> None:
+            await interaction.response.defer(thinking=True)
+            await self.storage.set_proactive_enabled(interaction.user.id, enabled)
+            state_str = "enabled 🟢" if enabled else "paused ⚪"
+            await self.out(interaction).send(
+                f"🛰️ Proactive neighborhood briefings are now **{state_str}**."
+            )
+
+        self._register_admin_commands()
+
+    # ------------------------------------------------------------------------
+    # Live customization: /keyword, /settings, /restart, /help
+    # ------------------------------------------------------------------------
+    def _register_admin_commands(self) -> None:
+        guarded = self._guarded
+
+        from services import live_config
+        from services.categories import CATEGORIES, match_category, resolve_key
+
+        async def category_autocomplete(
+            interaction: discord.Interaction, current: str
+        ) -> list[app_commands.Choice[str]]:
+            cur = current.lower()
+            opts = [
+                app_commands.Choice(name=f"{c.label} ({c.key})", value=c.key)
+                for c in CATEGORIES
+                if cur in c.key or cur in c.label.lower()
+            ]
+            return opts[:25]
+
+        keyword = app_commands.Group(
+            name="keyword", description="Teach NineS your own words for kinds of places (live, no restart)"
+        )
+
+        @keyword.command(name="add", description="Make a word trigger a place search")
+        @app_commands.describe(
+            word="The word or phrase you'll use, e.g. boba, karaoke, dim sum",
+            category="Existing kind of place to search (leave blank to search for the word itself)",
+        )
+        @app_commands.autocomplete(category=category_autocomplete)
+        async def kw_add(
+            interaction: discord.Interaction, word: str, category: Optional[str] = None
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            w = " ".join(word.lower().split())
+            if not w or len(w) > 40:
+                await self.out(interaction).send("❌ Use a word or short phrase (up to 40 characters).")
+                return
+            if category:
+                cat = resolve_key(category.strip().lower())
+                if cat is None:
+                    await self.out(interaction).send(
+                        f"❌ `{category}` isn't a kind of place I know. Start typing to pick one from the list."
+                    )
+                    return
+                target, desc = cat.key, f"**{cat.label}**"
+            else:
+                target, desc = f"custom:{w}", f"places matching **\"{w}\"** (its own new category)"
+            data = live_config.load_keywords()
+            data["added"][w] = target
+            if w in data["removed"]:
+                data["removed"].remove(w)
+            live_config.save_keywords(data)
+            await self.out(interaction).send(
+                f"✅ Got it. When you mention **{w}**, I'll search for {desc}. Works right away."
+            )
+
+        @keyword.command(name="remove", description="Stop a word from triggering a place search")
+        @app_commands.describe(word="Your custom word, or a built-in one (e.g. house) to switch off")
+        async def kw_remove(interaction: discord.Interaction, word: str) -> None:
+            await interaction.response.defer(thinking=True)
+            w = " ".join(word.lower().split())
+            data = live_config.load_keywords()
+            if w in data["added"]:
+                del data["added"][w]
+                if w in data["learned"]:
+                    data["learned"].remove(w)
+                    data["blocked"].append(w)
+                    msg = f"🗑️ Removed **{w}** (a word I'd learned). I won't learn it again."
+                else:
+                    msg = f"🗑️ Removed your custom word **{w}**."
+            elif any(w in c.words for c in CATEGORIES):
+                if w not in data["removed"]:
+                    data["removed"].append(w)
+                owner = next(c for c in CATEGORIES if w in c.words)
+                msg = (
+                    f"🔇 **{w}** no longer triggers a {owner.label} search. "
+                    f"Undo with `/keyword add {w} {owner.key}`."
+                )
+            else:
+                await self.out(interaction).send(f"🤷 **{w}** isn't one of my keywords.")
+                return
+            live_config.save_keywords(data)
+            await self.out(interaction).send(msg)
+
+        @keyword.command(name="list", description="Show your custom and switched-off keywords")
+        async def kw_list(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            data = live_config.load_keywords()
+            lines = ["🔤 **Your keywords**"]
+            if data["added"]:
+                for w, key in sorted(data["added"].items()):
+                    cat = resolve_key(key)
+                    tag = " *(learned by NineS)*" if w in data["learned"] else ""
+                    lines.append(f"- **{w}** → {cat.label if cat else key}{tag}")
+            else:
+                lines.append("- *(none yet; add one with `/keyword add`)*")
+            if data["removed"]:
+                lines.append("\n🔇 **Switched off:** " + ", ".join(sorted(data["removed"])))
+            if data["blocked"]:
+                lines.append("🚫 **NineS won't relearn:** " + ", ".join(sorted(data["blocked"])))
+            lines.append(
+                f"\nI also know {len(CATEGORIES)} built-in kinds of places. See `/help` for the list."
+            )
+            for chunk in split_discord_message("\n".join(lines)):
+                await self.out(interaction).send(chunk)
+
+        @keyword.command(name="test", description="See which search a sentence would trigger")
+        @app_commands.describe(sentence="e.g. 'any boba near me?'")
+        async def kw_test(interaction: discord.Interaction, sentence: str) -> None:
+            await interaction.response.defer(thinking=True)
+            from services.categories import parse_filters
+
+            cat = match_category(sentence)
+            f = parse_filters(sentence)
+            if cat is None:
+                msg = f"🔍 \"{sentence}\" → no place search (I'd just answer from what I know)."
+            else:
+                msg = f"🔍 \"{sentence}\" → **{cat.label}** search (Google: \"{cat.google}\")"
+                if f.any():
+                    msg += f", filters: {f.describe()}"
+            await self.out(interaction).send(msg)
+
+        @keyword.command(name="reset", description="Delete all custom keywords and turn built-in ones back on")
+        async def kw_reset(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            live_config.save_keywords({"added": {}, "removed": [], "learned": [], "blocked": []})
+            await self.out(interaction).send("♻️ Keywords reset to the built-in list.")
+
+        self.tree.add_command(keyword)
+
+        setting_choices = [
+            app_commands.Choice(name=s.label, value=s.key) for s in live_config.SETTINGS.values()
+        ]
+        settings = app_commands.Group(
+            name="settings", description="View or change NineS's settings (live, no restart)"
+        )
+
+        def _defaults() -> dict[str, object]:
+            client = self.agent._client
+            return {
+                "search_radius_miles": 0.75,
+                "result_count": 6,
+                "briefing_distance_miles": round(self.cfg.proactive_distance_meters / 1609.34, 2),
+                "briefing_dwell_minutes": self.cfg.dwell_minutes,
+                "briefing_cooldown_minutes": self.cfg.proactive_cooldown_minutes,
+                "chat_model": self.cfg.claude_model,
+                "long_model": self.cfg.claude_long_model,
+                "event_web_search": True,
+                "trip_reminders": True,
+                "place_lookup": True,
+            } if client is None or client.name == "Claude" else {"trip_reminders": True, "place_lookup": True}
+
+        @settings.command(name="view", description="Show all settings and their current values")
+        async def st_view(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            saved = live_config.all_settings()
+            defaults = _defaults()
+            lines = ["⚙️ **NineS settings** (change with `/settings set`)"]
+            for key, s in live_config.SETTINGS.items():
+                if key in saved:
+                    val = live_config.describe(key, saved[key]) + " ✏️"
+                else:
+                    val = live_config.describe(key, defaults.get(key)) + " *(default)*"
+                lines.append(f"- **{s.label}:** {val}\n  ↳ {s.help}")
+            lines.append("\n✏️ = changed by you. Briefing values you set override what NineS has learned.")
+            for chunk in split_discord_message("\n".join(lines)):
+                await self.out(interaction).send(chunk)
+
+        @settings.command(name="set", description="Change a setting")
+        @app_commands.describe(setting="What to change", value="New value, e.g. 1.5, 8, 30, sonnet, on/off")
+        @app_commands.choices(setting=setting_choices)
+        async def st_set(
+            interaction: discord.Interaction, setting: app_commands.Choice[str], value: str
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            try:
+                parsed = live_config.parse_value(setting.value, value)
+            except ValueError as exc:
+                await self.out(interaction).send(f"❌ {exc}")
+                return
+            live_config.set_setting(setting.value, parsed)
+            await self.out(interaction).send(
+                f"✅ **{setting.name}** is now **{live_config.describe(setting.value, parsed)}**. "
+                "Already in effect."
+            )
+
+        @settings.command(name="reset", description="Put one setting (or all) back to the default")
+        @app_commands.describe(setting="Setting to reset (leave blank to reset everything)")
+        @app_commands.choices(setting=setting_choices)
+        async def st_reset(
+            interaction: discord.Interaction, setting: Optional[app_commands.Choice[str]] = None
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            live_config.reset_setting(setting.value if setting else None)
+            what = f"**{setting.name}** is" if setting else "All settings are"
+            await self.out(interaction).send(f"♻️ {what} back to default.")
+
+        self.tree.add_command(settings)
+
+        itinerary = app_commands.Group(
+            name="itinerary", description="Plan a trip: day-by-day itinerary with real places and events"
+        )
+
+        @itinerary.command(name="plan", description="Build a day-by-day itinerary for an upcoming trip")
+        @app_commands.describe(
+            destination="City (and country), e.g. Berlin, Germany",
+            start="First day, e.g. 11/13 or 2026-11-13",
+            end="Last day, e.g. 11/19",
+            interests="What you're into, e.g. WWII & Cold War history, techno clubs, food",
+        )
+        @guarded("itinerary plan")
+        async def it_plan(
+            interaction: discord.Interaction, destination: str, start: str, end: str,
+            interests: Optional[str] = None,
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            s_date, e_date = trips.parse_date(start), trips.parse_date(end)
+            if s_date is None or e_date is None:
+                await self.out(interaction).send(
+                    "❌ I couldn't read those dates. Use something like `11/13` and `11/19`, or `2026-11-13`."
+                )
+                return
+            if e_date < s_date and e_date.replace(year=e_date.year + 1) >= s_date:
+                e_date = e_date.replace(year=e_date.year + 1)
+            if e_date < s_date or (e_date - s_date).days >= trips.MAX_TRIP_DAYS:
+                await self.out(interaction).send(
+                    f"❌ The trip needs to end after it starts and last at most {trips.MAX_TRIP_DAYS} days."
+                )
+                return
+            await self.out(interaction).send(
+                f"🗺️ Planning **{destination}**, {s_date:%b} {s_date.day}–{e_date:%b} {e_date.day}: "
+                "searching places and events there. This takes about a minute..."
+            )
+            text = await self.agent.trips.plan(
+                interaction.user.id, destination, s_date, e_date, interests,
+                f"Plan my trip to {destination}" + (f", focused on {interests}" if interests else "") + ".",
+            )
+            for chunk in split_discord_message(text):
+                await self.out(interaction).send(chunk)
+
+        @itinerary.command(name="show", description="Show your saved itinerary")
+        @guarded("itinerary show")
+        async def it_show(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            saved = trips.get_trip(interaction.user.id)
+            if not saved:
+                await self.out(interaction).send(
+                    "🗺️ No saved trip yet. Use `/itinerary plan`, or just tell me where and when you're going."
+                )
+                return
+            # 1.6.0: a trip saved without a day-by-day plan shows its card, which says how to get one.
+            text = saved.itinerary or await self.agent.trips.card(interaction.user.id, saved)
+            for chunk in split_discord_message(text):
+                await self.out(interaction).send(chunk)
+
+        @itinerary.command(name="clear", description="Forget your saved trip")
+        @guarded("itinerary clear")
+        async def it_clear(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            focus = trips.get_trip(interaction.user.id)
+            existed = trips.clear_trip(interaction.user.id)
+            await self.out(interaction).send(
+                f"🗑️ Saved trip cleared: **{focus.title()}**. Changed your mind? `/trip restore` brings it back."
+                if existed and focus else "🗺️ There was no saved trip."
+            )
+
+        @itinerary.command(name="save", description="Save the current itinerary into its own thread in #nines")
+        @app_commands.describe(name="Thread name (default: city and dates, e.g. 'Berlin · Nov 13–19')")
+        async def it_save(interaction: discord.Interaction, name: Optional[str] = None) -> None:
+            await interaction.response.defer(thinking=True)
+            saved = trips.get_trip(interaction.user.id)
+            if not saved or not saved.itinerary:
+                await self.out(interaction).send(
+                    "🗺️ There's no itinerary to save yet. Plan one with `/itinerary plan` first."
+                )
+                return
+            channel = self.home_channel or interaction.channel
+            if not isinstance(channel, discord.TextChannel):
+                await self.out(interaction).send("❌ I can only create threads in a normal text channel.")
+                return
+            s, e = saved.start_date, saved.end_date
+            default = f"✈️ {saved.city}" + (
+                f" · {s:%b} {s.day}–{e.day}" if s and e and s.month == e.month
+                else (f" · {s:%b} {s.day}–{e:%b} {e.day}" if s and e else "")
+            )
+            title = (name or default).strip()[:100] or default
+            try:
+                thread = await channel.create_thread(
+                    name=title,
+                    type=discord.ChannelType.public_thread,
+                    auto_archive_duration=10080,  # 7 days; archived threads stay readable
+                    reason="NineS saved itinerary",
+                )
+                await thread.send(
+                    f"📌 **Saved itinerary: {saved.destination}** ({saved.date_label()})"
+                    + (f"\nInterests: {saved.interests}" if saved.interests else "")
+                )
+                for chunk in split_discord_message(saved.itinerary):
+                    await thread.send(chunk)
+            except discord.Forbidden:
+                await self.out(interaction).send(
+                    "❌ I'm not allowed to create threads here. In Discord: Server Settings → Roles → my role "
+                    "(or #nines → Edit Channel → Permissions), turn on **Create Public Threads** and "
+                    "**Send Messages in Threads**, then try again."
+                )
+                return
+            trips.add_saved_thread(interaction.user.id, title, thread.id, thread.jump_url)
+            await self.out(interaction).send(f"📌 Saved **{title}** to its own thread: {thread.jump_url}")
+
+        @itinerary.command(name="saved", description="List itineraries you've saved to threads")
+        async def it_saved(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            items = trips.list_saved_threads(interaction.user.id)
+            if not items:
+                await self.out(interaction).send(
+                    "📌 No saved itineraries yet. Use `/itinerary save` after planning a trip."
+                )
+                return
+            lines = ["📌 **Saved itineraries**"] + [
+                f"- [{i['name']}](<{i['url']}>) · saved {time.strftime('%b %d', time.localtime(i['saved_at']))}"
+                for i in reversed(items[-25:])
+            ]
+            for chunk in split_discord_message("\n".join(lines)):
+                await self.out(interaction).send(chunk)
+
+        self.tree.add_command(itinerary)
+
+        # --- 1.6.0: /trip, as many saved trips as you like -------------------------------------------
+        trip_group = app_commands.Group(
+            name="trip", description="Your trips: save upcoming trips, plan them, keep notes"
+        )
+        TRIP_HINT = "Which trip (pick from the list); left empty: the one I assume you mean"
+
+        async def trip_autocomplete(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
+            try:
+                typed = " ".join((current or "").lower().split())
+                found: list[app_commands.Choice[str]] = []
+                for t in trips.list_trips(interaction.user.id):
+                    name = f"{t.title()} · {trips._short_dates(t)}"
+                    if typed and typed not in name.lower() and typed not in t.id:
+                        continue
+                    found.append(app_commands.Choice(name=name[:100], value=t.id[:100]))
+                    if len(found) >= 25:
+                        break
+                return found
+            except Exception:
+                logger.debug("Trip autocomplete failed", exc_info=True)
+                return []
+
+        async def pick_trip(interaction: discord.Interaction, ref: Optional[str]):  # type: ignore[no-untyped-def]
+            """The trip a command is about: the one named, else the focus trip. None after telling the user."""
+            ref = " ".join((ref or "").split())
+            if ref:
+                found = trips.find_trip(interaction.user.id, ref)
+                if found is None:
+                    await self.out(interaction).send(
+                        f"❌ I don't have exactly one saved trip called **{ref[:60]}**. `/trip list` shows your "
+                        "trips; pick one from the list that pops up while you type."
+                    )
+                return found
+            found = trips.get_trip(interaction.user.id)
+            if found is None:
+                await self.out(interaction).send(
+                    "🧳 No trips saved yet. Use `/trip add`, or just tell me where and when you're going."
+                )
+            return found
+
+        async def read_dates(  # type: ignore[no-untyped-def]
+            interaction: discord.Interaction, start: Optional[str], end: Optional[str],
+            old_start: Optional[date] = None, old_end: Optional[date] = None,
+        ):
+            """(ok, first day, last day): what was typed, the old value for what was not. When something
+            is wrong the user has been told and ok is False."""
+            s, e = old_start, old_end
+            if start and start.strip():
+                s = trips.parse_date(start)
+                if s is None:
+                    await self.out(interaction).send(BAD_DATES)
+                    return False, None, None
+            if end and end.strip():
+                e = trips.parse_date(end)
+                if e is None:
+                    await self.out(interaction).send(BAD_DATES)
+                    return False, None, None
+                if s is not None and e < s:
+                    try:                                    # "3/10" for a trip that starts in a later year
+                        later = e.replace(year=e.year + 1)
+                    except ValueError:
+                        later = e
+                    if later >= s:
+                        e = later
+            if e is not None and s is None:
+                await self.out(interaction).send("❌ A trip with a last day needs a first day too (`start:`).")
+                return False, None, None
+            if s is not None and e is not None and (e < s or (e - s).days >= trips.MAX_TRIP_DAYS):
+                await self.out(interaction).send(
+                    f"❌ The trip needs to end after it starts and last at most {trips.MAX_TRIP_DAYS} days."
+                )
+                return False, None, None
+            return True, s, e
+
+        async def send_all(interaction: discord.Interaction, text: str) -> None:
+            for chunk in split_discord_message(text):
+                await self.out(interaction).send(chunk)
+
+        @trip_group.command(
+            name="add", description="Save a trip for later (dates optional): I count down to it and plan it when you ask"
+        )
+        @app_commands.describe(
+            destination="City (and country), e.g. Tokyo, Japan",
+            start="First day, e.g. 3/3 or 2027-03-03 (optional)",
+            end="Last day, e.g. 3/10 (optional)",
+            interests="What you're into, e.g. food, temples, hiking",
+            note="A note or to-do for this trip, e.g. book the teamLab tickets",
+        )
+        @guarded("trip add")
+        async def trip_add(
+            interaction: discord.Interaction, destination: str, start: Optional[str] = None,
+            end: Optional[str] = None, interests: Optional[str] = None, note: Optional[str] = None,
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            uid = interaction.user.id
+            ok, s, e = await read_dates(interaction, start, end)
+            if not ok:
+                return
+            planner = self.agent.trips
+            planner.last_saved.pop(uid, None)
+            where = " ".join(destination.split())[:120]
+            text = await planner.plan(uid, where, s, e, interests, f"Save a trip to {where}.", build=False)
+            saved_id = planner.last_saved.get(uid)
+            if saved_id and note and note.strip():
+                noted = trips.add_note(uid, saved_id, note)
+                if noted is not None:
+                    text = await planner.card(uid, noted, saved=True)
+            await send_all(interaction, text)
+
+        @trip_group.command(name="list", description="All your saved trips: happening now, coming up, no dates yet, past")
+        @guarded("trip list")
+        async def trip_list(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            await send_all(interaction, trips.trips_overview(interaction.user.id))
+
+        @trip_group.command(name="show", description="A trip's card (dates, countdown, weather, notes) and its day-by-day plan")
+        @app_commands.describe(trip=TRIP_HINT)
+        @app_commands.autocomplete(trip=trip_autocomplete)
+        @guarded("trip show")
+        async def trip_show(interaction: discord.Interaction, trip: Optional[str] = None) -> None:
+            await interaction.response.defer(thinking=True)
+            t = await pick_trip(interaction, trip)
+            if t is None:
+                return
+            trips.select_trip(interaction.user.id, t.id)
+            await send_all(interaction, await self.agent.trips.card(interaction.user.id, t))
+            if t.itinerary:
+                await send_all(interaction, t.itinerary)
+
+        @trip_group.command(name="plan", description="Build a trip's day-by-day plan, or change it by saying what you want different")
+        @app_commands.describe(
+            trip=TRIP_HINT,
+            request="What to change or focus on, e.g. swap Thursday for something indoors (optional)",
+        )
+        @app_commands.autocomplete(trip=trip_autocomplete)
+        @guarded("trip plan")
+        async def trip_plan(
+            interaction: discord.Interaction, trip: Optional[str] = None, request: Optional[str] = None
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            t = await pick_trip(interaction, trip)
+            if t is None:
+                return
+            ask = " ".join((request or "").split())[:500]
+            revising = bool(ask and t.itinerary)
+            await self.out(interaction).send(
+                f"🗺️ {'Reworking the plan for' if revising else 'Planning'} **{t.title()}** "
+                f"({trips._short_dates(t)}): "
+                + ("" if revising else "searching places and events there. ") + "This takes about a minute..."
+            )
+            text = await self.agent.trips.plan(
+                interaction.user.id, None, None, None, None, ask or f"Plan my trip to {t.destination}.",
+                revise=revising, trip_id=t.id,
+            )
+            await send_all(interaction, text)
+
+        @trip_group.command(name="note", description="Add a note or to-do to a trip (it shows on the card and in the heads-ups)")
+        @app_commands.describe(text="The note, e.g. book the teamLab tickets", trip=TRIP_HINT)
+        @app_commands.autocomplete(trip=trip_autocomplete)
+        @guarded("trip note")
+        async def trip_note(interaction: discord.Interaction, text: str, trip: Optional[str] = None) -> None:
+            await interaction.response.defer(thinking=True)
+            t = await pick_trip(interaction, trip)
+            if t is None:
+                return
+            saved = trips.add_note(interaction.user.id, t.id, text)
+            if saved is None:
+                await self.out(interaction).send("❌ That note is empty, so nothing was saved.")
+                return
+            count = len(saved.notes)
+            await self.out(interaction).send(
+                f"📝 Noted for **{saved.title()}**: {saved.notes[-1]}\n"
+                f"*({count} note{'s' if count != 1 else ''} on this trip; `/trip show` lists them.)*"
+            )
+
+        @trip_group.command(name="edit", description="Change a trip's place, dates or interests (start: none removes the dates)")
+        @app_commands.describe(
+            trip=TRIP_HINT,
+            destination="New city (and country), e.g. Osaka, Japan",
+            start="New first day, e.g. 3/3 or 2027-03-03 (none removes the dates)",
+            end="New last day, e.g. 3/10",
+            interests="What you're into now (replaces the old list)",
+        )
+        @app_commands.autocomplete(trip=trip_autocomplete)
+        @guarded("trip edit")
+        async def trip_edit(
+            interaction: discord.Interaction, trip: Optional[str] = None, destination: Optional[str] = None,
+            start: Optional[str] = None, end: Optional[str] = None, interests: Optional[str] = None,
+        ) -> None:
+            await interaction.response.defer(thinking=True)
+            uid = interaction.user.id
+            t = await pick_trip(interaction, trip)
+            if t is None:
+                return
+            changes: dict[str, Any] = {}
+            moved = False
+            where = " ".join((destination or "").split())[:120]
+            if where and where.lower() not in (t.destination.lower(), t.city.lower(), t.title().lower()):
+                geo = await self.location_service.geocode(where)
+                if geo is None:
+                    await self.out(interaction).send(
+                        f"❌ I couldn't find **{where[:80]}** on the map. Try *City, Country*. Nothing was changed."
+                    )
+                    return
+                # Another place: the places found for the old one no longer belong to this trip.
+                changes.update(destination=where, city=geo.city, country=geo.country,
+                               country_code=geo.country_code, lat=geo.latitude, lon=geo.longitude,
+                               searched=[], places=[])
+                moved = True
+            if (start or "").strip().lower() in ("none", "clear", "no dates", "remove"):
+                if t.start or t.end:
+                    changes.update(start=None, end=None)
+                    moved = True
+            elif (start and start.strip()) or (end and end.strip()):
+                ok, s, e = await read_dates(interaction, start, end, t.start_date, t.end_date)
+                if not ok:
+                    return
+                new = (s.isoformat() if s else None, e.isoformat() if e else None)
+                if new != (t.start, t.end):
+                    changes.update(start=new[0], end=new[1])
+                    moved = True
+            if interests and interests.strip() and interests.strip() != t.interests:
+                changes["interests"] = " ".join(interests.split())[:300]
+            if not changes:
+                await self.out(interaction).send(
+                    "Nothing to change: give a new `destination`, `start`, `end` or `interests` "
+                    "(`start: none` removes the dates)."
+                )
+                return
+            updated = trips.update_trip(uid, t.id, select=True, **changes)
+            if updated is None:
+                await self.out(interaction).send("❌ I couldn't save that change. Try again in a moment.")
+                return
+            text = await self.agent.trips.card(uid, updated, saved=True)
+            if moved and updated.itinerary:
+                text += ("\n⚠️ The day-by-day plan was written before this change and may not fit any more. "
+                         "`/trip plan` rebuilds it.")
+            await send_all(interaction, text)
+
+        @trip_group.command(name="use", description="Pick the trip I assume you mean when you just say \"my trip\"")
+        @app_commands.describe(trip="Which trip (pick from the list)")
+        @app_commands.autocomplete(trip=trip_autocomplete)
+        @guarded("trip use")
+        async def trip_use(interaction: discord.Interaction, trip: str) -> None:
+            await interaction.response.defer(thinking=True)
+            t = await pick_trip(interaction, trip)
+            if t is None:
+                return
+            trips.select_trip(interaction.user.id, t.id)
+            await self.out(interaction).send(
+                f"⭐ **{t.title()}** ({trips._short_dates(t)}) is now the trip I assume you mean. "
+                "`/trip show` · `/trip plan` · `/trip note`"
+            )
+
+        @trip_group.command(name="remove", description="Remove a saved trip (/trip restore brings the last removed one back)")
+        @app_commands.describe(trip="Which trip (pick from the list)")
+        @app_commands.autocomplete(trip=trip_autocomplete)
+        @guarded("trip remove")
+        async def trip_remove(interaction: discord.Interaction, trip: str) -> None:
+            await interaction.response.defer(thinking=True)
+            t = await pick_trip(interaction, trip)
+            if t is None:
+                return
+            if trips.remove_trip(interaction.user.id, t.id) is None:
+                await self.out(interaction).send("🗺️ That trip was already gone.")
+                return
+            await self.out(interaction).send(
+                f"🗑️ Removed **{t.title()}** ({trips._short_dates(t)}). Changed your mind? "
+                "`/trip restore` brings it back."
+            )
+
+        @trip_group.command(name="restore", description="Bring back the trip you removed last")
+        @guarded("trip restore")
+        async def trip_restore(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            back = trips.restore_trip(interaction.user.id)
+            if back is None:
+                await self.out(interaction).send(
+                    "🗑️ Nothing to restore: no removed trip is waiting (or your list of trips is full)."
+                )
+                return
+            await send_all(interaction, "♻️ Back again:\n" + await self.agent.trips.card(interaction.user.id, back))
+
+        self.tree.add_command(trip_group)
+
+        @self.tree.command(name="restart", description="Restart NineS to load new code (background service only)")
+        async def cmd_restart(interaction: discord.Interaction) -> None:
+            import os
+
+            if os.environ.get("NINES_SERVICE") != "1":
+                await interaction.response.send_message(
+                    "⚠️ NineS is running in a Terminal window, so restarting from here would just stop it. "
+                    "Run `./install_service.sh` on your Mac once; after that `/restart` brings NineS "
+                    "back automatically.",
+                    ephemeral=True,
+                )
+                return
+            await interaction.response.send_message(
+                "🔄 Restarting NineS to load the latest code. Back in about 30–60 seconds.",
+            )
+            logger.warning("Restart requested from Discord by %s", interaction.user.id)
+            # Closing the bot ends NineS cleanly; macOS (launchd) starts it again.
+            self.loop.call_later(1.0, lambda: self.loop.create_task(self.close()))
+
+        @self.tree.command(name="meeting", description="The agents' meeting room: who is there, their plans, NineS's notes")
+        @app_commands.describe(show="What to show (default: who is there and what was said last)")
+        @app_commands.choices(show=[
+            app_commands.Choice(name="status", value="status"),
+            app_commands.Choice(name="plans", value="plans"),
+            app_commands.Choice(name="what NineS keeps in mind", value="memory"),
+        ])
+        async def cmd_meeting(interaction: discord.Interaction, show: Optional[str] = None) -> None:
+            folder = getattr(self.meeting, "folder", None)
+            text = await asyncio.to_thread(meeting_room.overview, folder, show or "status")
+            await interaction.response.send_message(text[:1990])
+
+        @self.tree.command(name="help", description="Everything NineS can do, and every command")
+        async def cmd_help(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            for embed in self._help_embeds():
+                await self.out(interaction).send(embed=embed)
+
+    # ------------------------------------------------------------ the meeting room (1.5.0)
+    def _start_meeting_room(self) -> None:
+        """Take NineS's seat in the meeting room (services/meeting.py). Never stops the bot."""
+        try:
+            self.meeting = meeting_room.build(
+                self.loop, lambda: self.agent._client, self.announce, self._meeting_room_post,
+                base_dir=Path(__file__).resolve().parent, budget=self.agent.chat_budget)
+        except Exception:
+            logger.exception("The meeting room could not be set up (NineS keeps working)")
+            self.meeting = None
+        if self.meeting is None:
+            logger.info("Meeting room: NineS stays out of it in this run.")
+            return
+        self._meeting_task = self.loop.create_task(
+            meeting_room.run_forever(self.meeting, self.is_closed), name="meeting-room")
+        logger.info("Meeting room: NineS has its seat (talk goes to #meeting_room).")
+
+    async def _meeting_channel(self) -> Optional[discord.abc.Messageable]:
+        """#meeting_room: the channel the room's settings name, else the first text channel called
+        meeting_room (or meeting-room) in NineS's servers."""
+        folder = getattr(self.meeting, "folder", None)
+        wanted = partners.room_channel(folder) if folder is not None else ""
+        for cid in (int(wanted) if str(wanted).isdigit() else 0, self._meeting_channel_id):
+            if cid:
+                ch = self.get_channel(cid)
+                if isinstance(ch, discord.TextChannel):
+                    return ch
+        for g in self.guilds:
+            for ch in g.text_channels:
+                if ch.name.lower() in partners.ROOM_NAMES:
+                    self._meeting_channel_id = ch.id
+                    return ch
+        return None
+
+    async def _meeting_room_post(self, text: str) -> bool:
+        """One line of the room's talk to #meeting_room. False = no such channel, or the post failed
+        (partners.py then posts the line in #nines)."""
+        ch = await self._meeting_channel()
+        if ch is None:
+            return False
+        try:
+            for chunk in split_discord_message(text):
+                await ch.send(chunk, allowed_mentions=discord.AllowedMentions.none())
+            return True
+        except discord.HTTPException as exc:
+            logger.warning("Meeting room: the post to #%s failed (%s). Allow NineS to post there.",
+                           getattr(ch, "name", "meeting_room"), exc.status)
+            return False
+
+    async def announce(self, text: str) -> None:
+        """Post a message from NineS itself (not a reply) in #nines, or DM the owner."""
+        target: Optional[discord.abc.Messageable] = self.home_channel
+        if target is None and self.cfg.discord_default_user_id:
+            target = self.get_user(self.cfg.discord_default_user_id) or await self.fetch_user(
+                self.cfg.discord_default_user_id
+            )
+        if target is not None:
+            for chunk in split_discord_message(text):
+                await target.send(chunk)
+
+    def _help_embeds(self) -> list[discord.Embed]:
+        from services.categories import CATEGORIES
+
+        color = discord.Color.blurple()
+        e1 = discord.Embed(
+            title="🛰️ NineS: your AI travel companion",
+            description=(
+                "I track where you are, know what's around you, and answer like a local friend: "
+                "prices in USD, temps in °F, tipping and etiquette for wherever you are. "
+                "Just talk to me in this channel, no command needed."
+            ),
+            color=color,
+        )
+        e1.add_field(name="💬 Just ask", inline=False, value=(
+            "• \"Where should I eat?\", \"cheap vegan tacos open late\", \"nearest restroom\"\n"
+            "• \"Any house or bass shows tonight?\" (searches the web for events)\n"
+            "• Follow-ups work: \"cheap ones?\" · Say **continue** if a reply gets cut off\n"
+            "• Send a **photo** of a menu, sign or receipt and I'll translate it and convert prices\n"
+            "• Paste a Google or Apple Maps link to set your location"
+        ))
+        e1.add_field(name="📍 Live location & briefings", inline=False, value=(
+            "• Your phone (OwnTracks, or the `/tracker` page) sends your location\n"
+            "• The first time you settle in a neighborhood, I post one full report here (vibe, weather, "
+            "money, spots nearby, **things going on**). After that I stay quiet there; ask \"brief me\" or "
+            "`/briefing` for another\n"
+            "• Every place comes with a 🧭 **Walking directions** link\n"
+            "• I log stops for your travel journal and learn from 👍/👎 reactions"
+        ))
+        e1.add_field(name="✈️ Trip planning", inline=False, value=(
+            "• Tell me about a trip (\"I'm going to Tokyo March 3–10\") or use `/trip add`: I save it, count "
+            "down to it (a heads-up 14, 7 and 1 days before) and keep your notes (\"note for Tokyo: book "
+            "teamLab\")\n"
+            "• \"Plan my Tokyo trip\" or `/trip plan` builds the day-by-day plan with real places there, events "
+            "on your dates, the forecast and money tips. Refine it in plain words (\"swap Thursday for "
+            "something indoors\")\n"
+            "• As many trips as you like: `/trip list` · `show` · `edit` · `use` · `remove` · `restore`\n"
+            "• `/itinerary` still works for the trip in focus (`save` keeps a copy in its own thread)\n"
+            "• While you're there, my live briefings know today's plan"
+        ))
+        e1.add_field(name="🌍 Other places", inline=False, value=(
+            "• Ask about anywhere, not only where your phone is: \"any good spots in Wedding?\", \"best ramen "
+            "in Shinjuku\", \"brief me on Lisbon\", \"what's the weather in Rome this weekend?\"\n"
+            "• Places you've been: \"what did I do in Munich?\", \"write my journal digest for Munich\"\n"
+            "• `/nearby`, `/briefing`, `/log` and `/digest` take a `place:`, and `/log` a `when:` for a note "
+            "about another day\n"
+            "• `/settings set place_lookup off` switches this off"
+        ))
+        e1.add_field(name="🔎 Places I can find", inline=False, value=(
+            f"{len(CATEGORIES)} kinds, including: restrooms, food (any dish or cuisine), cafes, bars, "
+            "clubs & live music, pharmacies, urgent care, ATMs, currency exchange, SIM cards, laundry, "
+            "luggage storage, transit, ferries, bike share, parking, EV charging, parks, viewpoints, "
+            "beaches, hiking, museums, shopping, spas, gyms, coworking, embassy, police.\n"
+            "**Filters:** open now / late · cheap / upscale · vegan · vegetarian · halal · kosher · "
+            "gluten-free · wheelchair accessible · dog-friendly"
+        ))
+
+        e2 = discord.Embed(title="📋 Commands", color=color)
+        lines: list[str] = []
+        for cmd in sorted(self.tree.get_commands(), key=lambda c: c.name):
+            if isinstance(cmd, app_commands.Group):
+                subs = " · ".join(sub.name for sub in cmd.commands)
+                lines.append(f"**/{cmd.name}** ({subs}): {cmd.description}")
+            else:
+                lines.append(f"**/{cmd.name}**: {cmd.description}")
+        field, n = "", 1
+        for line in lines:
+            line = line[:200]
+            if len(field) + len(line) + 1 > 1000:
+                e2.add_field(name="​" if n > 1 else "Slash commands", value=field, inline=False)
+                field, n = "", n + 1
+            field += line + "\n"
+        if field:
+            e2.add_field(name="​" if n > 1 else "Slash commands", value=field, inline=False)
+
+        e3 = discord.Embed(title="🛠️ Customize & keep it running", color=color)
+        e3.add_field(name="Change me live (no restart)", inline=False, value=(
+            "• I remember our conversation across restarts (`/memory` shows what, `/reset` forgets)\n"
+            "• I teach myself keywords from questions I didn't recognize, and rules for how to "
+            "answer from your 👍/👎 and corrections; I tell you here each time. `/rules` to see or undo\n"
+            "• `/keyword add boba cafe`: your own words for places · `/keyword add karaoke` "
+            "makes a new category · `/keyword remove house` switches a word off · "
+            "`/keyword test` shows what a sentence would search\n"
+            "• `/settings view` / `set` / `reset`: search radius, number of results, when "
+            "briefings fire, which Claude model I use, web search for events, self-tuning, "
+            "proactive updates, weekly proposals, trip heads-ups, looking up other places"
+        ))
+        e3.add_field(name="Updates I post on my own", inline=False, value=(
+            f"• Away from home (>{self.cfg.away_distance_miles:g} mi from home): a ☀️ morning brief and a "
+            "📓 evening journal digest of the day's stops, notes and photos; a 🧳 wrap-up when you're back\n"
+            "• At home: a weekly digest on Sunday evening if you logged anything · `/digest` anytime\n"
+            "• Before a saved trip: a 🧳 heads-up 14, 7 and 1 days ahead (`/settings set trip_reminders off` "
+            "stops them)\n"
+            "• Nightly I reflect on the day's chats; Monday nights I draft a 🧾 code-change proposal "
+            "into `proposals/` if I saw errors (`/propose` anytime). I never change my own code"
+        ))
+        e3.add_field(name="🤝 The meeting room", inline=False, value=(
+            "• I sit in #meeting_room with Zapp, Meowth, Morpheus, Key and Claudia: we talk, give advice, "
+            "make plans and write ideas up for you. I never tell them where you are or anything from your "
+            "trips, journal or our chats\n"
+            "• `/meeting` shows who is there, `/meeting plans` the plans, `/meeting memory` my notes"
+        ))
+        e3.add_field(name="Keeping NineS healthy", inline=False, value=(
+            "• `/restart`: load new code (when running as the background service)\n"
+            f"• Status page: {self.cfg.public_tracker_url}/health\n"
+            "• Daily database backups (last 14 kept) · logs in `logs/nines.log`\n"
+            "• Only you can use me; your tracker link and token are private"
+        ))
+        return [e1, e2, e3]

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NineS // Live GPS Companion</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --amber: #d29922;
+      --red: #f85149;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 18px;
+      max-width: 520px;
+      margin: 0 auto;
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+    }
+    .brand {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .badge {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(88, 166, 255, 0.15);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .badge.live {
+      background: rgba(63, 185, 80, 0.18);
+      color: var(--green);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .place-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .place-sub {
+      font-size: 0.92rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .metric-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .metric-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .metric-val {
+      font-size: 1.02rem;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--accent);
+      color: #0d1117;
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 12px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      width: 100%;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+    }
+    button.active-watch {
+      background: var(--green);
+      color: #0d1117;
+    }
+    .log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      max-height: 150px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🛰️ NineS COMPANION</div>
+    <div id="statusBadge" class="badge">STANDBY</div>
+  </header>
+
+  <div class="card">
+    <h2>Phone GPS Telemetry -> Discord</h2>
+    <div id="placeTitle" class="place-title">Waiting for GPS fix...</div>
+    <div id="placeSub" class="place-sub">Tap "Start Live Tracking" or "Ping Once" below.</div>
+
+    <div class="metrics">
+      <div class="metric-box">
+        <div class="metric-label">Weather (°F / °C)</div>
+        <div id="weatherVal" class="metric-val">--</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">USD Exchange Rate</div>
+        <div id="currencyVal" class="metric-val">--</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">Emergency (Local 911)</div>
+        <div id="emergencyVal" class="metric-val">--</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">Coordinates</div>
+        <div id="coordVal" class="metric-val">--</div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="watchBtn" onclick="toggleWatch()">Start Live Tracking</button>
+      <button class="secondary" onclick="pingOnce()">Ping Location Now</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Force Discord Briefing</h2>
+    <p style="font-size:0.86rem; color:var(--muted); margin-bottom:10px;">
+      Send a rich neighborhood briefing & nearby places straight to your Discord right now:
+    </p>
+    <button class="secondary" onclick="pingOnce(true)">📲 Send Discord Briefing Now</button>
+  </div>
+
+  <div class="card">
+    <h2>Telemetry Log</h2>
+    <div id="logBox" class="log">Ready.</div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const userId = params.get("user_id");
+    const token = params.get("token");
+    let watchId = null;
+    let lastSentTime = 0;
+    let wakeLock = null;
+
+    // Keep the screen awake while live tracking: mobile browsers stop
+    // sending GPS as soon as the screen locks or the tab goes to the background.
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch (err) {
+        log("Screen wake lock unavailable: " + err.message);
+      }
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && watchId !== null) requestWakeLock();
+    });
+
+    window.addEventListener("load", () => {
+      if (!token || !userId) {
+        document.getElementById("placeTitle").textContent = "Missing tracker link details";
+        document.getElementById("placeSub").textContent =
+          "Open this page from the link that /tracker sends you in Discord.";
+      } else if (!window.isSecureContext) {
+        log("Warning: this page is not on HTTPS, so your phone will likely block GPS. Use your tunnel's https:// URL.");
+      }
+    });
+
+    function log(msg) {
+      const box = document.getElementById("logBox");
+      const ts = new Date().toLocaleTimeString();
+      box.textContent = `[${ts}] ${msg}\n` + box.textContent;
+    }
+
+    async function sendCoords(lat, lon, acc, forceBriefing = false) {
+      try {
+        const res = await fetch("/api/location", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-NineS-Token": token },
+          body: JSON.stringify({
+            user_id: userId,
+            lat: lat,
+            lon: lon,
+            accuracy: acc,
+            force_briefing: forceBriefing
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          log("Error: " + (data.detail || res.statusText));
+          return;
+        }
+        document.getElementById("placeTitle").textContent =
+          `${data.neighborhood || data.city}, ${data.city}`;
+        document.getElementById("placeSub").textContent = data.formatted_address || data.country;
+        document.getElementById("coordVal").textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+        if (data.weather) {
+          document.getElementById("weatherVal").textContent =
+            `${data.weather.temp_f}°F (${data.weather.temp_c}°C)`;
+        }
+        if (data.currency_rate_str) {
+          document.getElementById("currencyVal").textContent = data.currency_rate_str;
+        }
+        if (data.emergency_number) {
+          document.getElementById("emergencyVal").textContent = data.emergency_number;
+        }
+        log(
+          `Synced: ${data.neighborhood} (${lat.toFixed(4)}, ${lon.toFixed(4)})` +
+          (data.briefing_sent ? " [Discord briefing on its way]" : "")
+        );
+      } catch (err) {
+        log("Network error: " + err.message);
+      }
+    }
+
+    function pingOnce(forceBriefing = false) {
+      if (!navigator.geolocation) {
+        log("Geolocation is not supported by this browser.");
+        return;
+      }
+      log("Acquiring GPS fix...");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          sendCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, forceBriefing);
+        },
+        (err) => log("GPS error: " + err.message),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    function toggleWatch() {
+      const btn = document.getElementById("watchBtn");
+      const badge = document.getElementById("statusBadge");
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+        if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+        btn.textContent = "Start Live Tracking";
+        btn.classList.remove("active-watch");
+        badge.textContent = "STANDBY";
+        badge.classList.remove("live");
+        log("Stopped live GPS tracking.");
+        return;
+      }
+      if (!navigator.geolocation) {
+        log("Geolocation not supported.");
+        return;
+      }
+      btn.textContent = "Stop Live Tracking";
+      btn.classList.add("active-watch");
+      badge.textContent = "LIVE GPS";
+      badge.classList.add("live");
+      log("Started continuous GPS tracking (keep this page open; screen stays on).");
+      requestWakeLock();
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const now = Date.now();
+          // Throttle automatic POSTs to once every 15 seconds
+          if (now - lastSentTime < 15000) return;
+          lastSentTime = now;
+          sendCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, false);
+        },
+        (err) => log("GPS watch error: " + err.message),
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+      );
+    }
+  </script>
+</body>
+</html>

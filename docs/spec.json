@@ -1,0 +1,75 @@
+{
+  "name": "NineS",
+  "package": "nines",
+  "summary": "NineS 1.2.0: on any error, run.py must exit with a non-zero code instead of os._exit(0), log the traceback to logs\\nines.log, and start the heartbeat only after the Discord bot has connected (on_ready), so a crash loop never looks healthy to Claudia. Also: /health on the tracker server answers only {\"ok\": true} without the tracker token; model names, usage and the last error are returned only when",
+  "purpose": "on any error, run.py must exit with a non-zero code instead of os._exit(0), log the traceback to logs\\nines.log, and start the heartbeat only after the Discord bot has connected (on_ready), so a crash loop never looks healthy to Claudia. Also: /health on the tracker server answers only {\"ok\": true} without the tracker token; model names, usage and the last error are returned only when the request carries the same token the phone tracker uses. Keep #break_room behaviour and roundtable.py unchanged.",
+  "users": "",
+  "exclusions": [
+    "Do not touch risk caps, budgets or credentials"
+  ],
+  "functions": [
+    "on any error, run.py must exit with a non-zero code instead of os._exit(0), log the traceback to logs\\nines.log, and start the heartbeat only after the Discord bot has connected (on_ready), so a crash loop never looks healthy to Claudia. Also: /health on the tracker server answers only {\"ok\": true} without the tracker token; model names, usage and the last error are returned only when the request carries the same token the phone tracker uses. Keep #break_room behaviour and roundtable.py unchange"
+  ],
+  "capabilities": [],
+  "interface": {},
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "Implement this change: on any error, run.py must exit with a non-zero code instead of os._exit(0), log the traceback to logs\\nines.log, and start the heartbeat only after the Discord bot has connected (on_ready), so a crash loop never looks healthy to Claudia. Also: /health on the tracker server answers only {\"ok\": true} without the tracker token; model names, usage and the last error are returned only when the request carries the same token the phone tracker uses. Keep #break_room behaviour and roundtable.py unchanged.",
+      "verification": "test"
+    },
+    {
+      "id": "R2",
+      "text": "Keep every existing behaviour, test and backtest metric of the current version that this change does not explicitly alter (no regressions).",
+      "verification": "test"
+    },
+    {
+      "id": "R3",
+      "text": "Keep writing health.json every 60 seconds and posting the '<Agent> vX.Y.Z up' message on start (heartbeat patch).",
+      "verification": "test"
+    },
+    {
+      "id": "R4",
+      "text": "Do not change risk caps, budgets, credentials, .env handling or any locked configuration.",
+      "verification": "inspection"
+    },
+    {
+      "id": "R5",
+      "text": "Make this metric measurable from the agent's logs: owner judgement after 7 days",
+      "verification": "test"
+    },
+    {
+      "id": "R-SAFE-1",
+      "text": "No API key, token, or secret is hard-coded; all are read from environment variables or a .env file, and none is written to logs or output.",
+      "verification": "inspection"
+    },
+    {
+      "id": "R-SAFE-2",
+      "text": "Every external network call has a timeout and a bounded number of retries, and failures produce a clear error message instead of a crash.",
+      "verification": "inspection"
+    },
+    {
+      "id": "R-SAFE-3",
+      "text": "A --dry-run option (and DRY_RUN=1 environment variable) logs every intended external action without performing it.",
+      "verification": "test"
+    },
+    {
+      "id": "R-SAFE-4",
+      "text": "Per-run and per-day action limits are enforced in code, outside the model's control, and the agent stops when a limit is reached.",
+      "verification": "test"
+    }
+  ],
+  "targets": {},
+  "side_effect_tier": 1,
+  "permissions": [],
+  "prohibited_actions": [],
+  "approvals": [],
+  "credentials": [],
+  "dependencies": [],
+  "data_handling": [],
+  "failure_handling": [],
+  "backtest": {},
+  "conditions_of_use": [],
+  "runtime": "Python 3.11+ on Windows 10/11",
+  "version": "1.2.0"
+}

@@ -1,0 +1,2 @@
+Total API cost of Triumvirate run 20261108-223418-nines: $3.3348 (stages up to the verify-stage escalation).
+The final fix was applied and verified in a Claude chat session (covered by the owner's Claude subscription, no API charge). See MANUAL_COMPLETION.md.
