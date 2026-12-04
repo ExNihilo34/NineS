@@ -81,6 +81,16 @@ def _env_float(name: str, default: float) -> float:
         return default
 
 
+def _env_number(name: str, default: str, kind: type = int) -> int | float:
+    """A number from .env. Blank or missing means the default; anything else that is not a number
+    stops start-up with a plain message instead of a traceback."""
+    raw = os.getenv(name, "").strip() or default
+    try:
+        return kind(raw)
+    except ValueError:
+        raise ConfigError(f"{name} in .env must be a number (it is {raw!r}). Fix it or leave it blank for {default}.")
+
+
 def _migrate_legacy_db(data_dir: Path) -> Path:
     """The agent was renamed 9S -> NineS. Move the old database (and its WAL/SHM side files) to the new
     name once, before anything opens it. Never overwrites an existing NineS database."""
@@ -99,7 +109,7 @@ def load_config() -> Config:
     data_dir = BASE_DIR / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
 
-    port = int(os.getenv("TRACKER_PORT", "8765"))
+    port = _env_number("TRACKER_PORT", "8765")
     public_url = os.getenv("PUBLIC_TRACKER_URL", f"http://localhost:{port}").strip().rstrip("/")
 
     token = _env("TRACKER_SECRET_TOKEN")
@@ -120,9 +130,18 @@ def load_config() -> Config:
     allowed = {int(x) for x in allowed_raw.replace(" ", "").split(",") if x.isdigit()}
     if default_user_id:
         allowed.add(default_user_id)
+    if not allowed:
+        # Fail closed: with nobody listed, anyone who can reach the bot could use it (and your AI credits),
+        # and /tracker would hand them the tracker secret.
+        raise ConfigError(
+            "DISCORD_DEFAULT_USER_ID in .env is missing or still the placeholder. NineS only answers the "
+            "Discord users listed there (and in ALLOWED_DISCORD_USER_IDS), so it will not start without one.\n\n"
+            "In Discord: Settings > Advanced > turn on Developer Mode, then right-click your own name > "
+            "Copy User ID, and paste it into .env as DISCORD_DEFAULT_USER_ID=..."
+        )
 
     return Config(
-        discord_bot_token=_env("DISCORD_BOT_TOKEN"),
+        discord_bot_token=_env("DISCORD_BOT_TOKEN") or _env("DISCORD_TOKEN"),
         discord_default_user_id=default_user_id,
         discord_alert_channel_id=_env_int("DISCORD_ALERT_CHANNEL_ID"),
         allowed_discord_user_ids=frozenset(allowed),
@@ -137,11 +156,11 @@ def load_config() -> Config:
         tracker_port=port,
         public_tracker_url=public_url,
         tracker_secret_token=token,
-        proactive_distance_meters=float(os.getenv("PROACTIVE_DISTANCE_METERS", "500")),
-        proactive_cooldown_minutes=int(os.getenv("PROACTIVE_COOLDOWN_MINUTES", "20")),
-        dwell_minutes=int(os.getenv("DWELL_MINUTES", "15")),
-        dwell_radius_meters=float(os.getenv("DWELL_RADIUS_METERS", "120")),
-        location_history_days=int(os.getenv("LOCATION_HISTORY_DAYS", "90")),
+        proactive_distance_meters=_env_number("PROACTIVE_DISTANCE_METERS", "500", float),
+        proactive_cooldown_minutes=_env_number("PROACTIVE_COOLDOWN_MINUTES", "20"),
+        dwell_minutes=_env_number("DWELL_MINUTES", "15"),
+        dwell_radius_meters=_env_number("DWELL_RADIUS_METERS", "120", float),
+        location_history_days=_env_number("LOCATION_HISTORY_DAYS", "90"),
         db_path=_migrate_legacy_db(data_dir),
         discord_home_guild=os.getenv("DISCORD_HOME_GUILD", "").strip(),
         discord_home_channel=os.getenv("DISCORD_HOME_CHANNEL", "").strip().lstrip("#"),
