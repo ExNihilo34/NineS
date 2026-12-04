@@ -9,19 +9,23 @@
 1. WHAT THIS AGENT DOES
 ==============================================================================
 
+(Claudia, Zapp, Key, Meowth, Morpheus and Smith, named in this guide, are the
+author's own agents. They are private and not part of this repository; NineS
+runs fine without them.)
+
 NineS 1.1.0: after every Discord reply, append a line to logs\metrics.jsonl
 with ts, metric "reply_seconds" and the seconds the reply took, so Claudia's
-measurement has real data. Keep <#900000000000000001> behaviour and
+measurement has real data. Keep #break_room behaviour and
 roundtable.py unchanged.
 
 after every Discord reply, append a line to logs\metrics.jsonl with ts, metric
 "reply_seconds" and the seconds the reply took, so Claudia's measurement has
-real data. Keep <#900000000000000001> behaviour and roundtable.py unchanged.
+real data. Keep #break_room behaviour and roundtable.py unchanged.
 
 Functions:
   - after every Discord reply, append a line to logs\metrics.jsonl with ts,
   metric "reply_seconds" and the seconds the reply took, so Claudia's
-  measurement has real data. Keep <#900000000000000001> behaviour and
+  measurement has real data. Keep #break_room behaviour and
   roundtable.py unchanged.
 
 What it does NOT do:
@@ -31,8 +35,9 @@ What it does NOT do:
 2. WHERE THE FILES ARE
 ==============================================================================
 
-Agent folder: C:\AI Agent\NineS_v1.1.0
-This guide:   C:\AI Agent\Guides\NineS_v1.1.0_User_Guide.txt
+Agent folder: the NineS folder you downloaded and unzipped (or cloned)
+This guide:   USER_GUIDE.txt in that folder (README.md describes everything
+              added after 1.1.0)
 Inside the agent folder: the code (nines\), tests\ (automated checks),
 evals\heldout\ (hidden checks used during the build), docs\ (contract, review,
 verification and cost records), .env.example (template for your keys),
@@ -46,21 +51,23 @@ setup_and_test.bat (one-click setup).
 - An internet connection for installing packages and for the services below
 
 Keys, webhooks and connectors:
-- ANTHROPIC_API_KEY  [API key, optional]
-    What it is for: used by the code (see .env.example)
+- ANTHROPIC_API_KEY  [API key, required unless GEMINI_API_KEY is set]
+    What it is for: the main AI model (Claude) (see .env.example)
     Where to get it: https://console.anthropic.com/settings/keys
-- DISCORD_BOT_TOKEN  [API key, optional]
-    What it is for: used by the code (see .env.example)
+- DISCORD_BOT_TOKEN  [API key, required to use NineS on Discord]
+    What it is for: NineS's own Discord bot (see .env.example). In the
+    Developer Portal's Bot page, also turn off "Public Bot".
     Where to get it: https://discord.com/developers/applications (Bot > Reset Token)
 - DISCORD_TOKEN  [API key, optional]
-    What it is for: used by the code (see .env.example)
+    What it is for: another name for DISCORD_BOT_TOKEN
 - GEMINI_API_KEY  [API key, optional]
-    What it is for: used by the code (see .env.example)
+    What it is for: the backup AI model (Gemini) (see .env.example)
     Where to get it: https://aistudio.google.com/apikey
 - GOOGLE_MAPS_API_KEY  [API key, optional]
     What it is for: used by the code (see .env.example)
-- TRACKER_SECRET_TOKEN  [API key, optional]
-    What it is for: used by the code (see .env.example)
+- TRACKER_SECRET_TOKEN  [API key, required: NineS will not start without it]
+    What it is for: the secret your phone uses to send its location (24+
+    random characters; see .env.example for how to make one)
 - AGENTS_CHANNEL_ID  [Setting, optional]
     What it is for: used by the code (see .env.example)
 - AGENT_PEERS  [Setting, optional]
@@ -73,26 +80,33 @@ Keys, webhooks and connectors:
     What it is for: used by the code (see .env.example)
 - CLAUDE_MODEL  [Setting, optional]
     What it is for: used by the code (see .env.example)
-- DISCORD_ALERT_CHANNEL_ID  [Setting, optional]
-    What it is for: used by the code (see .env.example)
-- DISCORD_DEFAULT_USER_ID  [Setting, optional]
-    What it is for: used by the code (see .env.example)
+- DISCORD_ALERT_CHANNEL_ID  [Setting, needed to chat with NineS in a server]
+    What it is for: NineS's own channel (#nines); keep it private, because
+    NineS posts your location alerts and /status there (see .env.example)
+- DISCORD_DEFAULT_USER_ID  [Setting, required: NineS will not start without it]
+    What it is for: your own Discord user ID; NineS answers only you (and
+    ALLOWED_DISCORD_USER_IDS) (see .env.example)
 - DISCORD_HOME_CHANNEL  [Setting, optional]
     What it is for: used by the code (see .env.example)
 - DISCORD_HOME_GUILD  [Setting, optional]
     What it is for: used by the code (see .env.example)
 - DRY_RUN  [Setting, optional]
-    What it is for: used by the code (see .env.example)
+    What it is for: a safe test mode for "python -m nines" and
+    "python -m nines.run", set in the command window, not in .env. In
+    .env it does not stop run.py or NineS.bat: they still run the real
+    bot, as a rehearsal (separate chat-budget file, no meeting room)
+    (see .env.example)
 - DWELL_MINUTES  [Setting, optional]
     What it is for: used by the code (see .env.example)
 - DWELL_RADIUS_METERS  [Setting, optional]
     What it is for: used by the code (see .env.example)
 - GEMINI_MODEL  [Setting, optional]
     What it is for: used by the code (see .env.example)
-- HOME_LAT  [Setting, optional]
-    What it is for: used by the code (see .env.example)
-- HOME_LON  [Setting, optional]
-    What it is for: used by the code (see .env.example)
+- HOME_LAT  [Setting, recommended]
+    What it is for: your home's latitude; without HOME_LAT and HOME_LON
+    NineS never knows you are away (see .env.example)
+- HOME_LON  [Setting, recommended]
+    What it is for: your home's longitude (see .env.example)
 - LLM_PROVIDER  [Setting, optional]
     What it is for: used by the code (see .env.example)
 - LOCATION_HISTORY_DAYS  [Setting, optional]
@@ -122,20 +136,20 @@ Keys, webhooks and connectors:
 
 1. Install Python 3.11 or newer from https://www.python.org/downloads/ (on the
    first installer screen tick 'Add python.exe to PATH').
-2. Open the folder C:\AI Agent\NineS_v1.1.0 in File Explorer and double-click
+2. Open the NineS folder in File Explorer and double-click
    setup_and_test.bat. It creates a private Python environment (.venv),
    installs the requirements, creates your .env file, and runs the tests in
    dry-run mode with your keys hidden from them. It says plainly at the end
    whether the tests passed.
 3. Open the new .env file in Notepad and paste each key listed under 'Keys,
    webhooks and connectors' after its = sign. Save the file. Never share it.
-4. Open a command window in the agent folder (in File Explorer, click the
-   address bar, type cmd, press Enter) and type:  .venv\Scripts\activate.bat
-   (use the .bat file; PowerShell blocks the other activate script on a
-   standard Windows setup).
-5. Do a safe first run in dry-run mode (no real actions are taken): python -m
-   nines --dry-run
-6. Read the dry-run log. When it looks right, run without --dry-run.
+4. Double-click NineS.bat. It starts NineS (the Discord bot and the phone
+   tracker server) in a window. Check that it comes online in your #nines
+   channel; logs\nines.log shows what it is doing. (From a command window in
+   the folder the same is:  .venv\Scripts\python.exe run.py )
+5. To keep NineS running in the background, close that window and
+   double-click install_service_windows.bat.
+   ("python -m nines" is a separate small command-line runner, not the bot.)
 
 ==============================================================================
 5. HOW TO USE IT
@@ -156,11 +170,12 @@ service.
 
 How this agent was checked: its tests and hidden checks were run with the keys
 removed from the environment, in dry-run mode, with every attempt to reach the
-internet recorded in docs/SANDBOX_AUDIT.jsonl (refused, for agents that spend
-money or act irreversibly); three different companies' models wrote, reviewed
-and verified it. That catches the common mistakes. It does not make the code
-incapable of misbehaving: it runs as you, on your PC. Read the dry-run log
-before the first real run.
+internet recorded (refused, for agents that spend money or act irreversibly;
+that audit log is not included in this repository); three different
+companies' models wrote, reviewed and verified it. That catches the common
+mistakes. It does not make the code incapable of misbehaving: it runs as you,
+on your PC. Read the test summary from setup_and_test.bat, and watch
+logs\nines.log during the first real run.
 
 ==============================================================================
 8. TROUBLESHOOTING
@@ -184,9 +199,11 @@ setup_and_test.bat does.
 9. IMPROVING THIS AGENT LATER
 ==============================================================================
 
-Start Triumvirate and attach this folder: python -m triumvirate upgrade "C:\AI
-Agent\NineS_v1.1.0". Triumvirate builds a new version in a separate folder,
-re-runs all the old checks so nothing regresses, and writes a new guide.
+The author builds new versions with a private tool (Triumvirate), which is not
+part of this repository: it builds each version in a separate folder and
+re-runs all the old checks so nothing regresses. To change NineS yourself,
+edit the code, then double-click setup_and_test.bat again to re-run every
+check.
 
 ==============================================================================
 10. BUILD COST
@@ -228,7 +245,8 @@ is lost; installing 1.6.0 again brings every trip back.
 WHAT CHANGED IN 1.5.0 (see docs\CHANGES_1.5.0.md)
 
 NineS now sits in the agents' meeting room, the Discord channel
-#meeting_room, with Zapp, Meowth, Morpheus, Key and Claudia. There the agents
+#meeting_room, with Zapp, Meowth, Morpheus, Key and Claudia (the author's own
+agents; on your own, keep NINES_MEETING_ROOM=0 in .env). There the agents
 talk, give each other advice, make plans, keep short notes, and write ideas up
 for you. NineS has no settings the room can change, never changes its own
 code, and never tells the others where you are, where you are going, or
@@ -252,9 +270,11 @@ covers ordinary chat in #nines and everything it says in #break_room. Morning
 briefs, arrival briefings, journals and every slash command are not counted
 and keep working. When the day's budget is used up, NineS tells you so and
 gives its short no-model answer until midnight. The day's numbers are in
-C:\AI Agent\fleet\chat_budget.json. To lower the cap, create
-C:\AI Agent\fleet\chat_budget_settings.json containing {"daily_cap_usd": 1.0}
-(0 switches chat off for every agent; the file cannot raise the cap).
+chat_budget.json in the fleet folder: C:\AI Agent\fleet on Windows,
+data/fleet inside the NineS folder on macOS/Linux, or FLEET_BUDGET_DIR from
+.env. To lower the cap, create chat_budget_settings.json in that folder
+containing {"daily_cap_usd": 1.0} (0 switches chat off for every agent; the
+file cannot raise the cap).
 
 WHAT CHANGED IN 1.3.0 (see docs\CHANGES_1.3.0.md)
 ==============================================================================

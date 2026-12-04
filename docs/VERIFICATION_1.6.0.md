@@ -10,7 +10,7 @@ Python 3.15.0b4 (the PC runs 3.15), `DRY_RUN=1`, `TRIUMVIRATE_SANDBOX=1`, on 202
   other 2 that failed for 1.5.0 (a test trip of 13 to 19 November, checked against today's date) pass now,
   because the on-trip check takes the date it is given.
 - Moved onto 1.5.1 (what the PC runs since 2026-11-29): `services/roundtable.py` and `services/partners.py` are
-  revision 3 byte for byte (sha256 `0f29d863...269c` and `40dfc1c9...0f5e`, pinned by the tests), and 1.5.1's own
+  revision 3 byte for byte (sha256 `13cf71ac...870c` and `95904634...89f8` for the public copies, pinned by the tests), and 1.5.1's own
   tests (`test_v151_hears_smith.py`, `test_v151_smith_peer.py`) pass. The 1.5.1 tree was first rebuilt from 1.5.0
   plus the delta copied from the PC and checked against 1.5.1's own file list: all 100 files match.
 - `pyflakes` on `bot.py`, `run.py`, `services/` and the new tests: clean, except the unused `datetime` import in

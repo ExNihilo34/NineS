@@ -18,7 +18,7 @@ if not exist ".venv\Scripts\python.exe" (
     echo [NineS] Creating Python virtual environment ^(.venv^)...
     where py >nul 2>nul && (py -3 -m venv .venv) || (python -m venv .venv)
     if not exist ".venv\Scripts\python.exe" (
-        echo [NineS] Couldn't create .venv. Install Python 3.12+ from https://www.python.org/downloads/windows/
+        echo [NineS] Couldn't create .venv. Install Python 3.11+ from https://www.python.org/downloads/windows/
         echo      and tick "Add python.exe to PATH" during setup, then run NineS.bat again.
         pause
         exit /b 1

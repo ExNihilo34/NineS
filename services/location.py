@@ -7,7 +7,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, unquote
 import httpx
 
 from services.categories import BY_KEY, CUISINES, SearchFilters, match_category, parse_filters
@@ -44,6 +44,12 @@ GMAPS_AT_REGEX = re.compile(
 )
 APPLE_MAPS_REGEX = re.compile(
     r"(?:ll|q)=(?P<lat>[-+]?\d{1,2}\.\d{3,})\s*,\s*(?P<lon>[-+]?\d{1,3}\.\d{3,})"
+)
+# A Google Maps, Apple Maps or geo: link in a chat message, up to the next space.
+MAP_LINK_REGEX = re.compile(
+    r"(?:https?://)?(?:(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?/maps|maps\.google\.[a-z]{2,3}(?:\.[a-z]{2})?"
+    r"|maps\.apple\.com)\S*|\bgeo:\S+",
+    re.IGNORECASE,
 )
 
 
@@ -142,7 +148,29 @@ def build_google_maps_url(name: str, lat: float, lon: float, place_id: str | Non
 
 def extract_coordinates_from_text(text: str) -> tuple[float, float] | None:
     """Extract (lat, lon) from Google Maps URLs, Apple Maps URLs, or raw text."""
-    for pattern in (GMAPS_AT_REGEX, APPLE_MAPS_REGEX, COORD_REGEX):
+    return _coordinates_in(text, (GMAPS_AT_REGEX, APPLE_MAPS_REGEX, COORD_REGEX))
+
+
+def extract_shared_location(text: str) -> tuple[float, float] | None:
+    """(lat, lon) from a chat message: a Google Maps, Apple Maps or geo: link anywhere in it, or a message
+    that is nothing but a "lat, lon" pair. Number pairs inside ordinary chat (prices such as "45.000, 12.500"
+    in many countries) are left alone, so they never move the stored location."""
+    found = _coordinates_in(text, (GMAPS_AT_REGEX, APPLE_MAPS_REGEX))
+    if found is None:
+        # Any pair inside a map link counts (".../maps/search/?api=1&query=lat,lon", "geo:lat,lon", "%2C").
+        for link in MAP_LINK_REGEX.finditer(text):
+            found = _coordinates_in(unquote(link.group(0)), (GMAPS_AT_REGEX, APPLE_MAPS_REGEX, COORD_REGEX))
+            if found is not None:
+                break
+    if found is None:
+        bare = text.strip().rstrip(".").strip().strip("()").strip()
+        if COORD_REGEX.fullmatch(bare):
+            found = _coordinates_in(bare, (COORD_REGEX,))
+    return found
+
+
+def _coordinates_in(text: str, patterns: tuple[re.Pattern[str], ...]) -> tuple[float, float] | None:
+    for pattern in patterns:
         match = pattern.search(text)
         if match:
             try:

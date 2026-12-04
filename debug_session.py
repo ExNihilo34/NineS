@@ -58,7 +58,7 @@ async def run_debug_suite() -> int:
         cfg = load_config()
         report.check(
             "Config loads real .env credentials",
-            bool(cfg.discord_bot_token and cfg.gemini_api_key and cfg.discord_default_user_id),
+            bool(cfg.discord_bot_token and (cfg.anthropic_api_key or cfg.gemini_api_key) and cfg.discord_default_user_id),
             "Missing token/key/user_id",
         )
         report.check(
@@ -73,7 +73,9 @@ async def run_debug_suite() -> int:
     except Exception as exc:
         report.check("Config load", False, str(exc))
 
-    with tempfile.TemporaryDirectory() as tmp_dir:
+    # bot.py appends each reply's timing to <AGENT_DIR>/logs/metrics.jsonl. The fake replies below must
+    # never land in the real file, so point it at the temp folder for the whole session.
+    with tempfile.TemporaryDirectory() as tmp_dir, patch("bot.AGENT_DIR", Path(tmp_dir)):
         db_path = Path(tmp_dir) / "debug_stress.db"
         storage = CompanionStorage(db_path)
         await storage.init_db()
@@ -555,6 +557,12 @@ async def run_debug_suite() -> int:
                 not is_away_from_home(51.5080, -0.1281, home_cfg)
                 and is_away_from_home(35.6595, 139.7004, home_cfg)
                 and is_away_from_home(50.8225, -0.1372, home_cfg),
+            )
+            no_home_cfg = dataclasses.replace(test_cfg, home_lat=0.0, home_lon=0.0)
+            report.check(
+                "With HOME_LAT/HOME_LON blank nowhere counts as away (no out-of-town posts)",
+                not is_away_from_home(47.6062, -122.3321, no_home_cfg)
+                and not is_away_from_home(35.6595, 139.7004, no_home_cfg),
             )
             scrubbed = redact("key sk-ant-api03-abcdefghijklmnop token=abc123def at 47.60621,-122.33207")
             report.check(

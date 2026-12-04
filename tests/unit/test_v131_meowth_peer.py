@@ -15,7 +15,7 @@ from services.roundtable import Message, Roundtable, parse_peers
 
 PEERS = {"Zapp": 1001, "NineS": 1002, "Key": 1003, "Meowth": 1004}
 REVISION_2_SHA256 = "aa0bd1901ef8eebefba16c0db9cd632d64ad7516f218c72249c48f81880aa5a3"
-REVISION_3_SHA256 = "13cf71ac80e91be1a3303a9e97641b08ce72cfce946be6b5408fc4b53ce6870c"   # public copy: owner's name replaced by "Owner" (private fleet copy: 0f29d863...269c)
+REVISION_3_SHA256 = "13cf71ac80e91be1a3303a9e97641b08ce72cfce946be6b5408fc4b53ce6870c"   # public copy: owner's name replaced by "Owner"
 OWNER = 555
 
 

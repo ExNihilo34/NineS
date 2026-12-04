@@ -49,12 +49,15 @@ def _run_module(
 ) -> subprocess.CompletedProcess[str]:
     guard = _blocked_socket_sitecustomize(tmp_path)
     environment = os.environ.copy()
-    project_root = str(Path.cwd())
+    # The repo root, not the current folder: _clean_environment moved the cwd to tmp_path.
+    project_root = str(Path(__file__).resolve().parents[2])
     existing_path = environment.get("PYTHONPATH", "")
     environment["PYTHONPATH"] = os.pathsep.join(
         value for value in (str(guard), project_root, existing_path) if value
     )
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    # As setup_and_test.bat runs it: never read the repo's .env or start the real bot (database, port 8765).
+    environment["TRIUMVIRATE_SANDBOX"] = "1"
     if extra_env:
         environment.update(extra_env)
 

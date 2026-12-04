@@ -82,9 +82,15 @@ def miles_from_home(lat: float, lon: float, cfg: "Config") -> float:
     return meters_to_miles(haversine_meters(lat, lon, cfg.home_lat, cfg.home_lon))
 
 
+def home_is_set(cfg: "Config") -> bool:
+    """False while HOME_LAT/HOME_LON are blank (both 0.0, the default)."""
+    return bool(getattr(cfg, "home_lat", 0.0) or getattr(cfg, "home_lon", 0.0))
+
+
 def is_away_from_home(lat: float | None, lon: float | None, cfg: "Config") -> bool:
-    """True when the phone is further than AWAY_DISTANCE_MILES from home (HOME_LAT/HOME_LON)."""
-    if lat is None or lon is None or (lat == 0.0 and lon == 0.0):
+    """True when the phone is further than AWAY_DISTANCE_MILES from home (HOME_LAT/HOME_LON).
+    Always False while home is not set: measuring from 0,0 would make every place look "away"."""
+    if lat is None or lon is None or (lat == 0.0 and lon == 0.0) or not home_is_set(cfg):
         return False
     return miles_from_home(lat, lon, cfg) >= cfg.away_distance_miles
 
@@ -242,16 +248,17 @@ class UpdateScheduler:
     # --- 1.6.0: countdown heads-ups ------------------------------------------
     async def _trip_heads_up(self, uid: int, state: Any) -> None:
         """Post one "14 / 7 / 1 days to go" note for a saved trip that has reached that point (between
-        9 AM and 9 PM where the phone is; Pacific time without a GPS fix). The milestone is ticked off
-        BEFORE the note is posted and remembered in memory too, so a file that cannot be written can
-        never turn into a note every ten minutes. At most one trip per tick."""
-        tz = "America/Los_Angeles"
+        9 AM and 9 PM where the phone is; the computer's own clock without a GPS fix, the same clock the
+        trip store counts days with). The milestone is ticked off BEFORE the note is posted and remembered
+        in memory too, so a file that cannot be written can never turn into a note every ten minutes.
+        At most one trip per tick."""
+        tz = None
         if state is not None:
             try:
                 tz = await self._timezone(uid, state.latitude, state.longitude)
             except Exception:
                 pass
-        local = datetime.now(ZoneInfo(tz))
+        local = datetime.now(ZoneInfo(tz)) if tz else datetime.now()
         if not 9 <= local.hour <= 20:
             return
         today = local.date()

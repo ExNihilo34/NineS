@@ -100,7 +100,7 @@ try:
     from services.location import LocationService
     from services.proposals import ProposalWriter
     from services.storage import CompanionStorage
-    from services.updates import UpdateScheduler
+    from services.updates import UpdateScheduler, home_is_set
     from services.weather_currency import WeatherAndCurrencyService
     from web.server import create_tracker_app
 except Exception:
@@ -196,6 +196,17 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
     except ConfigError as exc:
         logger.error("%s", exc)
         sys.exit(1)
+    if sys.platform != "win32" and not os.environ.get("FLEET_BUDGET_DIR"):
+        # The shared chat budget and meeting room default to C:\AI Agent\fleet, which only means something
+        # on Windows (on macOS/Linux it became an oddly named folder in the current directory). Keep them in
+        # this install's own data folder instead; FLEET_BUDGET_DIR in .env still wins.
+        os.environ["FLEET_BUDGET_DIR"] = str(Path(__file__).resolve().parent / "data" / "fleet")
+    if not home_is_set(cfg):
+        logger.warning(
+            "HOME_LAT / HOME_LON are not set in .env, so NineS can't tell when you're away from home: "
+            "the out-of-town note and the away-from-home morning briefs and evening digests stay off until "
+            "you set them (briefs for a saved trip still come)."
+        )
 
     storage = CompanionStorage(cfg.db_path)
     await storage.init_db()

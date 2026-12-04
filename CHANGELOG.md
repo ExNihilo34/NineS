@@ -2,6 +2,34 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## Unreleased
+- Trip countdown notes sent while the phone has no GPS fix now follow your computer's own clock instead of always using US Pacific time, so they arrive in your daytime wherever you live. The trip countdown tests now pass in every time zone, and the start-up tests no longer fail on a fresh download.
+- macOS/Linux: `install_service.sh`, `uninstall_service.sh`, `export_for_windows.sh` and `NineS.bat` are now executable in a fresh download, and `NineS.bat` keeps Unix line endings, so `./install_service.sh` and `./NineS.bat` work as the README says.
+- Safer start-up: NineS now refuses to start (with a plain explanation) when `DISCORD_DEFAULT_USER_ID` is blank, instead of answering anyone who can reach the bot. Existing setups that already list your user ID are not affected.
+- `DISCORD_TOKEN` now works as another name for `DISCORD_BOT_TOKEN`, as the docs already said (before, NineS started without Discord).
+- A blank number in `.env` (for example `LOCATION_HISTORY_DAYS=`) now means "use the default" instead of crashing; a value that is not a number stops start-up with a plain message.
+- With `HOME_LAT` / `HOME_LON` left blank, NineS no longer thinks you are always out of town (it used to measure from the 0,0 point in the Atlantic and post daily briefs). It now logs a reminder at start-up to set your home.
+- Chat messages only update your stored location when they contain a Google Maps, Apple Maps or `geo:` link with coordinates (search, directions and place links all count) or are just a "lat, lon" pair; prices such as "45.000, 12.500" no longer move you. If the map service is down, NineS still answers the message.
+- A slash command that fails now says "Something went wrong" instead of leaving Discord stuck on "NineS is thinking..."
+- NineS no longer renames your Discord bot to "NineS" on every start; only a bot still called "9S" (the old name) is renamed.
+- `/restart` outside the background service now points Windows users to `install_service_windows.bat` instead of the Mac-only `./install_service.sh`.
+- `debug_session.py` no longer adds fake reply timings to your real `logs/metrics.jsonl`.
+- The phone GPS server no longer publishes the automatic `/docs`, `/redoc` and `/openapi.json` pages (they were reachable through the public tunnel and showed an old version number).
+- `requirements.txt` now asks for anthropic 0.77.0 or newer. Older versions that the file used to allow make every chat reply fail; if you set NineS up before, run `pip install -r requirements.txt` again to upgrade.
+- Windows: the restart, install, uninstall and rename scripts now stop only this NineS folder's own Python and restart loop. Before, they force-closed every Python program on the PC started as `run.py` (for example another bot).
+- macOS/Linux: the shared chat budget and the meeting room files now live in `data/fleet` inside the NineS folder (or wherever `FLEET_BUDGET_DIR` points), instead of a folder literally named `C:\AI Agent\fleet` in the current directory. Windows is unchanged.
+- GitHub now runs the test suite on every push and pull request (new "Tests" workflow, Python 3.12). The secret scan moved to current action versions that run on Node 24.
+- `debug_session.py` now accepts an Anthropic key or a Gemini key; before, it reported a setup with only an Anthropic key as missing a key.
+- README, SECURITY.md, `.env.example` and USER_GUIDE.txt were corrected:
+  - The privacy note now says plainly what leaves your computer: your chats, position, address and journal notes go to the AI provider, and your coordinates go to map and weather services.
+  - Setup now asks for your Discord user ID and NineS's channel ID, to turn off "Public Bot", and to keep NineS's channel private: answers to DMs and location alerts are posted there.
+  - `.env.example` turns the meeting room off for new installs (`NINES_MEETING_ROOM=0`) and explains `FLEET_BUDGET_DIR`, `PARTNERS_DIR` and `DISCORD_TOKEN`. Gemini is marked optional and the Anthropic key as the main AI key. It also says that `DRY_RUN` belongs in the command window, not in `.env` (there it does not stop `run.py`, which then runs the real bot as a rehearsal), and that the running server only checks `TRACKER_SECRET_TOKEN`.
+  - The Mac steps now create the Python environment. The Windows steps run `.venv\Scripts\python.exe` directly, so PowerShell's script policy no longer gets in the way. Python 3.11 or newer is the one minimum everywhere.
+  - The command list now includes `/trip`, `/itinerary`, `/settings`, `/keyword`, `/meeting`, `/restart` and `/help`. The timing of weekly code proposals and what `_claude_heartbeat_check.bat` does (it restarts NineS) are now described correctly.
+  - The docs no longer say the secret scan stops keys from reaching GitHub: it flags them after a push. Journal exports are no longer called self-contained: their photos are Discord links that expire.
+  - The docs now say that #break_room, the meeting room and the shared budget are for running NineS next to the author's other agents, which are private and not in this repo. SECURITY.md has a fallback for when the "Report a vulnerability" button is not shown.
+- The published file checksums (`docs/RELEASE_MANIFEST.json`) and the hashes quoted in the docs now match the files in this repo.
+
 ## 1.6.0
 - Many trips per traveler, countdown heads-ups, day-by-day planning on request, and "elsewhere mode" for places the phone is not in. See `docs/CHANGES_1.6.0.md`.
 - Prepared for GitHub: personal names, Discord IDs, home location and the tracker address removed; home is now set with `HOME_LAT` / `HOME_LON`. Added LICENSE (MIT), SECURITY.md, VERSION and a secret-scan workflow.

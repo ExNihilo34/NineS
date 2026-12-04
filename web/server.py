@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from config import Config
+from nines import RUNTIME_VERSION
 from services.live_config import get_setting
 from services.location import GeoPlace, LocationService, haversine_meters
 from services.storage import CompanionStorage
@@ -41,7 +42,11 @@ def create_tracker_app(
     status_provider: Optional[Callable[[], Awaitable[Dict[str, Any]]]] = None,
 ) -> FastAPI:
     """Create the FastAPI server for mobile browser GPS tracking and iOS Shortcuts / OwnTracks webhooks."""
-    app = FastAPI(title="NineS Phone GPS Companion Server", version="1.3.0")
+    # The server is reachable from the internet through the tunnel: no /docs, /redoc or /openapi.json pages.
+    app = FastAPI(
+        title="NineS Phone GPS Companion Server", version=RUNTIME_VERSION,
+        docs_url=None, redoc_url=None, openapi_url=None,
+    )
 
     # One in-flight briefing per user, so overlapping pings can't send duplicates.
     briefing_in_flight: set[int] = set()

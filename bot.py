@@ -20,7 +20,7 @@ from discord.ext import commands
 import nines
 from config import Config
 from services.agent import TravelCompanionAgent
-from services.location import LocationService, extract_coordinates_from_text
+from services.location import LocationService, extract_shared_location
 from services.fleet_gate import OWNER, PEER
 from services.llm import usage_scope
 from services import meeting as meeting_room
@@ -42,6 +42,8 @@ BOT_NAME = "NineS"
 # Home channel: new name first, then the name it had while the agent was called 9S.
 HOME_CHANNEL_NAMES = ("nines", "9s")
 LEGACY_CHANNEL_NAMES = ("9s",)
+# Only a bot still called this (the old name, any case) is renamed to BOT_NAME on start-up.
+LEGACY_BOT_NAMES = ("9s",)
 
 POSITIVE_EMOJIS = {"👍", "❤️", "❤", "🔥", "⭐", "🌟", "🙌", "✅"}
 NEGATIVE_EMOJIS = {"👎", "🔇", "⏳", "❌", "😕"}
@@ -196,6 +198,19 @@ class OwnerOnlyTree(app_commands.CommandTree):
                 await interaction.response.send_message("🛰️ Use NineS's commands in #nines.", ephemeral=True)
             return False
         return True
+
+    async def on_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError) -> None:
+        """A slash command that fails without its own @guarded wrapper still answers, instead of leaving
+        "NineS is thinking..." up forever (discord.py's default only logs)."""
+        name = interaction.command.qualified_name if interaction.command is not None else "?"
+        logger.error("/%s failed", name, exc_info=error)
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(OOPS)
+            else:
+                await interaction.response.send_message(OOPS, ephemeral=True)
+        except Exception:
+            logger.debug("Could not report that /%s failed", name, exc_info=True)
 
 
 PRESENCE = "the map"            # Discord shows "Watching the map" next to NineS (Zapp: the markets, Key: the kitchen)
@@ -371,8 +386,9 @@ class TravelCompanionBot(commands.Bot):
 
     async def _apply_branding(self) -> None:
         """Make the Discord side say NineS (renamed from 9S): bot username, server nickname, home channel.
-        Each step is skipped once done, and a failure only logs what to do by hand."""
-        if self.user and self.user.name != BOT_NAME:
+        Each step is skipped once done, and a failure only logs what to do by hand. Only a bot still
+        called 9S is renamed; a bot you named yourself keeps its name."""
+        if self.user and self.user.name.lower() in LEGACY_BOT_NAMES:
             try:
                 await self.user.edit(username=BOT_NAME)
                 logger.info("Renamed the Discord bot to %s.", BOT_NAME)
@@ -640,23 +656,28 @@ class TravelCompanionBot(commands.Bot):
         )
         started_at = time.time()
         async with reply_channel.typing():
-            coords = extract_coordinates_from_text(content)
+            # Only a map link, or a message that is just "lat, lon", moves the stored location.
+            coords = extract_shared_location(content)
             if coords:
-                geo = await self.location_service.reverse_geocode(coords[0], coords[1])
-                await self.storage.upsert_location(
-                    user_id=message.author.id,
-                    latitude=coords[0],
-                    longitude=coords[1],
-                    neighborhood=geo.neighborhood,
-                    city=geo.city,
-                    region=geo.region,
-                    country=geo.country,
-                    country_code=geo.country_code,
-                    formatted_address=geo.formatted_address,
-                    source="discord_link",
-                    dwell_minutes_threshold=self.cfg.dwell_minutes,
-                    dwell_radius_meters=self.cfg.dwell_radius_meters,
-                )
+                try:
+                    geo = await self.location_service.reverse_geocode(coords[0], coords[1])
+                    await self.storage.upsert_location(
+                        user_id=message.author.id,
+                        latitude=coords[0],
+                        longitude=coords[1],
+                        neighborhood=geo.neighborhood,
+                        city=geo.city,
+                        region=geo.region,
+                        country=geo.country,
+                        country_code=geo.country_code,
+                        formatted_address=geo.formatted_address,
+                        source="discord_link",
+                        dwell_minutes_threshold=self.cfg.dwell_minutes,
+                        dwell_radius_meters=self.cfg.dwell_radius_meters,
+                    )
+                except Exception as exc:
+                    # The map service being down must not swallow the answer: reply anyway.
+                    logger.warning("Could not look up the shared location; answering anyway: %s", exc)
 
             try:
                 reply = await self.agent.ask(
@@ -2088,12 +2109,16 @@ class TravelCompanionBot(commands.Bot):
         @self.tree.command(name="restart", description="Restart NineS to load new code (background service only)")
         async def cmd_restart(interaction: discord.Interaction) -> None:
             import os
+            import sys
 
             if os.environ.get("NINES_SERVICE") != "1":
+                install = (
+                    "Double-click `install_service_windows.bat` once" if sys.platform == "win32"
+                    else "Run `./install_service.sh` once"
+                )
                 await interaction.response.send_message(
                     "⚠️ NineS is running in a Terminal window, so restarting from here would just stop it. "
-                    "Run `./install_service.sh` on your Mac once; after that `/restart` brings NineS "
-                    "back automatically.",
+                    f"{install}; after that `/restart` brings NineS back automatically.",
                     ephemeral=True,
                 )
                 return
@@ -2101,7 +2126,8 @@ class TravelCompanionBot(commands.Bot):
                 "🔄 Restarting NineS to load the latest code. Back in about 30–60 seconds.",
             )
             logger.warning("Restart requested from Discord by %s", interaction.user.id)
-            # Closing the bot ends NineS cleanly; macOS (launchd) starts it again.
+            # Closing the bot ends NineS cleanly; the background service (launchd on macOS, the scheduled
+            # task's restart loop on Windows) starts it again.
             self.loop.call_later(1.0, lambda: self.loop.create_task(self.close()))
 
         @self.tree.command(name="meeting", description="The agents' meeting room: who is there, their plans, NineS's notes")

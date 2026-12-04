@@ -9,6 +9,21 @@ $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path ($Root.TrimEnd('\', '.'))).Path.TrimEnd('\')
 $Parent = Split-Path -Parent $Root
 $New = Join-Path $Parent "NineS"
+# Only THIS install's processes: Python from this folder's .venv running run.py (plus the interpreter that the
+# venv's launcher starts), and this folder's own service_loop.ps1. Another app's "python run.py", or another
+# agent's restart loop, is never touched.
+function Get-NineSPython {
+    $venv = (Join-Path $Root ".venv") + "\"
+    $all = @(Get-CimInstance Win32_Process -Filter "Name like 'python%.exe'" -ErrorAction SilentlyContinue)
+    $mine = @($all | Where-Object { $_.CommandLine -match 'run\.py' -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($venv, [System.StringComparison]::OrdinalIgnoreCase) })
+    $ids = @($mine | ForEach-Object { $_.ProcessId })
+    $mine + @($all | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId })
+}
+function Get-NineSLoop {
+    $loopPath = Join-Path $Root "windows\service_loop.ps1"
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($loopPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 }
+}
 
 Write-Host ""
 Write-Host "== Renaming 9S to NineS ==" -ForegroundColor Cyan
@@ -20,8 +35,7 @@ foreach ($name in @("9S Travel Companion", "NineS Travel Companion")) {
         Unregister-ScheduledTask -TaskName $name -Confirm:$false
     }
 }
-Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -match 'service_loop\.ps1' -or ($_.Name -like 'python*' -and $_.CommandLine -match 'run\.py') } |
+@(Get-NineSLoop) + @(Get-NineSPython) |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Seconds 2
 Write-Host "OK Stopped the background task"
