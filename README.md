@@ -148,7 +148,7 @@ After every Discord reply, NineS appends one line to `logs\metrics.jsonl` (`logs
 - **Best-effort:** if the file cannot be written, NineS logs a warning and the reply itself is unaffected.
 - **Validation:** non-finite (NaN/inf) or negative durations are rejected and not written.
 - **No personal data:** the line holds only the timestamp, the metric name and the duration. It contains no message text, user IDs or secrets.
-- **Dry run never writes metrics:** the `python -m nines` runner adds no line with `--dry-run` or `DRY_RUN=1`. `DRY_RUN` only affects `python -m nines` and `python -m nines.run`, and only when it is set in the command window (for example `$env:DRY_RUN = "1"`), not in `.env`. `run.py` and `NineS.bat` ignore it and run the real bot.
+- **Dry run never writes metrics:** the `python -m nines` runner adds no line with `--dry-run` or `DRY_RUN=1`. Set `DRY_RUN` only in the command window (for example `$env:DRY_RUN = "1"`) for `python -m nines` and `python -m nines.run`, not in `.env`. In `.env` it does not stop `run.py` or `NineS.bat`: they still run the real bot, but then treat the run as a rehearsal (a separate chat-budget file in `data/fleet_rehearsal`, no meeting room).
 
 This gives Claudia (one of the author's private agents, not part of this repo) real data to measure. The proposal's success metric is the owner's judgement after 7 days. To read the numbers, for example in PowerShell:
 

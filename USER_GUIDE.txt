@@ -92,8 +92,10 @@ Keys, webhooks and connectors:
     What it is for: used by the code (see .env.example)
 - DRY_RUN  [Setting, optional]
     What it is for: a safe test mode for "python -m nines" and
-    "python -m nines.run" only, set in the command window, not in .env;
-    run.py and NineS.bat ignore it (see .env.example)
+    "python -m nines.run", set in the command window, not in .env. In
+    .env it does not stop run.py or NineS.bat: they still run the real
+    bot, as a rehearsal (separate chat-budget file, no meeting room)
+    (see .env.example)
 - DWELL_MINUTES  [Setting, optional]
     What it is for: used by the code (see .env.example)
 - DWELL_RADIUS_METERS  [Setting, optional]
@@ -172,7 +174,8 @@ internet recorded (refused, for agents that spend money or act irreversibly;
 that audit log is not included in this repository); three different
 companies' models wrote, reviewed and verified it. That catches the common
 mistakes. It does not make the code incapable of misbehaving: it runs as you,
-on your PC. Read the dry-run log before the first real run.
+on your PC. Read the test summary from setup_and_test.bat, and watch
+logs\nines.log during the first real run.
 
 ==============================================================================
 8. TROUBLESHOOTING
