@@ -1,0 +1,8 @@
+# Gitleaks settings for the secret-scan workflow.
+# Keep the default rules; only skip the release manifest, which lists SHA-256 file hashes.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "SHA-256 file hashes"
+paths = ['''docs/RELEASE_MANIFEST\.json''']
