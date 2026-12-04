@@ -18,6 +18,7 @@ Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGE
 - `requirements.txt` now asks for anthropic 0.77.0 or newer. Older versions that the file used to allow make every chat reply fail; if you set NineS up before, run `pip install -r requirements.txt` again to upgrade.
 - Windows: the restart, install, uninstall and rename scripts now stop only this NineS folder's own Python and restart loop. Before, they force-closed every Python program on the PC started as `run.py` (for example another bot).
 - macOS/Linux: the shared chat budget and the meeting room files now live in `data/fleet` inside the NineS folder (or wherever `FLEET_BUDGET_DIR` points), instead of a folder literally named `C:\AI Agent\fleet` in the current directory. Windows is unchanged.
+- GitHub now runs the test suite on every push and pull request (new "Tests" workflow, Python 3.12). The secret scan moved to current action versions that run on Node 24.
 
 ## 1.6.0
 - Many trips per traveler, countdown heads-ups, day-by-day planning on request, and "elsewhere mode" for places the phone is not in. See `docs/CHANGES_1.6.0.md`.
