@@ -11,6 +11,9 @@ Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGE
 - With `HOME_LAT` / `HOME_LON` left blank, NineS no longer thinks you are always out of town (it used to measure from the 0,0 point in the Atlantic and post daily briefs). It now logs a reminder at start-up to set your home.
 - Chat messages only update your stored location when they contain a Google/Apple Maps link or are just a "lat, lon" pair; prices such as "45.000, 12.500" no longer move you. If the map service is down, NineS still answers the message.
 - A slash command that fails now says "Something went wrong" instead of leaving Discord stuck on "NineS is thinking..."
+- NineS no longer renames your Discord bot to "NineS" on every start; only a bot still called "9S" (the old name) is renamed.
+- `/restart` outside the background service now points Windows users to `install_service_windows.bat` instead of the Mac-only `./install_service.sh`.
+- `debug_session.py` no longer adds fake reply timings to your real `logs/metrics.jsonl`.
 
 ## 1.6.0
 - Many trips per traveler, countdown heads-ups, day-by-day planning on request, and "elsewhere mode" for places the phone is not in. See `docs/CHANGES_1.6.0.md`.
