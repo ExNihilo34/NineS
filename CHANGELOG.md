@@ -9,7 +9,7 @@ Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGE
 - `DISCORD_TOKEN` now works as another name for `DISCORD_BOT_TOKEN`, as the docs already said (before, NineS started without Discord).
 - A blank number in `.env` (for example `LOCATION_HISTORY_DAYS=`) now means "use the default" instead of crashing; a value that is not a number stops start-up with a plain message.
 - With `HOME_LAT` / `HOME_LON` left blank, NineS no longer thinks you are always out of town (it used to measure from the 0,0 point in the Atlantic and post daily briefs). It now logs a reminder at start-up to set your home.
-- Chat messages only update your stored location when they contain a Google/Apple Maps link or are just a "lat, lon" pair; prices such as "45.000, 12.500" no longer move you. If the map service is down, NineS still answers the message.
+- Chat messages only update your stored location when they contain a Google Maps, Apple Maps or `geo:` link with coordinates (search, directions and place links all count) or are just a "lat, lon" pair; prices such as "45.000, 12.500" no longer move you. If the map service is down, NineS still answers the message.
 - A slash command that fails now says "Something went wrong" instead of leaving Discord stuck on "NineS is thinking..."
 - NineS no longer renames your Discord bot to "NineS" on every start; only a bot still called "9S" (the old name) is renamed.
 - `/restart` outside the background service now points Windows users to `install_service_windows.bat` instead of the Mac-only `./install_service.sh`.

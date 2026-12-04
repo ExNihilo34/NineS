@@ -98,6 +98,11 @@ def test_prices_in_chat_are_not_a_location(text):
 @pytest.mark.parametrize("text, expected", [
     ("https://www.google.com/maps/place/Tokyo/@35.659512,139.700411,17z", (35.659512, 139.700411)),
     ("meet me here https://maps.apple.com/?ll=48.858370,2.294481&q=Pin", (48.85837, 2.294481)),
+    ("https://www.google.com/maps/search/?api=1&query=35.659512,139.700411", (35.659512, 139.700411)),
+    ("https://www.google.com/maps/search/35.659512,+139.700411", (35.659512, 139.700411)),
+    ("go https://www.google.com/maps/dir/?api=1&destination=35.659512,139.700411 now", (35.659512, 139.700411)),
+    ("geo:35.659512,139.700411", (35.659512, 139.700411)),
+    ("https://www.google.com/maps/search/?api=1&query=35.659512%2C139.700411", (35.659512, 139.700411)),
     ("48.85837, 2.29448", (48.85837, 2.29448)),
     ("  (48.85837,2.29448). ", (48.85837, 2.29448)),
 ])
