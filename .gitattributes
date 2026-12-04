@@ -1,5 +1,8 @@
 * text=auto eol=lf
 *.bat text eol=crlf
+# NineS.bat is also the macOS/Linux launcher (a bash/batch polyglot): bash needs LF line endings, and its
+# Windows half has no labels or GOTO, so cmd.exe runs it fine with LF (the 1.6.0 release shipped it this way).
+NineS.bat text eol=lf
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
 *.png binary

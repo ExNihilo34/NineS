@@ -4,6 +4,7 @@ Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGE
 
 ## Unreleased
 - Trip countdown notes sent while the phone has no GPS fix now follow your computer's own clock instead of always using US Pacific time, so they arrive in your daytime wherever you live. The trip countdown tests now pass in every time zone, and the start-up tests no longer fail on a fresh download.
+- macOS/Linux: `install_service.sh`, `uninstall_service.sh`, `export_for_windows.sh` and `NineS.bat` are now executable in a fresh download, and `NineS.bat` keeps Unix line endings, so `./install_service.sh` and `./NineS.bat` work as the README says.
 
 ## 1.6.0
 - Many trips per traveler, countdown heads-ups, day-by-day planning on request, and "elsewhere mode" for places the phone is not in. See `docs/CHANGES_1.6.0.md`.
