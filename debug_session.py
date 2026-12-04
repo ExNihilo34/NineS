@@ -58,7 +58,7 @@ async def run_debug_suite() -> int:
         cfg = load_config()
         report.check(
             "Config loads real .env credentials",
-            bool(cfg.discord_bot_token and cfg.gemini_api_key and cfg.discord_default_user_id),
+            bool(cfg.discord_bot_token and (cfg.anthropic_api_key or cfg.gemini_api_key) and cfg.discord_default_user_id),
             "Missing token/key/user_id",
         )
         report.check(
