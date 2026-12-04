@@ -36,7 +36,7 @@ def env(tmp_path, monkeypatch):
     for name in SETTINGS:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(config, "BASE_DIR", tmp_path)          # data/ is created here, not in the repo
-    monkeypatch.setenv("TRACKER_SECRET_TOKEN", "a-long-enough-test-secret-0123456789")
+    monkeypatch.setenv("TRACKER_SECRET_TOKEN", "x" * 40)
     return monkeypatch
 
 
@@ -192,7 +192,7 @@ def test_the_tracker_server_publishes_no_api_docs(tmp_path):
     from services.storage import CompanionStorage
     from web.server import create_tracker_app
 
-    cfg = SimpleNamespace(tracker_secret_token="a-long-enough-test-secret-0123456789", discord_default_user_id=None)
+    cfg = SimpleNamespace(tracker_secret_token="x" * 40, discord_default_user_id=None)
     app = create_tracker_app(cfg, CompanionStorage(tmp_path / "t.db"), MagicMock(), MagicMock())
     client = TestClient(app)
     for path in ("/docs", "/redoc", "/openapi.json"):

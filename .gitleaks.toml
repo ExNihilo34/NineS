@@ -1,8 +1,11 @@
 # Gitleaks settings for the secret-scan workflow.
-# Keep the default rules; only skip the release manifest, which lists SHA-256 file hashes.
+# Keep the default rules; only skip the release manifest, which lists SHA-256 file hashes, and one fake
+# tracker token that two earlier commits used in tests/unit/test_unreleased_review_fixes.py (it was never
+# a real secret; the test now uses "x" * 40, and history is not rewritten, so the old commits stay).
 [extend]
 useDefault = true
 
 [allowlist]
-description = "SHA-256 file hashes"
+description = "SHA-256 file hashes and a fake test token"
 paths = ['''docs/RELEASE_MANIFEST\.json''']
+regexes = ['''^a-long-enough-test-secret-0123456789$''']
