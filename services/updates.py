@@ -242,16 +242,17 @@ class UpdateScheduler:
     # --- 1.6.0: countdown heads-ups ------------------------------------------
     async def _trip_heads_up(self, uid: int, state: Any) -> None:
         """Post one "14 / 7 / 1 days to go" note for a saved trip that has reached that point (between
-        9 AM and 9 PM where the phone is; Pacific time without a GPS fix). The milestone is ticked off
-        BEFORE the note is posted and remembered in memory too, so a file that cannot be written can
-        never turn into a note every ten minutes. At most one trip per tick."""
-        tz = "America/Los_Angeles"
+        9 AM and 9 PM where the phone is; the computer's own clock without a GPS fix, the same clock the
+        trip store counts days with). The milestone is ticked off BEFORE the note is posted and remembered
+        in memory too, so a file that cannot be written can never turn into a note every ten minutes.
+        At most one trip per tick."""
+        tz = None
         if state is not None:
             try:
                 tz = await self._timezone(uid, state.latitude, state.longitude)
             except Exception:
                 pass
-        local = datetime.now(ZoneInfo(tz))
+        local = datetime.now(ZoneInfo(tz)) if tz else datetime.now()
         if not 9 <= local.hour <= 20:
             return
         today = local.date()

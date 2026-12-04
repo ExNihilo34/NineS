@@ -2,6 +2,9 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## Unreleased
+- Trip countdown notes sent while the phone has no GPS fix now follow your computer's own clock instead of always using US Pacific time, so they arrive in your daytime wherever you live. The trip countdown tests now pass in every time zone, and the start-up tests no longer fail on a fresh download.
+
 ## 1.6.0
 - Many trips per traveler, countdown heads-ups, day-by-day planning on request, and "elsewhere mode" for places the phone is not in. See `docs/CHANGES_1.6.0.md`.
 - Prepared for GitHub: personal names, Discord IDs, home location and the tracker address removed; home is now set with `HOME_LAT` / `HOME_LON`. Added LICENSE (MIT), SECURITY.md, VERSION and a secret-scan workflow.
