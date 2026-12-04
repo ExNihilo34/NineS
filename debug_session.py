@@ -73,7 +73,9 @@ async def run_debug_suite() -> int:
     except Exception as exc:
         report.check("Config load", False, str(exc))
 
-    with tempfile.TemporaryDirectory() as tmp_dir:
+    # bot.py appends each reply's timing to <AGENT_DIR>/logs/metrics.jsonl. The fake replies below must
+    # never land in the real file, so point it at the temp folder for the whole session.
+    with tempfile.TemporaryDirectory() as tmp_dir, patch("bot.AGENT_DIR", Path(tmp_dir)):
         db_path = Path(tmp_dir) / "debug_stress.db"
         storage = CompanionStorage(db_path)
         await storage.init_db()
