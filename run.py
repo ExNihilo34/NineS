@@ -204,7 +204,8 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
     if not home_is_set(cfg):
         logger.warning(
             "HOME_LAT / HOME_LON are not set in .env, so NineS can't tell when you're away from home: "
-            "the out-of-town note, morning briefs and evening digests stay off until you set them."
+            "the out-of-town note and the away-from-home morning briefs and evening digests stay off until "
+            "you set them (briefs for a saved trip still come)."
         )
 
     storage = CompanionStorage(cfg.db_path)
