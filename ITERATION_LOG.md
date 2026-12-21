@@ -31,3 +31,10 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: setting names and real defaults shown on the card; `off` accepted for the new setting.
 - Tests: 636 passed.
 
+## 2.4.0 (2026-12-20)
+- Goal: the status report should answer "is it OK, and if not, what do I do" without reading logs.
+- Did: verdict-first report, version and heartbeat age, per-install process detection, exit code.
+- Look upgrade: coloured, aligned check list.
+- Ease-of-use upgrade: "What to do" steps and `-Brief`.
+- Tests: 643 passed.
+

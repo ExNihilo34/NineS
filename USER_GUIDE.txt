@@ -215,6 +215,25 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 2.4.0 (see docs\CHANGES_2.4.0.md)
+==============================================================================
+- The verdict comes first. windows\ops_status.ps1 opens with one line, "NineS
+  is OK." or "NineS needs attention.", instead of raw facts you have to
+  interpret.
+- Look: one coloured line per check. Version, background task, restart loop,
+  process (with how long it has run), heartbeat (version and age) and the
+  phone link server, each marked [ OK ], [look] or [ !! ] in green, yellow or
+  red.
+- Ease of use: it says what to do. Every problem comes with a numbered "What
+  to do" step. -Brief prints only the verdict and the checks; the exit code is
+  1 when something is wrong, so other tools can use it.
+- More exact. It counts only this NineS's own processes (before, any program
+  on the PC started as python run.py counted as NineS), and it shows which
+  version folder is running.
+- Still read-only, and it still hides anything that looks like a key in the
+  log lines.
+
+==============================================================================
 WHAT CHANGED IN 2.3.0 (see docs\CHANGES_2.3.0.md)
 ==============================================================================
 - Quiet-phone heads-up. When the phone has sent no location for 48 hours,

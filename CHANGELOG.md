@@ -2,6 +2,14 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 2.4.0
+- **The verdict comes first.** `windows\ops_status.ps1` opens with one line, "NineS is OK." or "NineS needs attention.", instead of raw facts you have to interpret.
+- **Look: one coloured line per check.** Version, background task, restart loop, process (with how long it has run), heartbeat (version and age) and the phone link server, each marked `[ OK ]`, `[look]` or `[ !! ]` in green, yellow or red.
+- **Ease of use: it says what to do.** Every problem comes with a numbered "What to do" step. `-Brief` prints only the verdict and the checks; the exit code is 1 when something is wrong, so other tools can use it.
+- **More exact.** It counts only this NineS's own processes (before, any program on the PC started as `python run.py` counted as NineS), and it shows which version folder is running.
+- Still read-only, and it still hides anything that looks like a key in the log lines.
+- Full notes: `docs/CHANGES_2.4.0.md`.
+
 ## 2.3.0
 - **Quiet-phone heads-up.** When the phone has sent no location for 48 hours, NineS says so once in its channel, with the time of the last point and what to check (the location app must be allowed to use the location "Always"). When points arrive again it says that once, too. Only in the daytime (9:00 to 21:00 local), only for phones that report by themselves (not after a manual check-in), and a restart never repeats the note.
 - **Look: `/settings view` as one card.** Settings are grouped (Searches, Briefings, Notes I send by myself, Thinking) instead of one long list.

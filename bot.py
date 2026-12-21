@@ -111,6 +111,11 @@ WHATS_NEW = {
         '**📵 Quiet-phone heads-up.** If your phone has sent no location for 48 hours I tell you once (in the daytime), and once more when it is back. `/settings set phone_quiet_hours 24` changes the wait; `0` turns it off.\n'
         '**⚙️ `/settings view`** is now one tidy card, grouped by topic, and each line shows the exact name to type after `/settings set`.'
     ),
+    "2.4.0": (
+        '🆕 **NineS 2.4.0**: a clearer status report on the PC.\n'
+        "**🖥️ The PC's status script** (`windows\\ops_status.ps1`) now says the verdict first, *NineS is OK* or what is wrong and what to do about it, then one coloured line per check: version, background task, restart loop, process, heartbeat and the phone link. `-Brief` leaves the log lines out.\n"
+        'Nothing about trips, places or your journal changed.'
+    ),
 }
 
 
