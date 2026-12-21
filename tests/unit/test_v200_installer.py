@@ -194,3 +194,28 @@ def test_main_prints_one_line_and_an_exit_code(fleet, capsys):
     assert inst.main(["x", "nonsense", str(home)]) == 2
     assert inst.main(["x", "ready", str(home.parent / "nowhere")]) == 1
     assert "STOPPED" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ 2.9.0: plain-word notes before an install
+def test_ready_and_status_say_what_is_missing_without_stopping(fleet):
+    home, rel, inst = fleet
+    text = inst.ready(home, rel)
+    assert text.startswith("The new version is complete")
+    assert "HOME_LAT and HOME_LON are not set in .env" in text and "DISCORD_DEFAULT_USER_ID is not set" in text
+    assert "DISCORD_BOT_TOKEN" not in text and "never-zip-me" not in text          # set, and its value is never shown
+    (home / ".env").write_text("DISCORD_BOT_TOKEN=a\nDISCORD_DEFAULT_USER_ID=1\nHOME_LAT=1.5\nHOME_LON=\"2.5\"\n"
+                               "TRACKER_SECRET_TOKEN=s\n# HOME_X=1\nEMPTY=\n", encoding="utf-8")
+    assert inst.env_names(home) == {"DISCORD_BOT_TOKEN", "DISCORD_DEFAULT_USER_ID", "HOME_LAT", "HOME_LON",
+                                    "TRACKER_SECRET_TOKEN"}
+    assert "Note:" not in inst.ready(home, rel) and "Note:" not in inst.status(home, rel)
+
+
+def test_a_shared_file_that_would_change_without_an_overlay_is_pointed_out(fleet):
+    home, rel, inst = fleet
+    old = home.parent / OLD
+    (old / "services" / "roundtable.py").write_text("FLEET = 1", encoding="utf-8")
+    notes = inst.advice(home, rel)
+    assert any("services/roundtable.py differs" in n and "overlay" in n for n in notes)
+    (home / "overlay" / "services").mkdir(parents=True)
+    (home / "overlay" / "services" / "roundtable.py").write_text("FLEET = 1", encoding="utf-8")
+    assert not any("roundtable" in n for n in inst.advice(home, rel))

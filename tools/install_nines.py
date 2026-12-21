@@ -196,7 +196,9 @@ def ready(home: Path, rel: Path = RELEASE) -> str:
                    "back to. Nothing was changed.")
     if version_key(now) and version_key(now) > version_key(new):
         raise Stop(f"NineS already runs {now}, which is newer than {new}. Nothing was changed.")
-    return f"The new version is complete ({rel}), and NineS now runs {now or 'its home folder'}."
+    notes = advice(home, rel)
+    tail = "".join(f"\nNote: {note}" for note in notes)
+    return f"The new version is complete ({rel}), and NineS now runs {now or 'its home folder'}." + tail
 
 
 def apply(home: Path, rel: Path = RELEASE) -> str:
@@ -340,6 +342,58 @@ def upgrade(home: Path, rel: Path = RELEASE) -> str:
     return "\n".join(out)
 
 
+def env_names(home: Path) -> set:
+    """The NAMES of the settings in the home folder's .env that have a value. Values are never kept."""
+    names = set()
+    try:
+        for line in (home / ".env").read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                name, _, value = line.partition("=")
+                if value.strip().strip("\"'"):
+                    names.add(name.strip())
+    except OSError:
+        pass
+    return names
+
+
+ADVICE = (       # (settings that must all have a value, what is lost without them)
+    (("DISCORD_BOT_TOKEN",), "NineS cannot sign in to Discord"),
+    (("DISCORD_DEFAULT_USER_ID",), "NineS does not know who its owner is and will refuse to start"),
+    (("HOME_LAT", "HOME_LON"), "NineS cannot tell when you are away from home, so the out-of-town note and "
+                               "the away-from-home morning briefs and evening digests stay off"),
+    (("TRACKER_SECRET_TOKEN",), "the phone's location link and the status page have no private token"),
+)
+
+
+def advice(home: Path, rel: Path = RELEASE) -> list:
+    """2.9.0: things worth knowing before an install, in plain words. Never stops an install."""
+    notes = []
+    have = env_names(home)
+    if "DISCORD_TOKEN" in have:
+        have.add("DISCORD_BOT_TOKEN")       # the older name still works
+    if not (home / ".env").is_file():
+        notes.append("There is no .env in the home folder: copy .env.example to .env and fill it in.")
+    else:
+        for names, loss in ADVICE:
+            missing = [n for n in names if n not in have]
+            if missing:
+                notes.append(f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} not set in .env: {loss}.")
+    now = read_current(home)
+    old = home.parent / now if now else None
+    if old and old.is_dir() and old != rel:
+        for name in ("services/roundtable.py", "services/partners.py"):
+            a, b, o = old / name, rel / name, home / "overlay" / name
+            try:
+                differs = a.is_file() and b.is_file() and a.read_bytes() != b.read_bytes()
+            except OSError:
+                differs = False
+            if differs and not o.is_file():
+                notes.append(f"{name} differs from the running version's and there is no overlay\\{name.replace('/', chr(92))}: "
+                             "if other agents on this PC share that file, copy the running one into the overlay folder first.")
+    return notes
+
+
 def status(home: Path, rel: Path = RELEASE) -> str:
     now = read_current(home)
     memo = read_memo(home)
@@ -355,6 +409,7 @@ def status(home: Path, rel: Path = RELEASE) -> str:
         lines.append(f"Last install: {memo.get('now')} over {memo.get('before')} at {memo.get('installed')}")
         lines.append(f"Backup: {memo.get('backup')}")
     lines.append(f"This installer belongs to: NineS_v{release_version(rel)}")
+    lines += [f"Note: {note}" for note in advice(home, rel)]
     return "\n".join(lines)
 
 

@@ -325,6 +325,16 @@ NineS also answers about places the phone is not in: "any good spots in Wedding?
 - The file must be identical in every agent: Key, Zapp and Meowth get the same revision in their own updates.
 
 
+## 🧭 NineS 2.x: one line of code, and it looks after itself
+
+- **One installer for every version** (`tools/install_nines.py upgrade <home>`): checks the release, zips a backup, switches, waits for the heartbeat, and goes back by itself if the new version stays silent. `ready` and `status` also say in plain words what is missing from `.env`.
+- **`/health`** in Discord and a **status page** in the browser (the *Status page* button under `/tracker`): green, amber or red, a line per check, and the last 7 days in numbers. Neither ever shows a position.
+- **NineS keeps its own numbers** (`data/metrics.json`: counts only). `tools/iteration_brief.py <home>` prints them with the log's warnings grouped by cause, so the next version starts from what really happened.
+- **`/whatsnew`** shows any version's changes; after an update across several versions NineS lists what you missed.
+- **`/help`** opens one short "start here" card with page buttons; `/help find:trip` finds a command.
+- **Quieter and lighter**: no weather or exchange-rate lookups for background location points, a pause after a failed weather lookup, a heads-up when the phone goes quiet, and a log where a dropped connection is one line.
+- `windows\ops_status.ps1` says the verdict first and what to do. Every version is described in `docs/CHANGES_<version>.md`, and `ITERATION_LOG.md` keeps the running record.
+
 ## 🗂️ What's in this repo
 
 A short description of every file and folder, so you know what each one is for before you open it.

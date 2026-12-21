@@ -140,13 +140,15 @@
     </details>
   </div>
 
-  <footer>Your location goes only to your own NineS. Close this page to stop sharing.</footer>
+  <footer>Your location goes only to your own NineS. Close this page to stop sharing.<br>
+    <a id="statusLink" href="status">Is NineS OK? Open the status page</a></footer>
 
   <script>
     const params = new URLSearchParams(window.location.search);
     const userId = params.get("user_id");
     const token = params.get("token");
     const LIVE_KEY = "nines_live_tracking";
+    document.getElementById("statusLink").href = "status" + window.location.search;   // 2.9.0
     let watchId = null;
     let lastSentTime = 0;
     let lastOkTime = 0;

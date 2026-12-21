@@ -137,6 +137,12 @@ WHATS_NEW = {
         '**🧭 Start here.** `/help` now opens one short card with the five things worth knowing, and buttons that turn to the full guide in place (what I can do, every command, settings) instead of three long cards at once.\n'
         '**🔎 Find a command.** `/help find:trip` lists every command about a word.'
     ),
+    "2.9.0": (
+        '🆕 **NineS 2.9.0**: the redesign, rounded off.\n'
+        '**🔗 Linked up.** The location page now links to the status page and back, so both are one tap apart.\n'
+        '**🧰 Safer updates.** Before installing, the installer says in plain words what is missing from my settings (for example a home location), without showing any secret.\n'
+        'New since 1.6.2: `/health`, the status page, `/whatsnew`, a shorter `/help`, a quiet-phone heads-up and less wasted work. `/whatsnew` has the details.'
+    ),
 }
 
 

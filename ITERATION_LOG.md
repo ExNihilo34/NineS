@@ -66,3 +66,11 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: /help find:<word>.
 - Tests: 671 passed.
 
+## 2.9.0 (2026-12-20)
+- Goal: finish the first set of ten: link the pages, make the installer explain itself.
+- Did: page links, installer notes, README.
+- Look upgrade: linked phone pages.
+- Ease-of-use upgrade: plain-word notes before an install.
+- Tests: 673 passed.
+- Next ideas (for the weekly run, check `tools/iteration_brief.py` first): a second weather source if lookups keep failing; one shared database connection instead of one per call; `/health` button that opens the status page privately; a README screenshot of the two pages.
+

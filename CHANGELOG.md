@@ -2,6 +2,12 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 2.9.0
+- **Look: the two phone pages are linked.** The location page has a "Is NineS OK? Open the status page" link; the status page links back.
+- **Ease of use: the installer warns in plain words.** `ready` and `status` add notes when `.env` lacks something that matters (Discord token, owner id, home location, link token) and when a file other agents share would change without an overlay copy. Only setting NAMES are read; a value is never shown. Notes never stop an install.
+- **README** has one section for everything 2.x brought.
+- Full notes: `docs/CHANGES_2.9.0.md`.
+
 ## 2.8.0
 - **Look: `/help` is one short "start here" card** with four buttons that turn the page in place. Before, it posted three long cards at once.
 - **Ease of use: `/help find:<word>`** lists the commands whose name or description has the word (name matches first), and says to just ask in plain words when nothing matches.
