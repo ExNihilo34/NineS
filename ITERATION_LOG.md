@@ -45,3 +45,10 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: failing commands and slow answers show up on `/health`.
 - Tests: 652 passed.
 
+## 2.6.0 (2026-12-20)
+- Goal: act on the first iteration brief (log noise), and make sure a multi-version update is not missed.
+- Did: /whatsnew, catch-up list, reconnects as one counted warning, honest start-up line.
+- Look upgrade: what's-new as a card.
+- Ease-of-use upgrade: /whatsnew for any version; automatic catch-up list.
+- Tests: 659 passed.
+

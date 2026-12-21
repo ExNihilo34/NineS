@@ -664,14 +664,19 @@ def mark_reminded(user_id: int, trip_id: str, days: list[int]) -> bool:
         return False
 
 
+last_migration_changed = False      # 2.6.0: whether the last migrate_store() rewrote the file
+
+
 def migrate_store() -> bool:
     """Bring data/trips.json to the current shape now (called once at start-up, before Discord connects,
     so a problem with the file shows up while the installer is still watching). True when the file is
     readable and current afterwards (also when there is none)."""
+    global last_migration_changed
     with _lock:
         data, changed = _load()
         if changed:
             _save(data)
+    last_migration_changed = bool(changed)
     return True
 
 

@@ -122,6 +122,11 @@ WHATS_NEW = {
         '**📊 `/health` shows the last 7 days**: location points per day as a tiny bar chart, which commands you used and whether any failed, how many questions I answered and how fast, and weather hiccups. Counts only: no text, no places.\n'
         '**🧭 Better upgrades.** The same numbers feed a weekly brief, so each new version starts from what really happened.'
     ),
+    "2.6.0": (
+        '🆕 **NineS 2.6.0**: catch up on what you missed.\n'
+        '**📚 `/whatsnew`** shows what changed in this version as a card, lists the versions before it, and `/whatsnew version:2.1.0` opens any of them. After an update that jumps several versions I also post one short list of everything in between.\n'
+        '**🧹 A calmer log.** A dropped Discord connection is now one warning line (and counted on `/health`) instead of a long error, so real errors stand out.'
+    ),
 }
 
 
@@ -612,12 +617,38 @@ class TravelCompanionBot(commands.Bot):
             seen = {}
         if NINES_VERSION in seen:
             return
+        from services import whatsnew
+        missed = whatsnew.skipped(WHATS_NEW, list(seen), NINES_VERSION)     # 2.6.0: versions that went by unseen
+        since = max((v for v in seen if whatsnew.vkey(v) < whatsnew.vkey(NINES_VERSION)), key=whatsnew.vkey, default="")
         seen[NINES_VERSION] = time.time()
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(seen, indent=2), encoding="utf-8")
         tmp.replace(path)
         await self.announce(text)
+        if missed:
+            await self.announce(whatsnew.catch_up(WHATS_NEW, missed, since))
+
+    def whats_new_embed(self, version: str = "") -> discord.Embed:
+        """2.6.0: `/whatsnew`: one version's note as a card, with the versions before it listed below."""
+        from services import whatsnew
+        version = (version or "").strip().lstrip("vV") or NINES_VERSION
+        versions = whatsnew.recent(WHATS_NEW, NINES_VERSION, count=25)
+        if version not in WHATS_NEW:
+            return discord.Embed(
+                title="I have no note for that version", color=discord.Color.orange(),
+                description=f"I know these: {', '.join(f'`{v}`' for v in versions)}. Try `/whatsnew` with one of them.")
+        note = WHATS_NEW[version].strip()
+        body = "\n".join(note.splitlines()[1:]).strip() or note
+        embed = discord.Embed(title=f"🆕 NineS {version}: {whatsnew.headline(note)}"[:256], description=body[:4000],
+                              color=discord.Color.blurple())
+        others = [v for v in versions if v != version][:7]
+        if others:
+            embed.add_field(name="Other versions", inline=False,
+                            value="\n".join(f"`{v}` {whatsnew.headline(WHATS_NEW[v])}" for v in others)[:1024])
+        running = "the version running now" if version == NINES_VERSION else f"running now: {NINES_VERSION}"
+        embed.set_footer(text=f"NineS {version} · {running} · /whatsnew version:<number> shows another")
+        return embed
 
     async def _command_failed(self, interaction: discord.Interaction, label: str) -> None:
         """1.6.0: log what broke in a slash command and tell the user in plain words."""
@@ -1456,6 +1487,13 @@ class TravelCompanionBot(commands.Bot):
         async def cmd_health(interaction: discord.Interaction) -> None:
             await interaction.response.defer(thinking=True)
             await self.out(interaction).send(embed=await self.checkup_embed())
+
+        @self.tree.command(name="whatsnew", description="What changed in this version of NineS, or in an earlier one")
+        @app_commands.describe(version="A version number such as 2.5.0 (leave empty for the one running now)")
+        @guarded("whatsnew")
+        async def cmd_whatsnew(interaction: discord.Interaction, version: Optional[str] = None) -> None:
+            await interaction.response.defer(thinking=True)
+            await self.out(interaction).send(embed=self.whats_new_embed(version or ""))
 
         @self.tree.command(
             name="reset",
@@ -2449,6 +2487,7 @@ class TravelCompanionBot(commands.Bot):
         ))
         e3.add_field(name="Keeping NineS healthy", inline=False, value=(
             "• `/health`: one card that says whether everything is working (Discord, AI, phone link, budget)\n"
+            "• `/whatsnew`: what changed in this version, or in an earlier one\n"
             "• `/restart`: load new code (when running as the background service)\n"
             f"• Status page: {self.cfg.public_tracker_url}/health\n"
             "• Daily database backups (last 14 kept) · logs in `logs/nines.log`\n"

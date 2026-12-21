@@ -70,6 +70,24 @@ class _DropKnownNoise(logging.Filter):
         return not (record.name == "discord.client" and "voice will NOT be supported" in record.getMessage())
 
 
+class _CalmReconnects(logging.Filter):
+    """2.6.0: discord.py reports every dropped connection as an ERROR with a long traceback, although it
+    reconnects by itself seconds later. Keep one WARNING line and count it, so real errors stand out."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.name == "discord.client" and record.levelno >= logging.ERROR \
+                and str(record.msg).startswith("Attempting a reconnect"):
+            record.levelno, record.levelname = logging.WARNING, "WARNING"
+            record.exc_info = record.exc_text = None
+            record.msg = "Discord connection dropped; " + str(record.msg)[0].lower() + str(record.msg)[1:]
+            try:
+                from services import metrics
+                metrics.count("reconnects")
+            except Exception:
+                pass
+        return True
+
+
 class _RedactSecrets(logging.Filter):
     """Blank out ?token=... in log lines (the tracker and OwnTracks links carry it)."""
 
@@ -89,6 +107,7 @@ class _RedactSecrets(logging.Filter):
 for _h in logging.getLogger().handlers:
     _h.addFilter(_RedactSecrets())
     _h.addFilter(_DropKnownNoise())
+logging.getLogger("discord.client").addFilter(_CalmReconnects())      # on the logger: once per record
 
 # httpx logs every request URL, which would put API keys (Google puts its key in
 # the URL) and your exact coordinates into logs/nines.log. Only log its warnings.
@@ -222,7 +241,8 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
     # first question never waits for it. The pre-1.6.0 file is kept beside it as trips.v1.bak.json.
     try:
         from services import trip as _trip_store
-        if _trip_store.migrate_store():
+        _trip_store.migrate_store()
+        if getattr(_trip_store, "last_migration_changed", False):      # 2.6.0: said only when it happened
             logger.info("Saved trips brought to the 1.6.0 form (a copy of the old file is kept)")
     except Exception:
         logger.exception("Could not bring saved trips to the 1.6.0 form; continuing with what is readable")

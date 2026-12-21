@@ -2,6 +2,12 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 2.6.0
+- **Ease of use: `/whatsnew`.** What changed in the running version, any earlier version by number, and a list of the others. After an update that jumps several versions, NineS posts one short list of everything in between (before, only the newest note was ever shown).
+- **Look: the note is a card** with the headline as its title and the other versions listed underneath.
+- **A calmer, more honest log** (found with 2.5.0's iteration brief): a dropped Discord connection was logged as an ERROR with a long traceback 34 times in two weeks although it reconnects by itself; it is now one WARNING line and a counter on `/health`. "Saved trips brought to the 1.6.0 form" was written at every start; now only when it really happens.
+- Full notes: `docs/CHANGES_2.6.0.md`.
+
 ## 2.5.0
 - **NineS counts what happens.** Location points per device, commands used and failed, questions answered and how long each took, failed weather lookups and restarts, per day, kept five weeks in `data/metrics.json`. Counts only: no text, no place, no position.
 - **Look: a "Last 7 days" field on `/health`** with a tiny bar chart of location points per day.

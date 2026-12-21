@@ -192,6 +192,7 @@ def summary(days: int = 7, source: Optional[dict[str, dict[str, Any]]] = None) -
         "chat_slowest_s": max((_num(r, "chats_slowest") for r in rows), default=0.0) or None,
         "weather_failures": int(sum(_num(r, "weather_failures") for r in rows)),
         "restarts": int(sum(_num(r, "starts") for r in rows)),
+        "reconnects": int(sum(_num(r, "reconnects") for r in rows)),
     }
 
 
@@ -234,6 +235,8 @@ def lines(s: dict[str, Any], public: bool = False) -> list[str]:
         extras.append(_plural(s["weather_failures"], "weather lookup") + " failed")
     if s["restarts"]:
         extras.append(_plural(s["restarts"], "start"))
+    if s.get("reconnects"):
+        extras.append(_plural(s["reconnects"], "Discord reconnect"))
     if extras:
         out.append("🔧 " + ", ".join(extras))
     return out
