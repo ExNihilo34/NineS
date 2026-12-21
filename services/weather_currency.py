@@ -8,6 +8,8 @@ from datetime import date
 from typing import Any
 import httpx
 
+from services import metrics
+
 logger = logging.getLogger("nines.weather_currency")
 
 RATE_CACHE_SECONDS = 60 * 60       # exchange rates update daily; refresh hourly
@@ -291,6 +293,7 @@ class WeatherAndCurrencyService:
         if len(self._weather_failed_at) > 500:
             self._weather_failed_at.clear()
         self._weather_failed_at[key] = time.time()
+        metrics.count("weather_failures")
         # A reading up to an hour old beats none while the service is down.
         return cached[1] if cached and time.time() - cached[0] < 6 * WEATHER_CACHE_SECONDS else None
 

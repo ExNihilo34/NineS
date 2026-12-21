@@ -24,6 +24,7 @@ from services.location import LocationService, extract_shared_location
 from services.fleet_gate import OWNER, PEER
 from services.llm import usage_scope
 from services import meeting as meeting_room
+from services import metrics
 from services import partners
 from services import trip as trips
 from services.roundtable import Message as RtMessage, Roundtable, parse_peers
@@ -115,6 +116,11 @@ WHATS_NEW = {
         '🆕 **NineS 2.4.0**: a clearer status report on the PC.\n'
         "**🖥️ The PC's status script** (`windows\\ops_status.ps1`) now says the verdict first, *NineS is OK* or what is wrong and what to do about it, then one coloured line per check: version, background task, restart loop, process, heartbeat and the phone link. `-Brief` leaves the log lines out.\n"
         'Nothing about trips, places or your journal changed.'
+    ),
+    "2.5.0": (
+        '🆕 **NineS 2.5.0**: I keep my own numbers now.\n'
+        '**📊 `/health` shows the last 7 days**: location points per day as a tiny bar chart, which commands you used and whether any failed, how many questions I answered and how fast, and weather hiccups. Counts only: no text, no places.\n'
+        '**🧭 Better upgrades.** The same numbers feed a weekly brief, so each new version starts from what really happened.'
     ),
 }
 
@@ -578,6 +584,10 @@ class TravelCompanionBot(commands.Bot):
         result = checkup.build(await self.health_facts(), public=public)
         embed = discord.Embed(title=f"NineS check-up · {result.title}", color=result.color,
                               description="\n".join(line.render() for line in result.lines) or "Nothing to report.")
+        if metrics.enabled():
+            # 2.5.0: the last seven days in numbers (the shared channel never sees the phone's).
+            embed.add_field(name="Last 7 days", value="\n".join(metrics.lines(metrics.summary(7), public=public))[:1024],
+                            inline=False)
         if result.footer:
             embed.set_footer(text=result.footer)
         return embed
@@ -805,11 +815,14 @@ class TravelCompanionBot(commands.Bot):
                     # The map service being down must not swallow the answer: reply anyway.
                     logger.warning("Could not look up the shared location; answering anyway: %s", exc)
 
+            asked_at = time.monotonic()
             try:
                 reply = await self.agent.ask(
                     message.author.id, content, images=images if images else None
                 )
+                metrics.timed("chats", time.monotonic() - asked_at)
             except Exception:
+                metrics.count("chat_failures")
                 logger.exception("Failed to answer message from %s", message.author.id)
                 reply = "⚠️ Something went wrong on my side. Try again in a moment."
             chunks = split_discord_message(reply)
@@ -952,9 +965,11 @@ class TravelCompanionBot(commands.Bot):
         def wrap(fn):  # type: ignore[no-untyped-def]
             @functools.wraps(fn)
             async def inner(interaction: discord.Interaction, *args: Any, **kwargs: Any) -> None:
+                metrics.count("commands", label)
                 try:
                     await fn(interaction, *args, **kwargs)
                 except Exception:
+                    metrics.count("failed", label)
                     await self._command_failed(interaction, label)
             return inner
         return wrap

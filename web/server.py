@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse
 
 from config import Config
 from nines import RUNTIME_VERSION
+from services import metrics
 from services.live_config import get_setting
 from services.location import GeoPlace, LocationService, haversine_meters
 from services.storage import CompanionStorage
@@ -285,6 +286,7 @@ def create_tracker_app(
                     formatted_address=f"{lat_f:.5f}, {lon_f:.5f}",
                 )
 
+        metrics.count("pings", device_label(request, body) or "unnamed")
         updated_state = await storage.upsert_location(
             user_id=user_id,
             latitude=lat_f,

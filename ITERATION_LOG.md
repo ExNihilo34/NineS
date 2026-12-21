@@ -38,3 +38,10 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: "What to do" steps and `-Brief`.
 - Tests: 643 passed.
 
+## 2.5.0 (2026-12-20)
+- Goal: future iterations should start from evidence, not guesses.
+- Did: daily counters, a week summary on `/health`, the iteration brief tool.
+- Look upgrade: bar chart of location points per day on the check-up card.
+- Ease-of-use upgrade: failing commands and slow answers show up on `/health`.
+- Tests: 652 passed.
+

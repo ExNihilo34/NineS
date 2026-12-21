@@ -104,6 +104,8 @@ The GitHub repository is the one source. The version number lives in `VERSION` o
 automatic rollback). The home folder keeps `.env`, `.venv`, `data`, `logs`, `proposals`, `CURRENT`, `windows\`
 and `overlay\` (the fleet's own byte-identical `services\roundtable.py` and `services\partners.py`: update the
 overlay whenever the fleet's shared files get a new revision). `ITERATION_LOG.md` records each iteration.
+Before planning a version, run `tools\iteration_brief.py <home>` (2.5.0): NineS's own counters from `data\metrics.json`
+(`services\metrics.py`: counts only, never text or places) and the log's warnings grouped by cause.
 
 ## Changing code
 1. Back up every file you'll touch to `_backup_before_claude\<short-reason>\` first.

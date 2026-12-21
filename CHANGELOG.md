@@ -2,6 +2,13 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 2.5.0
+- **NineS counts what happens.** Location points per device, commands used and failed, questions answered and how long each took, failed weather lookups and restarts, per day, kept five weeks in `data/metrics.json`. Counts only: no text, no place, no position.
+- **Look: a "Last 7 days" field on `/health`** with a tiny bar chart of location points per day.
+- **Ease of use: one glance tells you if a command has been failing** or answers have been slow, without reading logs. In #break_room the phone's numbers are left out.
+- **Evidence for the next version.** `tools/iteration_brief.py <home>` prints the numbers plus the log's warnings and errors grouped by cause, and what they point to. It reads only.
+- Full notes: `docs/CHANGES_2.5.0.md`.
+
 ## 2.4.0
 - **The verdict comes first.** `windows\ops_status.ps1` opens with one line, "NineS is OK." or "NineS needs attention.", instead of raw facts you have to interpret.
 - **Look: one coloured line per check.** Version, background task, restart loop, process (with how long it has run), heartbeat (version and age) and the phone link server, each marked `[ OK ]`, `[look]` or `[ !! ]` in green, yellow or red.

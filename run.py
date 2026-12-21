@@ -352,6 +352,14 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
             "last_backup": latest.name if latest else None,
         }
 
+    # 2.5.0: NineS keeps its own numbers (data/metrics.json), never in a dry run.
+    from services import fleet_gate as _gate
+    if not _gate.rehearsing():
+        from services import metrics
+        metrics.enable(Path(__file__).resolve().parent / "data" / "metrics.json")
+        metrics.count("starts")
+        metrics.flush()
+
     if bot is not None:
         bot.status_report = status_report      # 2.1.0: the /health command shows the same facts
 
