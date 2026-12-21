@@ -132,6 +132,11 @@ WHATS_NEW = {
         '**🩺 Status page.** `/tracker` now has a second button, *Status page*: one screen in your browser with a green, amber or red light, a line per check and the last 7 days. It refreshes by itself, works in light and dark, and never shows where you are. *Add to Home Screen* makes it one tap.\n'
         '**🔗** It also links straight to the location page.'
     ),
+    "2.8.0": (
+        '🆕 **NineS 2.8.0**: an easier `/help`.\n'
+        '**🧭 Start here.** `/help` now opens one short card with the five things worth knowing, and buttons that turn to the full guide in place (what I can do, every command, settings) instead of three long cards at once.\n'
+        '**🔎 Find a command.** `/help find:trip` lists every command about a word.'
+    ),
 }
 
 
@@ -312,6 +317,51 @@ def tracker_message(url: str, api_url: str, owntracks_url: str, uid: int, token:
         "`/health` shows when I last heard from your phone, and the **Status page** button shows the same "
         "check-up in your browser (it never shows where you are)."
     )
+
+
+HELP_START = (            # 2.8.0: the "start here" card of /help
+    ("💬 Ask anything", "*Where should I eat?* · *Is it safe to walk here at night?* · *What's on tonight?* A photo of a menu or sign works too."),
+    ("📍 Share your location", "`/tracker` connects your phone once. After that I know where you are and brief you on new places."),
+    ("✈️ Plan a trip", "*I'm going to Tokyo March 3 to 10* saves it. *Plan my Tokyo trip* builds it day by day. `/trip list` shows all."),
+    ("📓 Keep a journal", "`/log` saves a moment, `/journal` shows the day, `/recap` tells the story of a trip."),
+    ("🩺 Is everything OK?", "`/health` checks me over. `/whatsnew` shows what changed. `/settings view` shows what you can tune."),
+)
+
+
+class HelpView(discord.ui.View):
+    """2.8.0: /help as one card with buttons that turn its pages in place."""
+
+    LABELS = (("Start here", "🧭"), ("What I can do", "🛰️"), ("Commands", "📋"), ("Settings & upkeep", "🛠️"))
+
+    def __init__(self, bot: "TravelCompanionBot") -> None:
+        super().__init__(timeout=900)
+        self.bot = bot
+        self.pages = [bot.help_start_embed(), *bot._help_embeds()]
+        self.message: Any = None
+        for index, (label, emoji) in enumerate(self.LABELS[: len(self.pages)]):
+            button = discord.ui.Button(label=label, emoji=emoji, custom_id=f"help:{index}",
+                                       style=discord.ButtonStyle.primary if index == 0 else discord.ButtonStyle.secondary)
+            button.callback = self._turner(index)
+            self.add_item(button)
+
+    def _turner(self, index: int):  # type: ignore[no-untyped-def]
+        async def turn(interaction: discord.Interaction) -> None:
+            if not self.bot.is_allowed(interaction.user.id):
+                await interaction.response.send_message("This guide belongs to someone else.", ephemeral=True)
+                return
+            for i, item in enumerate(self.children):
+                item.style = discord.ButtonStyle.primary if i == index else discord.ButtonStyle.secondary
+            await interaction.response.edit_message(embed=self.pages[index], view=self)
+        return turn
+
+    async def on_timeout(self) -> None:
+        for item in self.children:
+            item.disabled = True
+        if self.message is not None:
+            try:
+                await self.message.edit(view=self)
+            except Exception:
+                pass
 
 
 PRESENCE = "the map"            # Discord shows "Watching the map" next to NineS (Zapp: the markets, Key: the kitchen)
@@ -2328,11 +2378,17 @@ class TravelCompanionBot(commands.Bot):
             text = await asyncio.to_thread(meeting_room.overview, folder, show or "status")
             await interaction.response.send_message(text[:1990])
 
-        @self.tree.command(name="help", description="Everything NineS can do, and every command")
-        async def cmd_help(interaction: discord.Interaction) -> None:
+        @self.tree.command(name="help", description="What NineS can do. Add a word to find a command, e.g. trip")
+        @app_commands.describe(find="A word to look for in the commands, such as trip, journal or weather")
+        @guarded("help")
+        async def cmd_help(interaction: discord.Interaction, find: Optional[str] = None) -> None:
             await interaction.response.defer(thinking=True)
-            for embed in self._help_embeds():
-                await self.out(interaction).send(embed=embed)
+            if find and find.strip():
+                await self.out(interaction).send(embed=self.help_search_embed(find))
+                return
+            # 2.8.0: one short card with buttons for the rest, instead of three long cards at once.
+            view = HelpView(self)
+            view.message = await self.out(interaction).send(embed=view.pages[0], view=view)
 
     # ------------------------------------------------------------ the meeting room (1.5.0)
     def _start_meeting_room(self) -> None:
@@ -2393,6 +2449,44 @@ class TravelCompanionBot(commands.Bot):
         if target is not None:
             for chunk in split_discord_message(text):
                 await target.send(chunk)
+
+    def help_start_embed(self) -> discord.Embed:
+        """2.8.0: the first thing /help shows: the handful of things worth knowing, nothing else."""
+        embed = discord.Embed(
+            title="🧭 NineS: start here", color=discord.Color.blurple(),
+            description="I'm your travel companion. **Just type to me here**, no command needed. The five things people use most:")
+        for name, value in HELP_START:
+            embed.add_field(name=name, value=value, inline=False)
+        embed.set_footer(text=f"NineS {NINES_VERSION} · buttons below open the full guide · /help find:<word> finds a command")
+        return embed
+
+    def command_index(self) -> list[tuple[str, str]]:
+        """Every slash command as ('/trip add', 'what it does'), sub-commands included."""
+        rows = []
+        for cmd in self.tree.walk_commands():
+            if isinstance(cmd, app_commands.Group):
+                continue
+            rows.append((f"/{cmd.qualified_name}", cmd.description or ""))
+        return sorted(rows)
+
+    def help_search_embed(self, word: str) -> discord.Embed:
+        """2.8.0: `/help find:trip`: the commands whose name or description has the word."""
+        word = " ".join(word.split())[:40]
+        needle = word.lower().lstrip("/")
+        index = self.command_index()
+        hits = [row for row in index if needle in row[0].lower()] + \
+               [row for row in index if needle not in row[0].lower() and needle in row[1].lower()]
+        if not hits:
+            return discord.Embed(
+                title=f"No command mentions “{word}”", color=discord.Color.orange(),
+                description="Try a shorter word, or just ask me in plain words: most things need no command. "
+                            "`/help` shows the full guide.")
+        lines = [f"`{name}` {text}" for name, text in hits[:15]]
+        embed = discord.Embed(title=f"🔎 Commands about “{word}”", color=discord.Color.blurple(),
+                              description="\n".join(lines)[:4000])
+        more = len(hits) - 15
+        embed.set_footer(text=(f"and {more} more · " if more > 0 else "") + "You can also just ask me in plain words")
+        return embed
 
     def _help_embeds(self) -> list[discord.Embed]:
         from services.categories import CATEGORIES

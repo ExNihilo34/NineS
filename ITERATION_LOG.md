@@ -59,3 +59,10 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: Status page button under /tracker; auto refresh.
 - Tests: 666 passed. Browser check at 375x812: OK.
 
+## 2.8.0 (2026-12-20)
+- Goal: the first thing a person sees when they ask for help should be short.
+- Did: start card, page buttons, command search.
+- Look upgrade: one card with buttons instead of three walls of text.
+- Ease-of-use upgrade: /help find:<word>.
+- Tests: 671 passed.
+

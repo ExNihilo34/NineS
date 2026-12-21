@@ -75,7 +75,8 @@ def test_whatsnew_command_shows_a_card_for_any_version(tmp_path):
     world = make_world(tmp_path)
     now = world.bot.whats_new_embed()
     assert bot_module.NINES_VERSION in now.title and "running now" in now.footer.text
-    assert any(f.name == "Other versions" and "`2.0.0`" in f.value for f in now.fields)
+    previous = whatsnew.recent(bot_module.WHATS_NEW, bot_module.NINES_VERSION, 2)[1]
+    assert any(f.name == "Other versions" and f"`{previous}`" in f.value for f in now.fields)
     old = world.bot.whats_new_embed("v2.1.0")
     assert "2.1.0" in old.title and "/health" in old.description and "2.1.0" not in old.fields[0].value.split("\n")[0][:8]
     assert "no note" in world.bot.whats_new_embed("9.9.9").title

@@ -2,6 +2,13 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 2.8.0
+- **Look: `/help` is one short "start here" card** with four buttons that turn the page in place. Before, it posted three long cards at once.
+- **Ease of use: `/help find:<word>`** lists the commands whose name or description has the word (name matches first), and says to just ask in plain words when nothing matches.
+- The buttons answer only the owner, and switch themselves off after 15 minutes.
+- `/help` now answers in plain words if it ever fails (it was not wrapped before).
+- Full notes: `docs/CHANGES_2.8.0.md`.
+
 ## 2.7.0
 - **Ease of use: a status page.** `/tracker` has a second button, *Status page*. It opens `/status` in the browser: is NineS OK, without opening Discord. It checks again every minute and when you come back to the tab, and says in plain words when the PC cannot be reached.
 - **Look: a traffic light and a line per check**, light and dark, the same style as the location page, with the last 7 days underneath.

@@ -215,6 +215,19 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 2.8.0 (see docs\CHANGES_2.8.0.md)
+==============================================================================
+- Look: /help is one short "start here" card with four buttons that turn the
+  page in place. Before, it posted three long cards at once.
+- Ease of use: /help find:<word> lists the commands whose name or description
+  has the word (name matches first), and says to just ask in plain words when
+  nothing matches.
+- The buttons answer only the owner, and switch themselves off after 15
+  minutes.
+- /help now answers in plain words if it ever fails (it was not wrapped
+  before).
+
+==============================================================================
 WHAT CHANGED IN 2.7.0 (see docs\CHANGES_2.7.0.md)
 ==============================================================================
 - Ease of use: a status page. /tracker has a second button, Status page. It
