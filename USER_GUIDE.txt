@@ -215,6 +215,21 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 2.7.0 (see docs\CHANGES_2.7.0.md)
+==============================================================================
+- Ease of use: a status page. /tracker has a second button, Status page. It
+  opens /status in the browser: is NineS OK, without opening Discord. It
+  checks again every minute and when you come back to the tab, and says in
+  plain words when the PC cannot be reached.
+- Look: a traffic light and a line per check, light and dark, the same style
+  as the location page, with the last 7 days underneath.
+- Private by design. The page itself holds nothing secret; the link's token is
+  sent in a header, never in an address. Without the token /health still
+  answers only {"ok": true}. No position is ever sent to the page.
+- Checked in a real browser at phone size, both pages (status and location),
+  no console errors.
+
+==============================================================================
 WHAT CHANGED IN 2.6.0 (see docs\CHANGES_2.6.0.md)
 ==============================================================================
 - Ease of use: /whatsnew. What changed in the running version, any earlier

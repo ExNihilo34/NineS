@@ -2,6 +2,13 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 2.7.0
+- **Ease of use: a status page.** `/tracker` has a second button, *Status page*. It opens `/status` in the browser: is NineS OK, without opening Discord. It checks again every minute and when you come back to the tab, and says in plain words when the PC cannot be reached.
+- **Look: a traffic light and a line per check**, light and dark, the same style as the location page, with the last 7 days underneath.
+- **Private by design.** The page itself holds nothing secret; the link's token is sent in a header, never in an address. Without the token `/health` still answers only `{"ok": true}`. No position is ever sent to the page.
+- Checked in a real browser at phone size, both pages (status and location), no console errors.
+- Full notes: `docs/CHANGES_2.7.0.md`.
+
 ## 2.6.0
 - **Ease of use: `/whatsnew`.** What changed in the running version, any earlier version by number, and a list of the others. After an update that jumps several versions, NineS posts one short list of everything in between (before, only the newest note was ever shown).
 - **Look: the note is a card** with the headline as its title and the other versions listed underneath.

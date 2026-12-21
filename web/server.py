@@ -21,6 +21,12 @@ from services.weather_currency import WeatherAndCurrencyService
 logger = logging.getLogger("nines.server")
 
 TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "tracker.html"
+STATUS_TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "status.html"     # 2.7.0
+
+
+def plain_text(text: str) -> str:
+    """Discord marks (`code`, **bold**) taken out, for a web page."""
+    return str(text).replace("**", "").replace("`", "")
 
 ProactiveAlertCallback = Callable[[int], Awaitable[bool]]
 
@@ -52,6 +58,7 @@ def create_tracker_app(
     weather_currency: WeatherAndCurrencyService,
     on_proactive_alert: Optional[ProactiveAlertCallback] = None,
     status_provider: Optional[Callable[[], Awaitable[Dict[str, Any]]]] = None,
+    checkup_provider: Optional[Callable[[], Awaitable[Dict[str, Any]]]] = None,
 ) -> FastAPI:
     """Create the FastAPI server for mobile browser GPS tracking and iOS Shortcuts / OwnTracks webhooks."""
     # The server is reachable from the internet through the tunnel: no /docs, /redoc or /openapi.json pages.
@@ -117,7 +124,30 @@ def create_tracker_app(
         ]
         if problems:
             report["status"] = "degraded: " + ", ".join(problems)
+        # 2.7.0: the same check-up /health shows in Discord, for the status page. How fresh things are,
+        # never where the phone is.
+        if checkup_provider is not None:
+            try:
+                from services import checkup as _checkup
+                result = _checkup.build(await checkup_provider())
+                report["checkup"] = {
+                    "level": result.level, "footer": result.footer,
+                    "lines": [{"level": line.level, "label": line.label, "text": plain_text(line.text)}
+                              for line in result.lines],
+                }
+                if metrics.enabled():
+                    report["week"] = [text.replace("**", "") for text in metrics.lines(metrics.summary(7))]
+            except Exception as exc:
+                report["checkup_error"] = type(exc).__name__
         return report
+
+    @app.get("/status", response_class=HTMLResponse)
+    async def status_page() -> HTMLResponse:
+        # Like the tracker page: the token stays in the browser's own address, nothing secret is in the HTML.
+        return HTMLResponse(
+            content=STATUS_TEMPLATE_PATH.read_text(encoding="utf-8"),
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+        )
 
     @app.get("/tracker", response_class=HTMLResponse)
     async def tracker_page() -> HTMLResponse:

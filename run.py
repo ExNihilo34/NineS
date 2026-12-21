@@ -390,6 +390,7 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
         weather_currency=weather_currency,
         on_proactive_alert=handle_proactive_alert,
         status_provider=status_report,
+        checkup_provider=bot.health_facts if bot is not None else None,      # 2.7.0: the status page
     )
 
     uv_config = uvicorn.Config(

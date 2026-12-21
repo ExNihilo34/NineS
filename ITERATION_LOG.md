@@ -52,3 +52,10 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: /whatsnew for any version; automatic catch-up list.
 - Tests: 659 passed.
 
+## 2.7.0 (2026-12-20)
+- Goal: answer "is NineS OK?" from the phone in one tap.
+- Did: /status page fed by the same check-up as /health.
+- Look upgrade: traffic-light status page.
+- Ease-of-use upgrade: Status page button under /tracker; auto refresh.
+- Tests: 666 passed. Browser check at 375x812: OK.
+

@@ -127,6 +127,11 @@ WHATS_NEW = {
         '**📚 `/whatsnew`** shows what changed in this version as a card, lists the versions before it, and `/whatsnew version:2.1.0` opens any of them. After an update that jumps several versions I also post one short list of everything in between.\n'
         '**🧹 A calmer log.** A dropped Discord connection is now one warning line (and counted on `/health`) instead of a long error, so real errors stand out.'
     ),
+    "2.7.0": (
+        '🆕 **NineS 2.7.0**: a status page for your phone.\n'
+        '**🩺 Status page.** `/tracker` now has a second button, *Status page*: one screen in your browser with a green, amber or red light, a line per check and the last 7 days. It refreshes by itself, works in light and dark, and never shows where you are. *Add to Home Screen* makes it one tap.\n'
+        '**🔗** It also links straight to the location page.'
+    ),
 }
 
 
@@ -304,7 +309,8 @@ def tracker_message(url: str, api_url: str, owntracks_url: str, uid: int, token:
         "🔒 Keep these links private: anyone who has them can post locations as you.\n"
         f"When you stay **{dwell_minutes}+ minutes** somewhere new (more than {distance_m} m from the last "
         "briefing), I post a neighborhood briefing and log the stop for `/recap` and `/journal`. "
-        "`/health` shows when I last heard from your phone."
+        "`/health` shows when I last heard from your phone, and the **Status page** button shows the same "
+        "check-up in your browser (it never shows where you are)."
     )
 
 
@@ -1079,6 +1085,10 @@ class TravelCompanionBot(commands.Bot):
             view = discord.ui.View()
             if url.startswith(("http://", "https://")) and len(url) <= 512:
                 view.add_item(discord.ui.Button(label="Open the location page", url=url, emoji="📍"))
+            # 2.7.0: the status page: green, amber or red at a glance, from anywhere.
+            status_url = url.replace("/tracker?", "/status?", 1)
+            if status_url.startswith(("http://", "https://")) and len(status_url) <= 512:
+                view.add_item(discord.ui.Button(label="Status page", url=status_url, emoji="🩺"))
             await interaction.response.send_message(msg, ephemeral=True, view=view)
 
         @self.tree.command(

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0b1220" />
+  <title>NineS status</title>
+  <style>
+    :root {
+      --bg: #0b1220; --card: #131c2e; --inset: #0e1626; --border: #24314a;
+      --text: #e8eefb; --muted: #8fa0bd; --accent: #6ea8ff;
+      --green: #41c98a; --amber: #e3b341; --red: #ff6b6b;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f3f6fb; --card: #ffffff; --inset: #f3f6fb; --border: #d9e1ee;
+        --text: #14203a; --muted: #5d6c88; --accent: #2563eb;
+        --green: #12925a; --amber: #a86a00; --red: #cf2f2f;
+        --shadow: 0 8px 24px rgba(20, 32, 58, 0.08);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+      max-width: 520px; margin: 0 auto; line-height: 1.45; -webkit-text-size-adjust: 100%;
+    }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; font-weight: 700; }
+    .mark {
+      width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--accent), #9b7bff); color: #fff; font-size: 1.05rem;
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow);
+    }
+    .verdict { display: flex; align-items: center; gap: 14px; }
+    .lamp { width: 46px; height: 46px; border-radius: 50%; flex: none; background: var(--muted); }
+    .ok .lamp { background: var(--green); box-shadow: 0 0 0 6px color-mix(in srgb, var(--green) 22%, transparent); }
+    .watch .lamp { background: var(--amber); box-shadow: 0 0 0 6px color-mix(in srgb, var(--amber) 22%, transparent); }
+    .problem .lamp { background: var(--red); box-shadow: 0 0 0 6px color-mix(in srgb, var(--red) 22%, transparent); }
+    .verdict h1 { font-size: 1.35rem; line-height: 1.2; }
+    .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+    .row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--border); }
+    .row:first-of-type { border-top: 0; padding-top: 0; }
+    .row:last-child { padding-bottom: 0; }
+    .tick { width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; flex: none; background: var(--muted); }
+    .tick.ok { background: var(--green); } .tick.watch { background: var(--amber); } .tick.problem { background: var(--red); }
+    .label { font-weight: 650; }
+    .week { font-size: 0.95rem; padding: 6px 0; }
+    .week code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.08em; color: var(--accent); }
+    button {
+      width: 100%; padding: 14px; border-radius: 14px; border: 1px solid var(--border);
+      background: var(--inset); color: var(--text); font-size: 1rem; font-weight: 600; cursor: pointer;
+    }
+    button:active { transform: scale(0.99); }
+    a { color: var(--accent); }
+    .links { display: flex; justify-content: space-between; margin-top: 14px; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="mark" aria-hidden="true">🧭</span>NineS</div>
+    <div id="stamp" class="muted" role="status">Checking…</div>
+  </header>
+
+  <div id="verdictCard" class="card verdict" aria-live="polite">
+    <div class="lamp" aria-hidden="true"></div>
+    <div>
+      <h1 id="verdict">Checking…</h1>
+      <div id="footer" class="muted"></div>
+    </div>
+  </div>
+
+  <div class="card" id="checksCard" hidden>
+    <div class="eyebrow">Checks</div>
+    <div id="checks"></div>
+  </div>
+
+  <div class="card" id="weekCard" hidden>
+    <div class="eyebrow">Last 7 days</div>
+    <div id="week"></div>
+  </div>
+
+  <button id="again" type="button">Check again</button>
+  <div class="links">
+    <a id="trackerLink" href="#">Location page</a>
+    <span class="muted">This page never shows where you are.</span>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token");
+    const $ = (id) => document.getElementById(id);
+    const WORDS = { ok: "All good", watch: "Worth a look", problem: "Needs attention" };
+    $("trackerLink").href = "tracker" + window.location.search;
+
+    function el(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== undefined) node.textContent = text;   // textContent only: nothing from the server is run as HTML
+      return node;
+    }
+
+    function show(level, title, footer) {
+      $("verdictCard").className = "card verdict " + level;
+      $("verdict").textContent = title;
+      $("footer").textContent = footer || "";
+    }
+
+    function weekLine(text) {
+      // "📍 `▁▃█` 12 location points" -> the bars in a <code>, the rest as plain text.
+      const row = el("div", "week");
+      text.split("`").forEach((part, i) => row.appendChild(i % 2 ? el("code", "", part) : document.createTextNode(part)));
+      return row;
+    }
+
+    async function check() {
+      $("stamp").textContent = "Checking…";
+      if (!token) {
+        show("watch", "Open this page from Discord", "Use the Status page button under /tracker: it carries your private link.");
+        $("stamp").textContent = "";
+        return;
+      }
+      let data;
+      try {
+        const response = await fetch("health", { headers: { "X-NineS-Token": token }, cache: "no-store" });
+        if (!response.ok) throw new Error("status " + response.status);
+        data = await response.json();
+      } catch (err) {
+        show("problem", "I can't reach NineS", "The PC may be off or asleep, or its public link is down. Try again in a minute.");
+        $("checksCard").hidden = true; $("weekCard").hidden = true;
+        $("stamp").textContent = "";
+        return;
+      }
+      const c = data.checkup;
+      if (!c) {
+        show("watch", "This link has no access", "Ask for a fresh link with /tracker in Discord.");
+        $("stamp").textContent = "";
+        return;
+      }
+      show(c.level, WORDS[c.level] || c.level, c.footer);
+      const checks = $("checks");
+      checks.replaceChildren();
+      (c.lines || []).forEach((line) => {
+        const row = el("div", "row");
+        row.appendChild(el("span", "tick " + line.level));
+        const body = el("div");
+        body.appendChild(el("div", "label", line.label));
+        body.appendChild(el("div", "muted", line.text));
+        row.appendChild(body);
+        checks.appendChild(row);
+      });
+      $("checksCard").hidden = !(c.lines || []).length;
+      const week = $("week");
+      week.replaceChildren();
+      (data.week || []).forEach((text) => week.appendChild(weekLine(text)));
+      $("weekCard").hidden = !(data.week || []).length;
+      $("stamp").textContent = "Checked " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    }
+
+    $("again").addEventListener("click", check);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+    check();
+    setInterval(() => { if (!document.hidden) check(); }, 60000);
+  </script>
+</body>
+</html>
