@@ -265,12 +265,16 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
         claude_model=cfg.claude_model,
         llm_provider=cfg.llm_provider,
         claude_long_model=cfg.claude_long_model,
+        oracle={"oracle_ssh": cfg.oracle_ssh, "oracle_model": cfg.oracle_model,
+                "oracle_fallback": cfg.oracle_fallback, "oracle_local_port": cfg.oracle_local_port},
     )
     # Models chosen with /settings apply immediately, no restart.
     from services import live_config
 
     def _apply_models(key: str, value: object) -> None:
         client = agent._client
+        if client is not None and client.name == "Oracle":
+            client = getattr(client, "fallback", None)   # 2.11.0: the settings steer Oracle's stand-in
         if client is None or client.name != "Claude":
             return
         if key in ("chat_model", "*"):
@@ -313,15 +317,27 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
 
     agent.on_learning = announce_learning
 
-    async def announce(text: str) -> None:
+    async def announce(text: str, files: list | None = None) -> None:
         if bot is not None and bot.is_ready():
-            await bot.announce(text)
+            await bot.announce(text, files=files) if files else await bot.announce(text)
         else:
             logger.info("Proactive update (Discord offline): %s", text[:200])
 
     # Self-maintenance: morning briefs, journal digests, nightly reflection, weekly proposals.
     proposals = ProposalWriter(agent, Path(__file__).resolve().parent)
     updates = UpdateScheduler(agent, storage, cfg, announce, proposals)
+    if cfg.phone_photos and cfg.photos_ssh:
+        # 2.11.0: the phone's photos and videos for the digests (services/phone_photos.py).
+        from services.oracle import OracleLink
+        from services.phone_photos import PhonePhotos
+
+        client = agent._client
+        same = getattr(client, "link", None) if getattr(client, "name", "") == "Oracle" else None
+        link = same if same is not None and same.target == cfg.photos_ssh else OracleLink(cfg.photos_ssh)
+        updates.photos = PhonePhotos(link, cfg.photos_library, cfg.db_path.parent / "photo_captions.json",
+                                     describer=client.describe_image if same is not None else None)
+        logger.info("Phone photos: on (read from the Photos library on %s)", "the Oracle computer"
+                    if same is not None else "the photos computer")
     agent.on_place_digest = updates.place_digest      # 1.6.0: "write my journal digest for Munich" in chat
     if bot is not None:
         bot.updates = updates

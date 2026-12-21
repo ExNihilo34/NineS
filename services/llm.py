@@ -411,9 +411,28 @@ def make_backend(
     gemini_api_key: str,
     gemini_model: str,
     claude_long_model: str = "",
+    oracle_ssh: str = "",
+    oracle_model: str = "",
+    oracle_fallback: str = "claude",
+    oracle_local_port: int = 0,
 ) -> Optional[LLMBackend]:
-    """Pick the model: LLM_PROVIDER=claude|gemini, or 'auto' (Claude if its key is set)."""
+    """Pick the model: LLM_PROVIDER=claude|gemini|oracle, or 'auto' (Claude if its key is set).
+    2.11.0: 'oracle' writes with Oracle on another computer (services/oracle.py); ORACLE_FALLBACK
+    (claude, gemini, auto or off) answers while that computer can't be reached."""
     provider = (provider or "auto").lower()
+    if provider == "oracle":
+        if not oracle_ssh:
+            logger.error("LLM_PROVIDER=oracle but ORACLE_SSH isn't set in .env; using the usual model.")
+            provider = "auto"
+        else:
+            from services.oracle import DEFAULT_LOCAL_PORT, OracleBackend, OracleLink
+
+            fallback = None
+            if (oracle_fallback or "").lower() not in ("off", "none", "no", "0"):
+                fallback = make_backend(oracle_fallback or "auto", anthropic_api_key, claude_model,
+                                        gemini_api_key, gemini_model, claude_long_model)
+            link = OracleLink(oracle_ssh, local_port=oracle_local_port or DEFAULT_LOCAL_PORT)
+            return OracleBackend(link, oracle_model, fallback)
     if provider == "auto":
         provider = "claude" if anthropic_api_key else ("gemini" if gemini_api_key else "")
     try:

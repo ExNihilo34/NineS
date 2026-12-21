@@ -60,6 +60,15 @@ class Config:
     # "away": morning briefs and evening journal digests switch on (see services/updates.py).
     home_lat: float = 0.0
     home_lon: float = 0.0
+    # 2.11.0: Oracle, the owner's AI app on another computer at home (services/oracle.py), and the
+    # phone's photos from that computer's Photos library (services/phone_photos.py).
+    oracle_ssh: str = ""
+    oracle_model: str = ""
+    oracle_fallback: str = "claude"
+    oracle_local_port: int = 18090
+    phone_photos: bool = False
+    photos_ssh: str = ""
+    photos_library: str = ""
     away_distance_miles: float = 5.0
 
 
@@ -169,4 +178,19 @@ def load_config() -> Config:
         away_distance_miles=_env_float("AWAY_DISTANCE_MILES", 5.0),
         agents_channel_id=_env_int("AGENTS_CHANNEL_ID"),
         agent_peers=os.getenv("AGENT_PEERS", "").strip(),
+        oracle_ssh=_env("ORACLE_SSH"),
+        oracle_model=_env("ORACLE_MODEL"),
+        oracle_fallback=(_env("ORACLE_FALLBACK") or "claude").lower(),
+        oracle_local_port=_env_number("ORACLE_LOCAL_PORT", "18090"),
+        phone_photos=_photos_on(),
+        photos_ssh=_env("PHOTOS_SSH") or _env("ORACLE_SSH"),
+        photos_library=_env("PHOTOS_LIBRARY"),
     )
+
+
+def _photos_on() -> bool:
+    """PHONE_PHOTOS=on|off; blank means on whenever there is a computer to read them from."""
+    value = _env("PHONE_PHOTOS").lower()
+    if value in ("off", "0", "no", "false"):
+        return False
+    return bool(_env("PHOTOS_SSH") or _env("ORACLE_SSH"))

@@ -2,6 +2,15 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 2.11.0
+- New writer: `LLM_PROVIDER=oracle` sends every model call (chat, briefs, digests, reflections, proposals, #break_room, the meeting room) to Oracle, the owner's AI app on another computer at home. NineS opens and watches an SSH tunnel to Oracle's model server, uses the model Oracle already has loaded (so it never throws out the owner's model), keeps requests inside Oracle's 16K window, and turns thinking off.
+- Web questions: Oracle has no web search here, so NineS looks the question up (key-free DuckDuckGo results page, `services/websearch.py`) and hands the results to Oracle; the answer lists what was looked up.
+- Phone photos and videos: the phone's camera roll reaches the Photos library on the Oracle computer through iCloud. NineS reads that library's index over SSH (only the phone's own camera; no screenshots, saved or received images), ties every shot to a place (its own GPS tag named by NineS's trail, or the trail point at that time) and groups shots into moments.
+- Oracle looks at the best shot of the biggest moments and writes one line about it (kept in `data/photo_captions.json`, so each photo is looked at once). The digest prompt gets the moments; the digest post carries up to four preview pictures.
+- A day with photos but no stops or notes now gets a digest too.
+- While Oracle can't be reached, `ORACLE_FALLBACK` (Claude by default) answers, and `/health` says so.
+- Full notes: `docs/CHANGES_2.11.0.md`.
+
 ## 2.10.0
 - New `/app` page: an installable home-screen app (web app) with three tabs: Here, Trips and Status.
 - `/tracker` gets an **iPhone app** button and a one-line explainer at the top.

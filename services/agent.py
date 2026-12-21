@@ -227,6 +227,7 @@ class TravelCompanionAgent:
         claude_model: str = "",
         llm_provider: str = "auto",
         claude_long_model: str = "",
+        oracle: dict | None = None,
     ) -> None:
         self.gemini_api_key = gemini_api_key
         self.gemini_model = gemini_model or "gemini-2.5-flash"
@@ -242,6 +243,7 @@ class TravelCompanionAgent:
             "" if gemini_api_key == "your_gemini_api_key_here" else gemini_api_key,
             self.gemini_model,
             claude_long_model,
+            **(oracle or {}),
         )
         # Conversation memory lives in the database (see services/memory.py), so NineS still
         # remembers the chat after the background service restarts it.

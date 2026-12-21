@@ -82,3 +82,11 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Tests: see the release run.
 - Next ideas: add a trip note from the app; a "last briefing" card on Here; light-mode screenshot for the README.
 
+## 2.11.0 (2026-12-20)
+- Goal: the owner asked for two things: all of NineS's words from Oracle on the Mac mini, and digests enriched by the photos and videos taken with the phone, tied to time and place.
+- Did: Oracle backend over an SSH tunnel with web lookups and a stand-in; phone photos from the Photos library, placed by GPS and NineS's trail, described by Oracle.
+- Look upgrade: digests now arrive with a few of the day's own photos and a 📸 line; `/health` has an "Oracle and phone photos" section.
+- Ease-of-use upgrade: nothing to do on the phone: photos flow in through iCloud, and Oracle needs no new app or account.
+- Tests: see the release run.
+- Next ideas: a `/photos` command (the moments of a day on request); photo moments on the app's Here tab; let Oracle look at a short video clip, not only its first frame.
+

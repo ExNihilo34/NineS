@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 from services import live_config
 from services.live_config import get_setting
 from services.location import haversine_meters, meters_to_miles
+from services.phone_photos import photo_footer, photo_lines
 from services.trip import (
     active_trip_here,
     get_trip,
@@ -62,6 +63,8 @@ MORNING_PROMPT = (
     "No preamble, no sign-off."
 )
 
+TRAIL_PAD_S = 3600          # 2.11.0: trail points this far outside the period still name a photo's place
+
 DIGEST_PROMPT = (
     "You are writing a **{kind}** entry for the traveler's own Travel Journal, in the first "
     "person as if they wrote it, from the telemetry below. Warm, specific, honest; no invented "
@@ -74,7 +77,10 @@ DIGEST_PROMPT = (
     "Approximate distance covered: {miles} miles\n"
     "Confirmed stops (15+ minutes): {stops}\n"
     "Their own notes, ratings and photos: {notes}\n"
-    "Weather samples: {weather}"
+    "Photos and videos they took with the phone (local time @ place: how many; what one of them shows): {photos}\n"
+    "Weather samples: {weather}\n\n"
+    "Weave the phone's photos in where they fit (what they stopped to photograph, and where); describe "
+    "a photo only from the line given for it, and never invent what is in the others."
 )
 
 
@@ -128,6 +134,9 @@ class UpdateScheduler:
         self._heads_up_sent: set[tuple[str, int]] = set()      # (trip id, days before): posted this run
         self.last_tick_at: float | None = None
         self.last_error: str = ""
+        # 2.11.0: the phone's own photos and videos (services/phone_photos.py), set by run.py; None = off.
+        self.photos: Any = None
+        self._digest_moments: list = []          # the moments the last digest used, for its preview pictures
 
     # --- the loop ------------------------------------------------------------
     async def run(self) -> None:
@@ -408,10 +417,11 @@ class UpdateScheduler:
                        if since_ts <= e.created_at <= until_ts]
             trail = [h for h in trail
                      if haversine_meters(place.lat, place.lon, h["latitude"], h["longitude"]) <= reach]
+        moments = await self._photo_moments(uid, since_ts, until_ts, place, kind)
         miles = 0.0
         for a, b in zip(trail, trail[1:]):
             miles += meters_to_miles(haversine_meters(a["latitude"], a["longitude"], b["latitude"], b["longitude"]))
-        if not stops and not entries and miles < 0.5:
+        if not stops and not entries and miles < 0.5 and not moments:
             return None
 
         state = await self.storage.get_user_state(uid)
@@ -462,7 +472,9 @@ class UpdateScheduler:
             trail="; ".join(trail_lines[:40]) or "no GPS trail",
             miles=f"{miles:.1f}", stops="; ".join(stop_lines[:30]) or "none",
             notes="\n".join(note_lines[:40]) or "none", weather=", ".join(weather[:6]) or "n/a",
+            photos=photo_lines(moments, local),
         )
+        self._digest_moments = moments
         text = (await client.generate(
             prompt, system=self.agent.system_prompt(), long_form=(kind == "trip"),
             effort=None if kind == "trip" else "medium",
@@ -495,10 +507,48 @@ class UpdateScheduler:
         state = await self.storage.get_user_state(uid)
         where = f" — {state.city}" if state and state.city else ""
         head = {"day": "📓 **Journal digest", "trip": "🧳 **Trip wrap-up", "week": "📓 **This week at home"}.get(kind, "📓 **Digest")
-        await self.announce(
-            f"{head}{where}**\n{text}\n\n*(Saved to your Travel Journal. `/journal action:export` for the keepsake book.)*"
-        )
+        body = f"{head}{where}**\n{text}\n\n*(Saved to your Travel Journal. `/journal action:export` for the keepsake book.)*"
+        files = await self._digest_previews()
+        if files:
+            # 2.11.0: a few of the phone's own photos from the period ride along with the digest.
+            body += f"\n📸 *{photo_footer(self._digest_moments)}*"
+            await self.announce(body, files=files)
+        else:
+            await self.announce(body)
         return True
+
+    # --- 2.11.0: the phone's photos and videos -------------------------------------
+    async def _photo_moments(self, uid: int, since_ts: float, until_ts: float, place: Any, kind: str) -> list:
+        """The period's photo moments, tied to NineS's own GPS trail. [] when photos are off."""
+        if self.photos is None:
+            return []
+        full_trail = [h for h in await self.storage.get_history_since(uid, since_ts - TRAIL_PAD_S)
+                      if h["recorded_at"] <= until_ts + TRAIL_PAD_S]
+        keep = None
+        if place is not None:
+            reach = place.history_radius()
+            here = [h for h in full_trail if haversine_meters(place.lat, place.lon, h["latitude"], h["longitude"]) <= reach]
+
+            def at_place(shot: Any) -> bool:
+                if shot.lat is not None:
+                    return haversine_meters(place.lat, place.lon, shot.lat, shot.lon) <= reach
+                return any(abs(float(h["recorded_at"]) - shot.ts) <= 1800 for h in here)
+            keep = at_place
+        try:
+            return await self.photos.moments(since_ts, until_ts, full_trail,
+                                             max_captions=8 if kind == "trip" else 5, place_filter=keep)
+        except Exception:
+            logger.exception("Phone photos skipped for this digest")
+            return []
+
+    async def _digest_previews(self) -> list:
+        if self.photos is None or not self._digest_moments:
+            return []
+        try:
+            return await self.photos.previews_for(self._digest_moments, limit=4)
+        except Exception:
+            logger.exception("No preview pictures for the digest")
+            return []
 
     async def nightly_review(self, uid: int) -> None:
         """Reflect on the day's chats and reactions if there is anything new; tidy memory."""

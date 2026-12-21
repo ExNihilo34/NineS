@@ -39,6 +39,8 @@ PRICES: dict[str, tuple[float, float]] = {
     "claude-opus-5-5": (4.00, 20.00),
     "claude-haiku-4-5": (1.00, 5.00),
     "gemini-2.5-flash": (0.30, 2.50),
+    # 2.11.0: Oracle runs on the owner's own computer: no bill per word (services/oracle.py).
+    "oracle/": (0.0, 0.0),
 }
 # A model that is not in the table is counted at this deliberately HIGH rate, so a new or mistyped
 # model name can only make NineS stop chatting sooner, never spend more than the cap allows.

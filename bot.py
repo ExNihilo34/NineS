@@ -149,6 +149,13 @@ WHATS_NEW = {
         '• Three tabs: **Here** (where I last heard from you, Check in, Brief me here), **Trips** (every saved trip with its countdown) and **Status** (the green, amber or red check-up).\n'
         '• It remembers your private link on the phone, opens on the tab you used last, and never shows coordinates or addresses.'
     ),
+    "2.11.0": (
+        "🆕 **NineS 2.11.0**: written at home by Oracle, and your phone's photos in the journal.\n"
+        '• Everything I write (chat, briefs, digests, #break_room) now comes from **Oracle** on your Mac mini, with whatever model it has loaded. It costs nothing per word.\n'
+        '• Web questions still work: I look them up and hand Oracle the results, with links under the answer.\n'
+        '• Journal digests now include the **photos and videos you take**, matched to where and when you took them. Oracle looks at the best shot of each moment, and a few of them come with the digest.\n'
+        '• If the Mac mini is off, Claude stands in. `/health` shows who wrote last and how the photos are doing.'
+    ),
 }
 
 
@@ -663,9 +670,29 @@ class TravelCompanionBot(commands.Bot):
             # 2.5.0: the last seven days in numbers (the shared channel never sees the phone's).
             embed.add_field(name="Last 7 days", value="\n".join(metrics.lines(metrics.summary(7), public=public))[:1024],
                             inline=False)
+        if not public:
+            # 2.11.0: who is writing NineS's words, and whether the phone's photos are coming through.
+            lines = self.oracle_lines()
+            if lines:
+                embed.add_field(name="Oracle and phone photos", value="\n".join(lines)[:1024], inline=False)
         if result.footer:
             embed.set_footer(text=result.footer)
         return embed
+
+    def oracle_lines(self) -> list[str]:
+        lines: list[str] = []
+        client = self.agent._client
+        if client is not None and getattr(client, "name", "") == "Oracle":
+            lines.append(client.status_line())
+        photos = getattr(getattr(self, "updates", None), "photos", None)
+        if photos is not None:
+            if photos.last_error:
+                lines.append(f"📸 Phone photos: could not be read last time ({photos.last_error[:120]})")
+            elif photos.last_count is None:
+                lines.append("📸 Phone photos: on; they show up in the next journal digest")
+            else:
+                lines.append(f"📸 Phone photos: on; the last digest found {photos.last_count}")
+        return lines
 
     async def _post_whats_new(self) -> None:
         """1.6.0: after an update, tell the owner once in #nines what is new. The version is written to
@@ -2457,16 +2484,22 @@ class TravelCompanionBot(commands.Bot):
                            getattr(ch, "name", "meeting_room"), exc.status)
             return False
 
-    async def announce(self, text: str) -> None:
-        """Post a message from NineS itself (not a reply) in #nines, or DM the owner."""
+    async def announce(self, text: str, files: Optional[list] = None) -> None:
+        """Post a message from NineS itself (not a reply) in #nines, or DM the owner.
+        2.11.0: `files` = [(name, bytes)] pictures sent with the last part of the message."""
         target: Optional[discord.abc.Messageable] = self.home_channel
         if target is None and self.cfg.discord_default_user_id:
             target = self.get_user(self.cfg.discord_default_user_id) or await self.fetch_user(
                 self.cfg.discord_default_user_id
             )
         if target is not None:
-            for chunk in split_discord_message(text):
-                await target.send(chunk)
+            chunks = split_discord_message(text)
+            for i, chunk in enumerate(chunks):
+                if files and i == len(chunks) - 1:
+                    await target.send(chunk, files=[discord.File(io.BytesIO(data), filename=name)
+                                                    for name, data in files[:10]])
+                else:
+                    await target.send(chunk)
 
     def help_start_embed(self) -> discord.Embed:
         """2.8.0: the first thing /help shows: the handful of things worth knowing, nothing else."""
