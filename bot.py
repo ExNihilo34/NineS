@@ -101,6 +101,11 @@ WHATS_NEW = {
         "**🩺 `/health`** shows one card: green, amber or red, with a line each for Discord, the AI, your phone's link, the daily notes, the chat budget and the backup. `@NineS !status` in #break_room shows it too (without the phone line).\n"
         '**📱 Which phone.** Each location point now remembers which device sent it, so two phones on one link can be told apart.'
     ),
+    "2.2.0": (
+        '🆕 **NineS 2.2.0**: lighter on its feet.\n'
+        '**📍 `/tracker`** is rewritten in plain words, easiest way first, with a button that opens the location page.\n'
+        '**⚡ Less wasted work.** Background location points from OwnTracks no longer trigger a weather and exchange-rate lookup that nobody saw, and when the weather service is down I wait two minutes before asking it again (showing the last reading meanwhile).'
+    ),
 }
 
 
@@ -236,6 +241,30 @@ class OwnerOnlyTree(app_commands.CommandTree):
                 await interaction.response.send_message(OOPS, ephemeral=True)
         except Exception:
             logger.debug("Could not report that /%s failed", name, exc_info=True)
+
+
+def tracker_message(url: str, api_url: str, owntracks_url: str, uid: int, token: str,
+                    dwell_minutes: int, distance_m: int) -> str:
+    """2.2.0: what /tracker says. Three ways to share the phone's location, easiest first, in plain words."""
+    return (
+        "📍 **Connect your phone's location**\n"
+        "Only you can see this message. Pick one way:\n\n"
+        "**1 · Easiest: the location page**\n"
+        f"Tap the button below (or [open it here](<{url}>)), then **Start live tracking**. "
+        "It works while the page is open. Tip: *Add to Home Screen* makes it one tap next time.\n\n"
+        "**2 · Hands-free: the OwnTracks app** (keeps working with the phone locked)\n"
+        "In OwnTracks choose mode **HTTP** and paste this address:\n"
+        f"`{owntracks_url}`\n\n"
+        "**3 · iOS Shortcuts**\n"
+        f"Send a POST to `{api_url}` with this JSON body:\n"
+        "```json\n"
+        f'{{\n  "user_id": {uid},\n  "token": "{token}",\n  "lat": <Current Latitude>,\n  "lon": <Current Longitude>\n}}\n'
+        "```\n"
+        "🔒 Keep these links private: anyone who has them can post locations as you.\n"
+        f"When you stay **{dwell_minutes}+ minutes** somewhere new (more than {distance_m} m from the last "
+        "briefing), I post a neighborhood briefing and log the stop for `/recap` and `/journal`. "
+        "`/health` shows when I last heard from your phone."
+    )
 
 
 PRESENCE = "the map"            # Discord shows "Watching the map" next to NineS (Zapp: the markets, Key: the kitchen)
@@ -968,22 +997,13 @@ class TravelCompanionBot(commands.Bot):
             )
             api_url = f"{self.cfg.public_tracker_url}/api/location"
             owntracks_url = f"{api_url}?user_id={uid}&token={self.cfg.tracker_secret_token}"
-            msg = (
-                "🛰️ **NineS Real-Time Phone GPS Setup**\n\n"
-                f"**1. One-Tap Live Mobile Web Companion:**\n"
-                f"Open [NineS Live GPS Companion](<{url}>) on your phone's browser (Safari/Chrome) and tap **Start Live Tracking** (or *Add to Home Screen*).\n\n"
-                f"**2. Automatic iOS Shortcuts Webhook:**\n"
-                f"- **POST URL:** `{api_url}`\n"
-                f"- **JSON Body:**\n"
-                f"```json\n"
-                f'{{\n  "user_id": {uid},\n  "token": "{self.cfg.tracker_secret_token}",\n  "lat": <Current Latitude>,\n  "lon": <Current Longitude>\n}}\n'
-                f"```\n"
-                f"**3. OwnTracks (best for hands-free background tracking while your phone is locked):**\n"
-                f"Mode: HTTP, URL: `{owntracks_url}`\n\n"
-                f"⚠️ Keep this link private: anyone with it can post locations as you.\n"
-                f"Whenever you settle for **{self.cfg.dwell_minutes}+ min** in a new neighborhood (`>{int(self.cfg.proactive_distance_meters)}m`), NineS automatically DMs you a live briefing and logs the stop for `/recap` and `/journal`!"
-            )
-            await interaction.response.send_message(msg, ephemeral=True)
+            msg = tracker_message(url, api_url, owntracks_url, uid, self.cfg.tracker_secret_token,
+                                  self.cfg.dwell_minutes, int(self.cfg.proactive_distance_meters))
+            # 2.2.0: a button opens the page, so there is no long link to tap in the middle of a paragraph.
+            view = discord.ui.View()
+            if url.startswith(("http://", "https://")) and len(url) <= 512:
+                view.add_item(discord.ui.Button(label="Open the location page", url=url, emoji="📍"))
+            await interaction.response.send_message(msg, ephemeral=True, view=view)
 
         @self.tree.command(
             name="hotel",

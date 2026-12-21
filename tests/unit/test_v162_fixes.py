@@ -101,6 +101,7 @@ def test_an_error_answer_is_not_asked_for_again(service, caplog):
 def test_a_failed_lookup_is_not_cached_and_a_good_one_is(service):
     service._client = FakeClient(httpx.ReadTimeout(""), httpx.ReadTimeout(""), GOOD)
     assert asyncio.run(service.get_local_weather(52.52, 13.405)) is None
+    service._weather_failed_at.clear()        # 2.2.0: a failure pauses lookups for that spot for two minutes
     first = asyncio.run(service.get_local_weather(52.52, 13.405))
     again = asyncio.run(service.get_local_weather(52.52, 13.405))                    # from the cache: no request
     assert first is again and len(service._client.calls) == 3

@@ -2,6 +2,14 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 2.2.0
+- **Less wasted work on every location point.** OwnTracks only wants `[]` as its answer, but each of its background points still fetched the weather and the exchange rate and threw them away. Those lookups now happen only for the location page, which shows them.
+- **A pause after a failed weather lookup.** When the weather service does not answer, NineS waits two minutes before asking again for the same spot, and shows a reading up to an hour old in the meantime. Before, every request during an outage waited out the full timeout again.
+- **Look: `/tracker` rewritten.** Plain words, the easiest way first, no "telemetry" or "webhook".
+- **Ease of use: a button opens the location page.** No more tapping a long link inside a paragraph.
+- **A quieter log.** The two warnings about voice calls that discord.py prints at every start (NineS never uses voice) are kept out of `logs/nines.log`.
+- Full notes: `docs/CHANGES_2.2.0.md`.
+
 ## 2.1.0
 - **`/health`: is everything working?** One card, coloured green, amber or red, with a line each for Discord, the AI, the phone's location link ("last heard from iPhone 12 min ago"), the daily notes, the shared chat budget and the latest backup. It makes no AI call, so it is free and instant.
 - **Look: a coloured status card.** The check-up is a Discord card whose colour is the verdict, with the version and uptime in the footer.

@@ -12,6 +12,9 @@ logger = logging.getLogger("nines.weather_currency")
 
 RATE_CACHE_SECONDS = 60 * 60       # exchange rates update daily; refresh hourly
 WEATHER_CACHE_SECONDS = 10 * 60    # don't re-fetch weather on every GPS ping
+# 2.2.0: when the weather service did not answer, don't ask again for the same spot for a little while.
+# Before, every request during an outage waited out the full timeout (and its one retry) again.
+WEATHER_FAILURE_PAUSE_SECONDS = 2 * 60
 # 1.6.2: a weather request that got no answer at all (timeout, dropped connection) is tried once more.
 WEATHER_RETRY_WAIT_S = 0.3
 WEATHER_RETRY_TIMEOUT_S = 5.0
@@ -253,6 +256,7 @@ class WeatherAndCurrencyService:
         self._rate_cache: dict[str, float] = {"USD": 1.0}
         self._rates_fetched_at = 0.0
         self._weather_cache: dict[tuple[float, float], tuple[float, WeatherSnapshot]] = {}
+        self._weather_failed_at: dict[tuple[float, float], float] = {}
         self._currency_lookup_cache: dict[str, tuple[str, str]] = {}
 
     async def close(self) -> None:
@@ -274,12 +278,21 @@ class WeatherAndCurrencyService:
         cached = self._weather_cache.get(key)
         if cached and time.time() - cached[0] < WEATHER_CACHE_SECONDS:
             return cached[1]
+        failed_at = self._weather_failed_at.get(key)
+        if failed_at and time.time() - failed_at < WEATHER_FAILURE_PAUSE_SECONDS:
+            return cached[1] if cached and time.time() - cached[0] < 6 * WEATHER_CACHE_SECONDS else None
         snap = await self._fetch_weather(lat, lon)
         if snap:
             if len(self._weather_cache) > 500:
                 self._weather_cache.clear()
             self._weather_cache[key] = (time.time(), snap)
-        return snap
+            self._weather_failed_at.pop(key, None)
+            return snap
+        if len(self._weather_failed_at) > 500:
+            self._weather_failed_at.clear()
+        self._weather_failed_at[key] = time.time()
+        # A reading up to an hour old beats none while the service is down.
+        return cached[1] if cached and time.time() - cached[0] < 6 * WEATHER_CACHE_SECONDS else None
 
     async def _fetch_weather(self, lat: float, lon: float) -> WeatherSnapshot | None:
         url = "https://api.open-meteo.com/v1/forecast"

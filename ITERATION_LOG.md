@@ -17,3 +17,10 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: one command instead of the ops script; works from the shared channel too.
 - Tests: 618 passed.
 
+## 2.2.0 (2026-12-20)
+- Goal: stop doing work nobody sees; make connecting a phone obvious.
+- Did: no weather/rate lookups for OwnTracks points; two-minute pause after a failed weather lookup; voice warnings filtered from the log.
+- Look upgrade: `/tracker` message rewritten in plain words.
+- Ease-of-use upgrade: button that opens the location page.
+- Tests: 626 passed.
+

@@ -63,6 +63,13 @@ if not logging.getLogger().handlers:
 # (C:\AI Agent\Claudia\docs\HEARTBEAT_PATCH.md). It never touches the network or .env.
 # Since 1.2.0 it starts only after the Discord bot is ready (see main()), so a crash
 # loop never leaves a fresh, healthy-looking health.json behind.
+class _DropKnownNoise(logging.Filter):
+    """2.2.0: two warnings discord.py prints at every start about voice calls, which NineS never uses."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not (record.name == "discord.client" and "voice will NOT be supported" in record.getMessage())
+
+
 class _RedactSecrets(logging.Filter):
     """Blank out ?token=... in log lines (the tracker and OwnTracks links carry it)."""
 
@@ -81,6 +88,7 @@ class _RedactSecrets(logging.Filter):
 
 for _h in logging.getLogger().handlers:
     _h.addFilter(_RedactSecrets())
+    _h.addFilter(_DropKnownNoise())
 
 # httpx logs every request URL, which would put API keys (Google puts its key in
 # the URL) and your exact coordinates into logs/nines.log. Only log its warnings.

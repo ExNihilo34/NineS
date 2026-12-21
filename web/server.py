@@ -303,10 +303,15 @@ def create_tracker_app(
             device=device_label(request, body),
         )
 
-        weather, country_ctx = await asyncio.gather(
-            weather_currency.get_local_weather(lat_f, lon_f),
-            weather_currency.get_country_context(geo.country_code or "US"),
-        )
+        # 2.2.0: OwnTracks only wants "[]" back, so the weather and exchange-rate lookups that fill the web
+        # page's answer are skipped for its points (they were fetched and thrown away on every background ping).
+        from_owntracks = body.get("_type") == "location"
+        weather = country_ctx = None
+        if not from_owntracks:
+            weather, country_ctx = await asyncio.gather(
+                weather_currency.get_local_weather(lat_f, lon_f),
+                weather_currency.get_country_context(geo.country_code or "US"),
+            )
 
         should_notify = force_briefing
         accurate_enough = accuracy_f is None or accuracy_f <= MAX_ALERT_ACCURACY_METERS
@@ -363,15 +368,15 @@ def create_tracker_app(
             task.add_done_callback(background_tasks.discard)
             briefing_queued = True
 
+        # OwnTracks expects a JSON array back; the web tracker page wants the details.
+        if from_owntracks or country_ctx is None:
+            return []
+
         rate_str = (
             f"$1 = {country_ctx.usd_to_local_rate:,.2f} {country_ctx.currency_code}"
             if country_ctx.usd_to_local_rate and country_ctx.currency_code
             else (country_ctx.currency_code or "--")
         )
-
-        # OwnTracks expects a JSON array back; the web tracker page wants the details.
-        if body.get("_type") == "location":
-            return []
 
         return {
             "status": "ok",

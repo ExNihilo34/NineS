@@ -215,6 +215,24 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 2.2.0 (see docs\CHANGES_2.2.0.md)
+==============================================================================
+- Less wasted work on every location point. OwnTracks only wants [] as its
+  answer, but each of its background points still fetched the weather and the
+  exchange rate and threw them away. Those lookups now happen only for the
+  location page, which shows them.
+- A pause after a failed weather lookup. When the weather service does not
+  answer, NineS waits two minutes before asking again for the same spot, and
+  shows a reading up to an hour old in the meantime. Before, every request
+  during an outage waited out the full timeout again.
+- Look: /tracker rewritten. Plain words, the easiest way first, no "telemetry"
+  or "webhook".
+- Ease of use: a button opens the location page. No more tapping a long link
+  inside a paragraph.
+- A quieter log. The two warnings about voice calls that discord.py prints at
+  every start (NineS never uses voice) are kept out of logs/nines.log.
+
+==============================================================================
 WHAT CHANGED IN 2.1.0 (see docs\CHANGES_2.1.0.md)
 ==============================================================================
 - /health: is everything working? One card, coloured green, amber or red, with
