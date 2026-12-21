@@ -95,6 +95,21 @@ def is_away_from_home(lat: float | None, lon: float | None, cfg: "Config") -> bo
     return miles_from_home(lat, lon, cfg) >= cfg.away_distance_miles
 
 
+# 2.3.0: where a location point came from when the phone sent it by itself ("location" = OwnTracks,
+# "gps" = the location page or a Shortcut). Anything else was typed or shared by hand.
+AUTOMATIC_SOURCES = frozenset({"location", "gps"})
+
+
+def _span(seconds: float) -> str:
+    """'5 hours', '2 days': how long, in round words."""
+    hours = max(0.0, seconds) / 3600
+    if hours < 1.5:
+        return "about an hour"
+    if hours < 48:
+        return f"{int(round(hours))} hours"
+    return f"{int(hours // 24)} days"
+
+
 class UpdateScheduler:
     def __init__(
         self,
@@ -201,6 +216,12 @@ class UpdateScheduler:
                 await self.post_digest(uid, since, now, kind="trip")
                 st["last_digest_ts"] = now
 
+        # --- 2.3.0: the phone went quiet / is back --------------------------------
+        try:
+            await self._phone_quiet_check(uid, st, now, local)
+        except Exception:
+            logger.exception("Quiet-phone check for %s failed", uid)
+
         if not updates_on:
             return
 
@@ -244,6 +265,42 @@ class UpdateScheduler:
                         f"🧾 **Weekly code-change proposal drafted** (`{path.name}`):\n{summary}\n"
                         "I never change my own code; review it with Claude Code when you have a minute."
                     )
+
+    # --- 2.3.0: a heads-up when the phone stops reporting ----------------------
+    async def _phone_quiet_check(self, uid: int, st: dict[str, Any], now: float, local: datetime) -> None:
+        """One note when the phone has sent no location for `phone_quiet_hours` (default 48; 0 = never), and one
+        when it is back. Only for phones that report by themselves (OwnTracks or the location page): after a
+        manual check-in nobody expects more points. Said in the daytime only, and the mark is saved by the
+        caller before anything else can post, so a restart never repeats the note."""
+        hours = get_setting("phone_quiet_hours", live_config.PHONE_QUIET_HOURS_DEFAULT)
+        try:
+            hours = float(hours)
+        except (TypeError, ValueError):
+            hours = float(live_config.PHONE_QUIET_HOURS_DEFAULT)
+        point = await self.storage.last_point_info(uid)
+        if not point:
+            return
+        last = float(point["recorded_at"])
+        told = st.get("phone_quiet_told")
+        if told is not None and last > float(told) + 1:
+            st.pop("phone_quiet_told", None)
+            who = f" ({point['device']})" if point.get("device") else ""
+            await self.announce(f"📶 Your phone{who} is sending its location again. "
+                                f"It had been quiet for {_span(last - float(told))}.")
+            return
+        if told is not None or hours <= 0 or point.get("source") not in AUTOMATIC_SOURCES:
+            return
+        if now - last < hours * 3600 or not (9 <= local.hour < 21):
+            return
+        st["phone_quiet_told"] = last
+        when = datetime.fromtimestamp(last, local.tzinfo).strftime("%a %b %d, %I:%M %p").replace(" 0", " ")
+        await self.announce(
+            f"📵 **I haven't heard from your phone since {when}** ({_span(now - last)}).\n"
+            "If that's a surprise: open the location app once, and check that it may use your location "
+            "**Always** (not only while the app is open).\n"
+            "-# `/tracker` shows the setup · `/health` shows the link · "
+            "`/settings set phone_quiet_hours 0` turns this note off"
+        )
 
     # --- 1.6.0: countdown heads-ups ------------------------------------------
     async def _trip_heads_up(self, uid: int, state: Any) -> None:

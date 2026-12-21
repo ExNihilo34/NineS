@@ -24,3 +24,10 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: button that opens the location page.
 - Tests: 626 passed.
 
+## 2.3.0 (2026-12-20)
+- Goal: NineS should notice a broken phone link itself instead of the owner finding out on a trip.
+- Did: quiet-phone heads-up (once, daytime, automatic sources only) and a "back again" note; setting `phone_quiet_hours`.
+- Look upgrade: `/settings view` as a grouped card.
+- Ease-of-use upgrade: setting names and real defaults shown on the card; `off` accepted for the new setting.
+- Tests: 636 passed.
+

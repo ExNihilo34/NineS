@@ -90,7 +90,34 @@ SETTINGS: dict[str, Setting] = {s.key: s for s in (
             "A short heads-up 14, 7 and 1 days before a saved trip starts (on/off)"),
     Setting("place_lookup", "Questions about other places", "bool",
             "Look up places away from where you are when you ask about them (on/off)"),
+    # 2.3.0
+    Setting("phone_quiet_hours", "Quiet-phone heads-up", "hours",
+            "Tell me when my phone has sent no location for this many hours (0 = never)", 0, 720),
 )}
+
+# 2.3.0: how /settings view groups the settings (a key not listed here shows under "Other").
+SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("🔎 Searches", ("search_radius_miles", "result_count", "event_web_search", "place_lookup")),
+    ("📍 Briefings", ("briefing_distance_miles", "briefing_dwell_minutes", "briefing_cooldown_minutes",
+                     "briefing_repeat_hours")),
+    ("🗓️ Notes I send by myself", ("proactive_updates", "trip_reminders", "phone_quiet_hours", "auto_proposals")),
+    ("🧠 Thinking", ("chat_model", "long_model", "self_tuning")),
+)
+PHONE_QUIET_HOURS_DEFAULT = 48
+
+
+def sections() -> list[tuple[str, list[str]]]:
+    """Every setting exactly once, in display order."""
+    out, seen = [], set()
+    for title, keys in SECTIONS:
+        keys = [k for k in keys if k in SETTINGS]
+        seen.update(keys)
+        if keys:
+            out.append((title, keys))
+    rest = [k for k in SETTINGS if k not in seen]
+    if rest:
+        out.append(("Other", rest))
+    return out
 
 # Listeners called when a setting changes (e.g. to swap the Claude model live).
 _listeners: list[Callable[[str, Any], None]] = []
@@ -130,13 +157,14 @@ def parse_value(key: str, raw: str) -> Any:
             return raw
         raise ValueError("Use `haiku`, `sonnet` or `opus` (or a full Claude model ID).")
     try:
-        num = float(raw.replace("mi", "").replace("min", "").strip())
+        num = float(raw.replace("min", "").replace("mi", "").replace("hours", "").replace("h", "").strip()
+                    if raw != "off" or s.kind != "hours" else 0)
     except ValueError:
         raise ValueError(f"`{raw}` isn't a number.") from None
     if not (s.lo <= num <= s.hi):
-        unit = {"miles": " mi", "minutes": " min"}.get(s.kind, "")
+        unit = {"miles": " mi", "minutes": " min", "hours": " h"}.get(s.kind, "")
         raise ValueError(f"{s.label} must be between {s.lo:g}{unit} and {s.hi:g}{unit}.")
-    return int(round(num)) if s.kind in ("int", "minutes") else round(num, 2)
+    return int(round(num)) if s.kind in ("int", "minutes", "hours") else round(num, 2)
 
 
 def set_setting(key: str, value: Any) -> None:
@@ -178,6 +206,8 @@ def describe(key: str, value: Any) -> str:
         return f"{value:g} mi"
     if s.kind == "minutes":
         return f"{value:g} min"
+    if s.kind == "hours":
+        return f"after {value:g} h" if value else "off"
     if s.kind == "model":
         short = {v: k for k, v in MODEL_CHOICES.items()}.get(value)
         return f"{short} ({value})" if short else str(value)

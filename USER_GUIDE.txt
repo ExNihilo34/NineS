@@ -215,6 +215,23 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 2.3.0 (see docs\CHANGES_2.3.0.md)
+==============================================================================
+- Quiet-phone heads-up. When the phone has sent no location for 48 hours,
+  NineS says so once in its channel, with the time of the last point and what
+  to check (the location app must be allowed to use the location "Always").
+  When points arrive again it says that once, too. Only in the daytime (9:00
+  to 21:00 local), only for phones that report by themselves (not after a
+  manual check-in), and a restart never repeats the note.
+- Look: /settings view as one card. Settings are grouped (Searches, Briefings,
+  Notes I send by myself, Thinking) instead of one long list.
+- Ease of use: the name to type is on the card. Each setting shows its exact
+  name for /settings set, and every setting now shows its real default instead
+  of the word "default".
+- New setting phone_quiet_hours. Hours of silence before the heads-up (default
+  48, 0 or off = never).
+
+==============================================================================
 WHAT CHANGED IN 2.2.0 (see docs\CHANGES_2.2.0.md)
 ==============================================================================
 - Less wasted work on every location point. OwnTracks only wants [] as its

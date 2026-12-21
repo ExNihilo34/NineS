@@ -106,6 +106,11 @@ WHATS_NEW = {
         '**📍 `/tracker`** is rewritten in plain words, easiest way first, with a button that opens the location page.\n'
         '**⚡ Less wasted work.** Background location points from OwnTracks no longer trigger a weather and exchange-rate lookup that nobody saw, and when the weather service is down I wait two minutes before asking it again (showing the last reading meanwhile).'
     ),
+    "2.3.0": (
+        '🆕 **NineS 2.3.0**: I notice when your phone goes quiet.\n'
+        '**📵 Quiet-phone heads-up.** If your phone has sent no location for 48 hours I tell you once (in the daytime), and once more when it is back. `/settings set phone_quiet_hours 24` changes the wait; `0` turns it off.\n'
+        '**⚙️ `/settings view`** is now one tidy card, grouped by topic, and each line shows the exact name to type after `/settings set`.'
+    ),
 }
 
 
@@ -241,6 +246,26 @@ class OwnerOnlyTree(app_commands.CommandTree):
                 await interaction.response.send_message(OOPS, ephemeral=True)
         except Exception:
             logger.debug("Could not report that /%s failed", name, exc_info=True)
+
+
+def settings_embed(saved: dict, defaults: dict) -> discord.Embed:
+    """2.3.0: /settings view as one card, grouped by what the settings are about. Each line shows the value
+    and the exact name to type after `/settings set`."""
+    from services import live_config
+    embed = discord.Embed(title="⚙️ NineS settings", color=0x6EA8FF,
+                          description="Change one with `/settings set`, put it back with `/settings reset`.")
+    for title, keys in live_config.sections():
+        rows = []
+        for key in keys:
+            spec = live_config.SETTINGS[key]
+            if key in saved:
+                value = f"**{live_config.describe(key, saved[key])}** ✏️"
+            else:
+                value = f"{live_config.describe(key, defaults.get(key))}"
+            rows.append(f"**{spec.label}** · {value}\n-# `{key}` · {spec.help}")
+        embed.add_field(name=title, value="\n".join(rows)[:1024], inline=False)
+    embed.set_footer(text="✏️ = changed by you. Briefing values you set win over what NineS has learned.")
+    return embed
 
 
 def tracker_message(url: str, api_url: str, owntracks_url: str, uid: int, token: str,
@@ -1732,6 +1757,10 @@ class TravelCompanionBot(commands.Bot):
 
         def _defaults() -> dict[str, object]:
             client = self.agent._client
+            common: dict[str, object] = {
+                "trip_reminders": True, "place_lookup": True, "proactive_updates": True, "auto_proposals": True,
+                "briefing_repeat_hours": 20, "phone_quiet_hours": live_config.PHONE_QUIET_HOURS_DEFAULT,
+            }
             return {
                 "search_radius_miles": 0.75,
                 "result_count": 6,
@@ -1741,25 +1770,15 @@ class TravelCompanionBot(commands.Bot):
                 "chat_model": self.cfg.claude_model,
                 "long_model": self.cfg.claude_long_model,
                 "event_web_search": True,
-                "trip_reminders": True,
-                "place_lookup": True,
-            } if client is None or client.name == "Claude" else {"trip_reminders": True, "place_lookup": True}
+                **common,
+            } if client is None or client.name == "Claude" else common
 
         @settings.command(name="view", description="Show all settings and their current values")
         async def st_view(interaction: discord.Interaction) -> None:
             await interaction.response.defer(thinking=True)
             saved = live_config.all_settings()
             defaults = _defaults()
-            lines = ["⚙️ **NineS settings** (change with `/settings set`)"]
-            for key, s in live_config.SETTINGS.items():
-                if key in saved:
-                    val = live_config.describe(key, saved[key]) + " ✏️"
-                else:
-                    val = live_config.describe(key, defaults.get(key)) + " *(default)*"
-                lines.append(f"- **{s.label}:** {val}\n  ↳ {s.help}")
-            lines.append("\n✏️ = changed by you. Briefing values you set override what NineS has learned.")
-            for chunk in split_discord_message("\n".join(lines)):
-                await self.out(interaction).send(chunk)
+            await self.out(interaction).send(embed=settings_embed(saved, defaults))
 
         @settings.command(name="set", description="Change a setting")
         @app_commands.describe(setting="What to change", value="New value, e.g. 1.5, 8, 30, sonnet, on/off")

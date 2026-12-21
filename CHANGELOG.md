@@ -2,6 +2,13 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 2.3.0
+- **Quiet-phone heads-up.** When the phone has sent no location for 48 hours, NineS says so once in its channel, with the time of the last point and what to check (the location app must be allowed to use the location "Always"). When points arrive again it says that once, too. Only in the daytime (9:00 to 21:00 local), only for phones that report by themselves (not after a manual check-in), and a restart never repeats the note.
+- **Look: `/settings view` as one card.** Settings are grouped (Searches, Briefings, Notes I send by myself, Thinking) instead of one long list.
+- **Ease of use: the name to type is on the card.** Each setting shows its exact name for `/settings set`, and every setting now shows its real default instead of the word "default".
+- **New setting `phone_quiet_hours`.** Hours of silence before the heads-up (default 48, `0` or `off` = never).
+- Full notes: `docs/CHANGES_2.3.0.md`.
+
 ## 2.2.0
 - **Less wasted work on every location point.** OwnTracks only wants `[]` as its answer, but each of its background points still fetched the weather and the exchange rate and threw them away. Those lookups now happen only for the location page, which shows them.
 - **A pause after a failed weather lookup.** When the weather service does not answer, NineS waits two minutes before asking again for the same spot, and shows a reading up to an hour old in the meantime. Before, every request during an outage waited out the full timeout again.
