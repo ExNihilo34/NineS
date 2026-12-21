@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NineS" />
+  <link rel="manifest" href="/app/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/app/icon-180.png" />
+  <link rel="icon" type="image/png" href="/app/icon-180.png" />
+  <title>NineS</title>
+  <style>
+    :root {
+      --bg: #0b1220; --card: #131c2e; --inset: #0e1626; --border: #24314a; --bar: rgba(13, 20, 35, 0.86);
+      --text: #e8eefb; --muted: #8fa0bd; --accent: #6ea8ff; --accent-ink: #06122a; --violet: #9b7bff;
+      --green: #41c98a; --amber: #e3b341; --red: #ff6b6b;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f3f6fb; --card: #ffffff; --inset: #f3f6fb; --border: #d9e1ee; --bar: rgba(255, 255, 255, 0.9);
+        --text: #14203a; --muted: #5d6c88; --accent: #2563eb; --accent-ink: #ffffff; --violet: #7c5cf0;
+        --green: #12925a; --amber: #a86a00; --red: #cf2f2f;
+        --shadow: 0 8px 24px rgba(20, 32, 58, 0.08);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { background: var(--bg); }
+    [hidden] { display: none !important; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--text);
+      padding: calc(14px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
+      max-width: 540px; margin: 0 auto; line-height: 1.45; -webkit-text-size-adjust: 100%;
+    }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 750; }
+    .brand img { width: 34px; height: 34px; border-radius: 9px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px; font-size: 0.8rem; font-weight: 600; padding: 6px 12px;
+      border-radius: 999px; border: 1px solid var(--border); color: var(--muted); background: var(--card);
+    }
+    .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .pill.ok { color: var(--green); } .pill.ok .dot { background: var(--green); }
+    .pill.watch { color: var(--amber); } .pill.watch .dot { background: var(--amber); }
+    .pill.problem { color: var(--red); } .pill.problem .dot { background: var(--red); }
+    .pill.live .dot { background: var(--green); animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(1.5); } }
+    h2 { font-size: 1.6rem; font-weight: 750; letter-spacing: -0.01em; margin: 4px 2px 12px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow);
+    }
+    .hero { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--card)), color-mix(in srgb, var(--violet) 18%, var(--card))); }
+    .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+    .big { font-size: 1.5rem; font-weight: 750; line-height: 1.2; overflow-wrap: anywhere; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .metric { background: var(--inset); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .metric .muted { font-size: 0.74rem; }
+    .metric b { display: block; font-size: 1rem; margin-top: 2px; overflow-wrap: anywhere; }
+    .actions { display: grid; gap: 10px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button {
+      appearance: none; border: 1px solid transparent; background: var(--accent); color: var(--accent-ink);
+      font: inherit; font-weight: 700; font-size: 1rem; padding: 14px 16px; border-radius: 14px;
+      width: 100%; min-height: 52px; cursor: pointer; transition: transform 0.06s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.55; }
+    button.ghost { background: var(--inset); color: var(--text); border-color: var(--border); font-weight: 600; }
+    button.on { background: var(--green); color: #04160d; }
+    button:focus-visible, .tab:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+    .notice {
+      margin-bottom: 14px; padding: 12px 14px; border-radius: 14px; font-size: 0.92rem;
+      border: 1px solid color-mix(in srgb, var(--amber) 50%, transparent);
+      background: color-mix(in srgb, var(--amber) 12%, var(--card));
+    }
+    .toast {
+      position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(12px);
+      background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 0.9rem; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; max-width: 90vw; text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .trip { display: flex; gap: 12px; align-items: flex-start; }
+    .trip + .trip { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
+    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--inset); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+    .badge.now { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
+    .badge.upcoming { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+    .trip .name { font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
+    .trip .grow { flex: 1; min-width: 0; }
+    .star { color: var(--amber); }
+    .row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--border); }
+    .row:first-child { border-top: 0; padding-top: 0; }
+    .tick { width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; flex: none; background: var(--muted); }
+    .tick.ok { background: var(--green); } .tick.watch { background: var(--amber); } .tick.problem { background: var(--red); }
+    .lamp { width: 44px; height: 44px; border-radius: 50%; flex: none; background: var(--muted); }
+    .verdict { display: flex; align-items: center; gap: 14px; }
+    .verdict.ok .lamp { background: var(--green); box-shadow: 0 0 0 6px color-mix(in srgb, var(--green) 22%, transparent); }
+    .verdict.watch .lamp { background: var(--amber); box-shadow: 0 0 0 6px color-mix(in srgb, var(--amber) 22%, transparent); }
+    .verdict.problem .lamp { background: var(--red); box-shadow: 0 0 0 6px color-mix(in srgb, var(--red) 22%, transparent); }
+    .week { font-size: 0.95rem; padding: 4px 0; }
+    .week code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.08em; color: var(--accent); }
+    .empty { text-align: center; padding: 18px 6px; }
+    .empty .icon { font-size: 2rem; margin-bottom: 6px; }
+    .steps { margin: 8px 0 0 20px; } .steps li { margin: 4px 0; }
+    nav {
+      position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center;
+      background: var(--bar); border-top: 1px solid var(--border);
+      -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    }
+    nav .inner { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 540px; }
+    .tab {
+      appearance: none; background: none; border: 0; color: var(--muted); font: inherit; font-size: 0.72rem; font-weight: 600;
+      display: grid; justify-items: center; gap: 2px; padding: 6px 0; min-height: 52px; cursor: pointer; border-radius: 12px;
+    }
+    .tab .ico { font-size: 1.35rem; line-height: 1.2; filter: grayscale(1); opacity: 0.75; }
+    .tab[aria-selected="true"] { color: var(--accent); }
+    .tab[aria-selected="true"] .ico { filter: none; opacity: 1; }
+    footer { text-align: center; font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+    footer button { display: inline; width: auto; min-height: 0; padding: 4px 6px; background: none; color: var(--muted); text-decoration: underline; font-weight: 500; font-size: 0.78rem; }
+    @media (prefers-reduced-motion: reduce) { .pill.live .dot { animation: none; } .toast, button { transition: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/app/icon-180.png" alt="" />NineS</div>
+    <div id="pill" class="pill" role="status"><span class="dot"></span><span id="pillText">Opening…</span></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden></div>
+
+  <div id="install" class="card" hidden>
+    <div class="eyebrow">Put NineS on your home screen</div>
+    <ol class="steps">
+      <li>Tap the <b>Share</b> button <span aria-hidden="true">⬆︎</span> at the bottom of Safari.</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open NineS from its new icon. It opens full screen, like any app.</li>
+    </ol>
+    <div class="two" style="margin-top:12px"><button id="installDone" class="ghost" type="button">Done, hide this</button></div>
+  </div>
+
+  <!-- HERE -->
+  <section id="view-here" data-view="here">
+    <h2>Here</h2>
+    <div class="card hero">
+      <div class="eyebrow">Where NineS thinks you are</div>
+      <div id="place" class="big">…</div>
+      <div id="placeSub" class="muted"></div>
+      <div class="metrics" id="metrics" hidden>
+        <div class="metric"><span class="muted">Weather</span><b id="weather">–</b></div>
+        <div class="metric"><span class="muted">Exchange rate</span><b id="money">–</b></div>
+        <div class="metric"><span class="muted">Emergency number</span><b id="sos">–</b></div>
+        <div class="metric"><span class="muted">GPS accuracy</span><b id="acc">–</b></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="briefBtn" type="button">🧭  Brief me here</button>
+      <div class="two">
+        <button id="onceBtn" class="ghost" type="button">📍 Check in</button>
+        <button id="liveBtn" class="ghost" type="button">Live while open</button>
+      </div>
+      <p class="muted"><b>Brief me here</b> sends a neighborhood briefing to Discord. <b>Check in</b> only tells NineS where you are.
+        For tracking when the app is closed, keep using OwnTracks.</p>
+    </div>
+  </section>
+
+  <!-- TRIPS -->
+  <section id="view-trips" data-view="trips" hidden>
+    <h2>Trips</h2>
+    <div id="tripsCard" class="card"><div class="muted">Loading your trips…</div></div>
+    <p class="muted">Plan, change or add notes to a trip with <b>/trip</b> in Discord. They show up here.</p>
+  </section>
+
+  <!-- STATUS -->
+  <section id="view-status" data-view="status" hidden>
+    <h2>Status</h2>
+    <div id="verdictCard" class="card verdict" aria-live="polite">
+      <div class="lamp" aria-hidden="true"></div>
+      <div><div id="verdict" class="big" style="font-size:1.3rem">Checking…</div><div id="verdictFoot" class="muted"></div></div>
+    </div>
+    <div class="card" id="checksCard" hidden><div class="eyebrow">Checks</div><div id="checks"></div></div>
+    <div class="card" id="weekCard" hidden><div class="eyebrow">Last 7 days</div><div id="week"></div></div>
+    <button id="againBtn" class="ghost" type="button">Check again</button>
+  </section>
+
+  <footer>Only your own NineS sees what this app sends.<br><button id="forget" type="button">Forget this link on this phone</button></footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <nav aria-label="NineS">
+    <div class="inner" role="tablist">
+      <button class="tab" role="tab" data-tab="here" aria-selected="true"><span class="ico" aria-hidden="true">📍</span>Here</button>
+      <button class="tab" role="tab" data-tab="trips" aria-selected="false"><span class="ico" aria-hidden="true">🧳</span>Trips</button>
+      <button class="tab" role="tab" data-tab="status" aria-selected="false"><span class="ico" aria-hidden="true">🩺</span>Status</button>
+    </div>
+  </nav>
+
+  <script>
+    // Nothing from the server is ever put in the page as HTML: textContent only.
+    const $ = (id) => document.getElementById(id);
+    const SAVED = "nines_app_link";
+    const TAB = "nines_app_tab";
+    const WORDS = { ok: "All good", watch: "Worth a look", problem: "Needs attention" };
+
+    // The private link: from the address (and remembered), or what this phone remembered last time.
+    // A home-screen app keeps its own storage, so the address it was added from carries the link too.
+    function readLink() {
+      const q = new URLSearchParams(window.location.search);
+      let link = { token: q.get("token"), user_id: q.get("user_id") };
+      try {
+        if (link.token) localStorage.setItem(SAVED, JSON.stringify(link));
+        else link = JSON.parse(localStorage.getItem(SAVED) || "{}");
+      } catch (err) { /* private mode: the address still works */ }
+      return link;
+    }
+    const link = readLink();
+    const authHeaders = () => ({ "X-NineS-Token": link.token || "" });
+    const withUser = (path) => path + (link.user_id ? (path.includes("?") ? "&" : "?") + "user_id=" + encodeURIComponent(link.user_id) : "");
+
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+    function notice(text) { $("notice").textContent = text || ""; $("notice").hidden = !text; }
+    let toastTimer = null;
+    function toast(text) {
+      $("toast").textContent = text; $("toast").classList.add("show");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2800);
+    }
+    function pill(kind, text) { $("pill").className = "pill " + (kind || ""); $("pillText").textContent = text; }
+    function ago(min) {
+      if (min < 1) return "just now";
+      if (min < 60) return min + " min ago";
+      if (min < 48 * 60) return Math.round(min / 60) + " h ago";
+      return Math.round(min / 1440) + " days ago";
+    }
+    async function getJSON(path) {
+      const res = await fetch(path, { headers: authHeaders(), cache: "no-store" });
+      if (res.status === 401 || res.status === 403) { const e = new Error("refused"); e.refused = true; throw e; }
+      if (!res.ok) throw new Error("status " + res.status);
+      return res.json();
+    }
+    function refusedLink() {
+      notice("NineS did not accept this link. Type /tracker in Discord and tap the iPhone app button for a fresh one.");
+      pill("problem", "Link refused");
+    }
+
+    // ---------- tabs ----------
+    const loaders = {};
+    function showTab(name) {
+      document.querySelectorAll("[data-view]").forEach((s) => { s.hidden = s.dataset.view !== name; });
+      document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
+      try { localStorage.setItem(TAB, name); } catch (err) { /* fine */ }
+      window.scrollTo(0, 0);
+      if (loaders[name]) loaders[name]();
+    }
+    document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
+
+    // ---------- Here + Trips (one summary call) ----------
+    let summary = null;
+    async function loadSummary() {
+      try {
+        summary = await getJSON(withUser("/api/app/summary"));
+      } catch (err) {
+        if (err.refused) refusedLink(); else pill("problem", "Offline");
+        return null;
+      }
+      const h = summary.here;
+      if (!lastSend) {
+        $("place").textContent = h ? h.place : "No location yet";
+        $("placeSub").textContent = h ? "Last heard " + ago(h.minutes_ago) + (h.country ? " · " + h.country : "")
+                                      : "Tap Check in to tell NineS where you are.";
+      }
+      renderTrips(summary.trips || []);
+      return summary;
+    }
+    loaders.here = loadSummary;
+    loaders.trips = loadSummary;
+
+    function renderTrips(trips) {
+      const card = $("tripsCard");
+      card.replaceChildren();
+      if (!trips.length) {
+        const box = el("div", "empty");
+        box.appendChild(el("div", "icon", "🧳"));
+        box.appendChild(el("div", "", "No trips saved yet."));
+        box.appendChild(el("div", "muted", "Tell NineS in Discord, for example: “plan a trip to Lisbon May 3–9”."));
+        card.appendChild(box);
+        return;
+      }
+      trips.forEach((t) => {
+        const row = el("div", "trip");
+        const grow = el("div", "grow");
+        const name = el("div", "name", t.title);
+        if (t.focus) { const s = el("span", "star", " ★"); s.title = "The trip NineS is focused on"; name.appendChild(s); }
+        grow.appendChild(name);
+        grow.appendChild(el("div", "muted", t.dates));
+        const bits = [];
+        if (t.planned) bits.push("day-by-day plan");
+        if (t.places) bits.push(t.places + (t.places === 1 ? " place" : " places"));
+        if (t.notes) bits.push(t.notes + (t.notes === 1 ? " note" : " notes"));
+        if (bits.length) grow.appendChild(el("div", "muted", bits.join(" · ")));
+        row.appendChild(grow);
+        row.appendChild(el("span", "badge " + t.state, t.countdown));
+        card.appendChild(row);
+      });
+    }
+
+    // ---------- sending the location ----------
+    let lastSend = 0, watchId = null, wakeLock = null, lastWatchSend = 0;
+    function gpsProblem(err) {
+      if (err && err.code === 1) return "Location is off for NineS. iPhone Settings › Privacy & Security › Location Services › Safari Websites › While Using.";
+      if (err && err.code === 3) return "No GPS fix yet. Step outside or near a window and try again.";
+      return "Could not read the GPS: " + ((err && err.message) || "unknown reason");
+    }
+    async function send(pos, brief) {
+      const c = pos.coords;
+      try {
+        const res = await fetch("/api/location", {
+          method: "POST",
+          headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+          body: JSON.stringify({ user_id: link.user_id, lat: c.latitude, lon: c.longitude, accuracy: c.accuracy,
+                                 force_briefing: !!brief, device: "NineS app" }),
+        });
+        if (res.status === 401 || res.status === 403) { refusedLink(); return false; }
+        const data = await res.json();
+        if (!res.ok) { toast("NineS said no: " + (data.detail || res.status)); return false; }
+        lastSend = Date.now();
+        notice("");
+        const hood = data.neighborhood || data.city || "Unknown area";
+        $("place").textContent = data.city && data.city !== hood ? hood + ", " + data.city : hood;
+        $("placeSub").textContent = "Sent just now" + (data.country ? " · " + data.country : "") + (data.in_transit ? " · on the move" : "");
+        $("metrics").hidden = false;
+        $("acc").textContent = c.accuracy ? "±" + Math.round(c.accuracy) + " m" : "–";
+        if (data.weather) $("weather").textContent = data.weather.temp_f + "°F · " + data.weather.temp_c + "°C";
+        if (data.currency_rate_str) $("money").textContent = data.currency_rate_str;
+        if (data.emergency_number) $("sos").textContent = data.emergency_number;
+        if (watchId === null) pill("ok", "Sent");
+        if (brief) toast(data.briefing_sent ? "Your briefing is on its way to Discord" : "Sent. A briefing is already being written");
+        return true;
+      } catch (err) {
+        pill("problem", "Offline");
+        toast("Can't reach NineS right now");
+        return false;
+      }
+    }
+    function once(btn, brief) {
+      if (!navigator.geolocation) { notice("This browser cannot share its location."); return; }
+      const label = btn.textContent;
+      btn.disabled = true; btn.textContent = "Finding you…";
+      const done = () => { btn.disabled = false; btn.textContent = label; };
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => { const ok = await send(pos, brief); if (ok && !brief) toast("Checked in"); done(); },
+        (err) => { notice(gpsProblem(err)); done(); },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    }
+    function toggleLive() {
+      const btn = $("liveBtn");
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId); watchId = null;
+        if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+        btn.textContent = "Live while open"; btn.classList.remove("on"); pill("", "Standby");
+        return;
+      }
+      if (!navigator.geolocation) { notice("This browser cannot share its location."); return; }
+      btn.textContent = "Stop live"; btn.classList.add("on"); pill("live", "Live");
+      if ("wakeLock" in navigator) navigator.wakeLock.request("screen").then((w) => { wakeLock = w; }).catch(() => {});
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => { const now = Date.now(); if (now - lastWatchSend < 15000) return; lastWatchSend = now; send(pos, false); },
+        (err) => { if (err && err.code === 1) { notice(gpsProblem(err)); toggleLive(); } },
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 });
+    }
+    $("briefBtn").addEventListener("click", () => once($("briefBtn"), true));
+    $("onceBtn").addEventListener("click", () => once($("onceBtn"), false));
+    $("liveBtn").addEventListener("click", toggleLive);
+
+    // ---------- Status ----------
+    function weekLine(text) {
+      const row = el("div", "week");
+      text.split("`").forEach((part, i) => row.appendChild(i % 2 ? el("code", "", part) : document.createTextNode(part)));
+      return row;
+    }
+    async function loadStatus() {
+      $("verdict").textContent = "Checking…";
+      let data;
+      try { data = await getJSON("/health"); }
+      catch (err) {
+        $("verdictCard").className = "card verdict problem";
+        $("verdict").textContent = "I can't reach NineS";
+        $("verdictFoot").textContent = "The PC may be off or asleep. Try again in a minute.";
+        pill("problem", "Offline");
+        return;
+      }
+      const c = data.checkup;
+      if (!c) { $("verdict").textContent = "This link has no access"; $("verdictFoot").textContent = "Get a fresh one with /tracker in Discord."; return; }
+      $("verdictCard").className = "card verdict " + c.level;
+      $("verdict").textContent = WORDS[c.level] || c.level;
+      $("verdictFoot").textContent = c.footer || "";
+      if (watchId === null) pill(c.level, WORDS[c.level] || c.level);
+      const checks = $("checks"); checks.replaceChildren();
+      (c.lines || []).forEach((line) => {
+        const row = el("div", "row");
+        row.appendChild(el("span", "tick " + line.level));
+        const body = el("div");
+        body.appendChild(el("div", "", line.label)).style.fontWeight = "650";
+        body.appendChild(el("div", "muted", line.text));
+        row.appendChild(body); checks.appendChild(row);
+      });
+      $("checksCard").hidden = !(c.lines || []).length;
+      const week = $("week"); week.replaceChildren();
+      (data.week || []).forEach((t) => week.appendChild(weekLine(t)));
+      $("weekCard").hidden = !(data.week || []).length;
+    }
+    loaders.status = loadStatus;
+    $("againBtn").addEventListener("click", loadStatus);
+
+    // ---------- start ----------
+    $("forget").addEventListener("click", () => {
+      try { localStorage.removeItem(SAVED); } catch (err) { /* fine */ }
+      toast("Forgotten. Open the link from Discord to use NineS again.");
+    });
+    const standalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+    const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    let installHidden = false;
+    try { installHidden = localStorage.getItem("nines_app_install_hidden") === "1"; } catch (err) { /* fine */ }
+    $("install").hidden = standalone || !iphone || installHidden;
+    $("installDone").addEventListener("click", () => {
+      $("install").hidden = true;
+      try { localStorage.setItem("nines_app_install_hidden", "1"); } catch (err) { /* fine */ }
+    });
+
+    if (!link.token) {
+      notice("This app needs your private link. In Discord type /tracker and tap the “iPhone app” button.");
+      pill("problem", "No link");
+      ["briefBtn", "onceBtn", "liveBtn", "againBtn"].forEach((id) => { $(id).disabled = true; });
+    } else {
+      pill("", "Ready");
+      let first = "here";
+      try { first = localStorage.getItem(TAB) || "here"; } catch (err) { /* fine */ }
+      showTab(["here", "trips", "status"].includes(first) ? first : "here");
+      if (first !== "status") loadStatus();     // the pill shows NineS's health from the start
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) return;
+        const open = document.querySelector(".tab[aria-selected='true']");
+        if (open && loaders[open.dataset.tab]) loaders[open.dataset.tab]();
+      });
+    }
+  </script>
+</body>
+</html>

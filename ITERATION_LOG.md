@@ -74,3 +74,11 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Tests: 673 passed.
 - Next ideas (for the weekly run, check `tools/iteration_brief.py` first): a second weather source if lookups keep failing; one shared database connection instead of one per call; `/health` button that opens the status page privately; a README screenshot of the two pages.
 
+## 2.10.0 (2026-12-20)
+- Goal: give NineS a real app on the iPhone, without an Apple developer account or a Mac build.
+- Did: `/app` home-screen app with Here, Trips and Status; summary endpoint; icons; `/tracker` button.
+- Look upgrade: app icon, bottom tab bar, gradient "Here" card, toasts.
+- Ease-of-use upgrade: one icon instead of two links; check-in and briefing in one tap; trips visible on the phone for the first time.
+- Tests: see the release run.
+- Next ideas: add a trip note from the app; a "last briefing" card on Here; light-mode screenshot for the README.
+

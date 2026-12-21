@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, Optional
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from config import Config
 from nines import RUNTIME_VERSION
@@ -22,6 +22,42 @@ logger = logging.getLogger("nines.server")
 
 TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "tracker.html"
 STATUS_TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "status.html"     # 2.7.0
+APP_TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "app.html"           # 2.10.0
+STATIC_PATH = Path(__file__).resolve().parent / "static"
+APP_ICONS = {180: "icon-180.png", 512: "icon-512.png"}
+
+
+async def build_app_summary(storage: CompanionStorage, user_id: int, today: Any = None) -> Dict[str, Any]:
+    """2.10.0: the app's Here and Trips tabs. Place names and dates only: no coordinates, no address."""
+    from services import trip as trip_store
+
+    here: Optional[Dict[str, Any]] = None
+    try:
+        st = await storage.get_user_state(user_id)
+    except Exception:
+        st = None
+    if st is not None and (st.latitude or st.longitude):
+        hood = st.neighborhood if st.neighborhood and st.neighborhood != "Unknown area" else ""
+        city = st.city if st.city and st.city != "Unknown City" else ""
+        country = st.country if st.country and st.country != "Unknown Country" else ""
+        here = {
+            "place": ", ".join(x for x in (hood, city) if x) or country or "Somewhere NineS has no name for",
+            "country": country,
+            "minutes_ago": max(0, round((time.time() - st.updated_at) / 60)),
+        }
+    trips = trip_store.list_trips(user_id, include_past=True, today=today)
+    focus = trip_store.get_trip(user_id)
+    return {
+        "here": here,
+        "trips": [
+            {
+                "title": t.title(), "dates": t.date_label(), "countdown": t.countdown(today),
+                "state": t.status(today), "focus": bool(focus is not None and t.id == focus.id),
+                "notes": len(t.notes), "places": len(t.places), "planned": bool(t.itinerary.strip()),
+            }
+            for t in trips[:20]
+        ],
+    }
 
 
 def plain_text(text: str) -> str:
@@ -148,6 +184,50 @@ def create_tracker_app(
             content=STATUS_TEMPLATE_PATH.read_text(encoding="utf-8"),
             headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
         )
+
+    # --- 2.10.0: the NineS app for the iPhone home screen --------------------------------------------
+    @app.get("/app", response_class=HTMLResponse)
+    async def app_page() -> HTMLResponse:
+        # Same rule as the other pages: the private link stays in the browser's address, never in the HTML.
+        return HTMLResponse(
+            content=APP_TEMPLATE_PATH.read_text(encoding="utf-8"),
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+        )
+
+    @app.get("/app/manifest.webmanifest")
+    async def app_manifest() -> Response:
+        # No start_url on purpose: the phone then opens the address it was added from, which carries the link.
+        manifest = {
+            "name": "NineS", "short_name": "NineS", "description": "Your travel companion",
+            "scope": "/app", "display": "standalone",
+            "background_color": "#0b1220", "theme_color": "#0b1220",
+            "icons": [{"src": f"/app/{name}", "sizes": f"{size}x{size}", "type": "image/png"}
+                      for size, name in APP_ICONS.items()],
+        }
+        return JSONResponse(manifest, media_type="application/manifest+json",
+                            headers={"Cache-Control": "public, max-age=3600"})
+
+    @app.get("/app/{name}")
+    async def app_icon(name: str) -> Response:
+        if name not in APP_ICONS.values():
+            raise HTTPException(status_code=404, detail="Not found")
+        return Response((STATIC_PATH / name).read_bytes(), media_type="image/png",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.get("/api/app/summary")
+    async def app_summary(request: Request) -> Dict[str, Any]:
+        """What the app's Here and Trips tabs show: the place name NineS last heard (never coordinates)
+        and the saved trips. Needs the private link, like /api/location."""
+        if not any(health_token_ok(c) for c in health_candidates(request)):
+            raise HTTPException(status_code=401, detail="Invalid or missing tracker token")
+        raw_uid = request.query_params.get("user_id") or config.discord_default_user_id
+        try:
+            user_id = int(raw_uid)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Missing or invalid user_id")
+        if config.allowed_discord_user_ids and user_id not in config.allowed_discord_user_ids:
+            raise HTTPException(status_code=403, detail="This user_id is not allowed on this server")
+        return await build_app_summary(storage, user_id)
 
     @app.get("/tracker", response_class=HTMLResponse)
     async def tracker_page() -> HTMLResponse:

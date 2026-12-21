@@ -2,6 +2,13 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 2.10.0
+- New `/app` page: an installable home-screen app (web app) with three tabs: Here, Trips and Status.
+- `/tracker` gets an **iPhone app** button and a one-line explainer at the top.
+- New `/api/app/summary` (needs the private link): the place name NineS last heard and the saved trips. Place names and dates only, never coordinates or an address.
+- Home-screen icons drawn by `tools/make_app_icon.py` (standard library only).
+- Full notes: `docs/CHANGES_2.10.0.md`.
+
 ## 2.9.0
 - **Look: the two phone pages are linked.** The location page has a "Is NineS OK? Open the status page" link; the status page links back.
 - **Ease of use: the installer warns in plain words.** `ready` and `status` add notes when `.env` lacks something that matters (Discord token, owner id, home location, link token) and when a file other agents share would change without an overlay copy. Only setting NAMES are read; a value is never shown. Notes never stop an install.

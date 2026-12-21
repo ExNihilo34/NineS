@@ -215,6 +215,17 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 2.10.0 (see docs\CHANGES_2.10.0.md)
+==============================================================================
+- New /app page: an installable home-screen app (web app) with three tabs:
+  Here, Trips and Status.
+- /tracker gets an iPhone app button and a one-line explainer at the top.
+- New /api/app/summary (needs the private link): the place name NineS last
+  heard and the saved trips. Place names and dates only, never coordinates or
+  an address.
+- Home-screen icons drawn by tools/make_app_icon.py (standard library only).
+
+==============================================================================
 WHAT CHANGED IN 2.9.0 (see docs\CHANGES_2.9.0.md)
 ==============================================================================
 - Look: the two phone pages are linked. The location page has a "Is NineS OK?

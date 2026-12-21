@@ -143,6 +143,12 @@ WHATS_NEW = {
         '**🧰 Safer updates.** Before installing, the installer says in plain words what is missing from my settings (for example a home location), without showing any secret.\n'
         'New since 1.6.2: `/health`, the status page, `/whatsnew`, a shorter `/help`, a quiet-phone heads-up and less wasted work. `/whatsnew` has the details.'
     ),
+    "2.10.0": (
+        '🆕 **NineS 2.10.0**: the NineS app for your iPhone.\n'
+        '• `/tracker` has a new **📱 iPhone app** button. Open it in Safari, tap Share › *Add to Home Screen*, and NineS gets its own icon.\n'
+        '• Three tabs: **Here** (where I last heard from you, Check in, Brief me here), **Trips** (every saved trip with its countdown) and **Status** (the green, amber or red check-up).\n'
+        '• It remembers your private link on the phone, opens on the tab you used last, and never shows coordinates or addresses.'
+    ),
 }
 
 
@@ -306,6 +312,8 @@ def tracker_message(url: str, api_url: str, owntracks_url: str, uid: int, token:
     return (
         "📍 **Connect your phone's location**\n"
         "Only you can see this message. Pick one way:\n\n"
+        "📱 **New: the NineS app.** Tap **iPhone app** below, open it in Safari, then Share › *Add to Home "
+        "Screen*. It puts check-in, your trips and my status behind one icon.\n\n"
         "**1 · Easiest: the location page**\n"
         f"Tap the button below (or [open it here](<{url}>)), then **Start live tracking**. "
         "It works while the page is open. Tip: *Add to Home Screen* makes it one tap next time.\n\n"
@@ -1145,6 +1153,10 @@ class TravelCompanionBot(commands.Bot):
             status_url = url.replace("/tracker?", "/status?", 1)
             if status_url.startswith(("http://", "https://")) and len(status_url) <= 512:
                 view.add_item(discord.ui.Button(label="Status page", url=status_url, emoji="🩺"))
+            # 2.10.0: the NineS app (Here, Trips, Status in one place). Open it in Safari, then Add to Home Screen.
+            app_url = url.replace("/tracker?", "/app?", 1)
+            if app_url.startswith(("http://", "https://")) and len(app_url) <= 512:
+                view.add_item(discord.ui.Button(label="iPhone app", url=app_url, emoji="📱"))
             await interaction.response.send_message(msg, ephemeral=True, view=view)
 
         @self.tree.command(
