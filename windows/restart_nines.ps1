@@ -1,7 +1,9 @@
 # Restart NineS without any prompts (used by Claude on the NineS Ops line; you can run it too).
 #   powershell -NoProfile -ExecutionPolicy Bypass -File windows\restart_nines.ps1
-# Normal: ends the NineS process; the background loop starts it again with the latest code.
-# If the loop itself is gone, it restarts the whole background task instead.
+# Normal: ends the NineS process; the background loop starts it again with the latest code (the
+# version folder named in CURRENT). If the loop itself is gone, or with -Full (used by the installer
+# when the loop script changed), it restarts the whole background task instead.
+param([switch]$Full)
 $Root = Split-Path -Parent $PSScriptRoot
 # Only THIS install's processes: Python from this folder's .venv running run.py (plus the interpreter that the
 # venv's launcher starts), and this folder's own service_loop.ps1. Another app's "python run.py", or another
@@ -27,6 +29,10 @@ if (-not $task) {
     exit 1
 }
 $loop = Get-NineSLoop
+if ($Full -and $loop) {
+    $loop | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    $loop = $null
+}
 $py = Get-NineSPython
 $oldPids = @($py | ForEach-Object { $_.ProcessId })
 

@@ -76,6 +76,26 @@ WHATS_NEW = {
         "`/nearby`, `/briefing`, `/log` and `/digest` take a `place:` too.\n"
         "`/help` has the details."
     ),
+    # 1.6.1 (2026-12-09): only the shared #break_room rules changed (roundtable.py revision 4).
+    "1.6.1": (
+        "🆕 **NineS 1.6.1**: a small update to the #break_room rules all the agents share. "
+        "`@Zapp !news` and `@Meowth !news` now work there (the market news those two keep). "
+        "Nothing about trips, places or your journal changed."
+    ),
+    # 1.6.2 (2026-12-11): fixes under the hood only (weather retry, background tasks, heartbeat).
+    "1.6.2": (
+        "🆕 **NineS 1.6.2**: small fixes under the hood. A weather lookup that gets no answer is tried "
+        "once more, and my log now says why a lookup failed. "
+        "Nothing about trips, places or your journal changed."
+    ),
+    # 2.0.0 (2026-12-20): the public GitHub line and the PC's own line became one program again.
+    "2.0.0": (
+        "🆕 **NineS 2.0.0**: a tidy-up under the hood, and a new look for the phone page.\n"
+        "**📱 Location page.** `/tracker` opens a cleaner page that shows *Last sent 12 seconds ago*, "
+        "says in plain words when something is off, and picks live tracking back up by itself.\n"
+        "**🧰 Updates.** One installer now handles every version and goes back by itself if a new one "
+        "does not start. Nothing about trips, places or your journal changed."
+    ),
 }
 
 

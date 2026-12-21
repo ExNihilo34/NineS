@@ -84,7 +84,7 @@ class Room:
 def test_the_rooms_file_is_the_one_the_other_agents_have():
     assert hashlib.sha256((ROOT / "services" / "partners.py").read_bytes()).hexdigest() == PARTNERS_SHA256
     assert partners.REVISION == 3 and "NineS" in partners.AGENTS and partners.AGENTS[-1] == "Smith"
-    assert nines.RUNTIME_VERSION == "1.6.0"      # 1.6.0 keeps the seat of 1.5.0 and 1.5.1
+    assert nines.RUNTIME_VERSION == (ROOT / "VERSION").read_text(encoding="utf-8").strip()   # 2.0.0: one place holds the number
 
 
 def test_no_seat_in_a_test_run_without_an_explicit_folder(loop, tmp_path, monkeypatch):
@@ -109,7 +109,7 @@ def test_the_desk_holds_facts_about_nines_only(tmp_path):
     desk = meeting.desk(room.base, room.budget)
     assert set(desk) <= {"what", "version", "privacy", "rules_learned_from_owner", "code_ideas_written_for_owner",
                          "fleet_chat_budget_today_usd"}
-    assert desk["version"] == "1.6.0" and desk["code_ideas_written_for_owner"] == 1
+    assert desk["version"] == nines.RUNTIME_VERSION and desk["code_ideas_written_for_owner"] == 1
     assert desk["fleet_chat_budget_today_usd"]["cap"] == 2.0
     text = json.dumps(desk).lower()
     for private in ("latitude", "longitude", "city", "neighborhood", "itinerary", "journal_entries", "address"):
@@ -134,7 +134,7 @@ def test_nines_answers_in_the_room_and_pays_from_the_fleet_budget_as_peer_talk(l
     assert meeting.VOICE in kwargs["system"] and "NineS, how are you?" in prompt
     snap = room.budget.snapshot()
     assert snap["by_agent"]["NineS"]["calls"] == 1 and snap["peer_usd"] > 0
-    assert partners.read_desk(room.folder, "NineS", time.time())["version"] == "1.6.0"
+    assert partners.read_desk(room.folder, "NineS", time.time())["version"] == nines.RUNTIME_VERSION
 
 
 def test_the_seat_ticks_in_the_background_like_the_bot_runs_it(loop, tmp_path):

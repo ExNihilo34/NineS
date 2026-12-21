@@ -489,8 +489,9 @@ def test_the_help_pages_and_the_whats_new_note_fit_discords_limits(world):
     text = "\n".join(f"{f.name}\n{f.value}" for e in embeds for f in e.fields)
     assert "/trip add" in text and "🌍 Other places" in text and "any good spots in Wedding?" in text
     assert "**/trip** (" in text                                 # listed with its sub-commands
-    note = bot_module.WHATS_NEW[bot_module.NINES_VERSION]
-    assert len(note) <= 900 and "/trip add" in note
+    assert bot_module.NINES_VERSION in bot_module.WHATS_NEW                 # 1.6.1: every release has its note
+    assert all(len(n) <= 900 for n in bot_module.WHATS_NEW.values())
+    assert "/trip add" in bot_module.WHATS_NEW["1.6.0"]
 
 
 # =========================================================================== the one-time what's-new note
@@ -513,7 +514,8 @@ def test_whats_new_is_recorded_first_posted_once_and_never_in_a_rehearsal(world,
     monkeypatch.setattr(fleet_gate, "rehearsing", lambda: False)
     bot._whats_new_done = False
     run(bot._post_whats_new())
-    assert len(posts) == 1 and posts[0].startswith("🆕 **What's new in NineS 1.6.0**")
+    assert len(posts) == 1 and posts[0] == bot_module.WHATS_NEW[bot_module.NINES_VERSION]   # 1.6.1: this release's note
+    assert posts[0].startswith("🆕 **")
     run(bot._post_whats_new())                                   # a reconnect
     bot._whats_new_done = False                                  # a restart
     run(bot._post_whats_new())

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass
@@ -11,6 +12,16 @@ logger = logging.getLogger("nines.weather_currency")
 
 RATE_CACHE_SECONDS = 60 * 60       # exchange rates update daily; refresh hourly
 WEATHER_CACHE_SECONDS = 10 * 60    # don't re-fetch weather on every GPS ping
+# 1.6.2: a weather request that got no answer at all (timeout, dropped connection) is tried once more.
+WEATHER_RETRY_WAIT_S = 0.3
+WEATHER_RETRY_TIMEOUT_S = 5.0
+
+
+def _why(exc: BaseException) -> str:
+    """The reason for the log, never empty. A timeout has no text of its own, so before 1.6.2 the log said
+    "Weather lookup failed: " and nothing else."""
+    text = str(exc).strip()
+    return f"{type(exc).__name__}: {text}" if text else type(exc).__name__
 
 
 @dataclass
@@ -247,6 +258,16 @@ class WeatherAndCurrencyService:
     async def close(self) -> None:
         await self._client.aclose()
 
+    async def _get_with_one_retry(self, url: str, params: dict[str, Any]) -> httpx.Response:
+        """GET, and once more when no answer came back (timeout, dropped connection). An answer that is an
+        error (for example 503) is not asked for again."""
+        try:
+            return await self._client.get(url, params=params)
+        except httpx.TransportError as exc:
+            logger.info("Weather request got no answer (%s); trying once more", _why(exc))
+            await asyncio.sleep(WEATHER_RETRY_WAIT_S)
+            return await self._client.get(url, params=params, timeout=WEATHER_RETRY_TIMEOUT_S)
+
     async def get_local_weather(self, lat: float, lon: float) -> WeatherSnapshot | None:
         # ~1 km grid cell; weather doesn't change meaningfully within that.
         key = (round(lat, 2), round(lon, 2))
@@ -273,7 +294,7 @@ class WeatherAndCurrencyService:
             "forecast_days": "1",
         }
         try:
-            resp = await self._client.get(url, params=params)
+            resp = await self._get_with_one_retry(url, params)
             resp.raise_for_status()
             data = resp.json()
 
@@ -304,7 +325,7 @@ class WeatherAndCurrencyService:
                 timezone=data.get("timezone", "UTC"),
             )
         except Exception as exc:
-            logger.warning("Weather lookup failed: %s", exc)
+            logger.warning("Weather lookup failed: %s", _why(exc))
             return None
 
     async def get_daily_forecast(
@@ -345,7 +366,7 @@ class WeatherAndCurrencyService:
                 })
             return out or None
         except Exception as exc:
-            logger.warning("Trip forecast lookup failed: %s", exc)
+            logger.warning("Trip forecast lookup failed: %s", _why(exc))
             return None
 
     async def get_usd_exchange_rate(self, currency_code: str) -> float | None:
@@ -369,7 +390,7 @@ class WeatherAndCurrencyService:
                 if code in self._rate_cache:
                     return self._rate_cache[code]
         except Exception as exc:
-            logger.warning("open.er-api rate lookup failed: %s", exc)
+            logger.warning("open.er-api rate lookup failed: %s", _why(exc))
 
         # Fallback: Frankfurter API (ECB rates)
         try:
@@ -383,7 +404,7 @@ class WeatherAndCurrencyService:
                 self._rate_cache[code] = float(rates[code])
                 return self._rate_cache[code]
         except Exception as exc:
-            logger.warning("Frankfurter rate lookup failed: %s", exc)
+            logger.warning("Frankfurter rate lookup failed: %s", _why(exc))
 
         # Stale is better than nothing while offline.
         return self._rate_cache.get(code)
@@ -409,7 +430,7 @@ class WeatherAndCurrencyService:
                     code, info = next(iter(currencies.items()))
                     result = (code, (info or {}).get("symbol", ""))
             except Exception as exc:
-                logger.warning("Currency lookup for %s failed: %s", cc, exc)
+                logger.warning("Currency lookup for %s failed: %s", cc, _why(exc))
         if result[0]:
             self._currency_lookup_cache[cc] = result
         return result

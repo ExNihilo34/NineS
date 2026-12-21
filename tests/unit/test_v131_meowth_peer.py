@@ -16,6 +16,7 @@ from services.roundtable import Message, Roundtable, parse_peers
 PEERS = {"Zapp": 1001, "NineS": 1002, "Key": 1003, "Meowth": 1004}
 REVISION_2_SHA256 = "aa0bd1901ef8eebefba16c0db9cd632d64ad7516f218c72249c48f81880aa5a3"
 REVISION_3_SHA256 = "13cf71ac80e91be1a3303a9e97641b08ce72cfce946be6b5408fc4b53ce6870c"   # public copy: owner's name replaced by "Owner"
+REVISION_4_SHA256 = "05aee0e03bdf3aa6617dd6981f0691a35ff75b7ca9339d39d8c23556d9c5e3e7"   # public copy of revision 4: "news" is a command word (1.6.1)
 OWNER = 555
 
 
@@ -124,10 +125,10 @@ def test_a_number_phrase_inside_a_sentence_does_not_spread_a_command(tmp_path):
     assert d.kind == "ignore"  # a command for Zapp is not NineS's
 
 
-def test_this_copy_is_roundtable_revision_3():
+def test_this_copy_is_roundtable_revision_4():
     """roundtable.py must be byte-identical in every agent: a change means a new revision in all of them."""
     import hashlib
     from pathlib import Path
     digest = hashlib.sha256(Path(rt_module.__file__).read_bytes()).hexdigest()
-    assert digest == REVISION_3_SHA256 != REVISION_2_SHA256
-    assert rt_module.REVISION == 3 and list(rt_module.AGENTS)[-1] == "Smith"
+    assert digest == REVISION_4_SHA256 != REVISION_3_SHA256 != REVISION_2_SHA256
+    assert rt_module.REVISION == 4 and list(rt_module.AGENTS)[-1] == "Smith" and "news" in rt_module.COMMAND_WORDS

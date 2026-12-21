@@ -96,6 +96,15 @@ begins with a guard that ends at once when the folder is named `NineS_v...`; in 
 Keep the guard first in any new `.bat` (`tests\unit\test_v160_version_folder_guard.py`), and make any file placed in
 the home folder ask for a typed word before it changes anything.
 
+## Releases and installing (2.0.0)
+The GitHub repository is the one source. The version number lives in `VERSION` only. A release is built with
+`tools\make_release.py` (`manifest`, then `folder <parent>` lays out `NineS_v<version>` next to the home folder,
+`zip <folder>` makes the backup zip) and installed with that folder's own `tools\install_nines.py upgrade <home>`
+(ready, backup zip in `backups\NineS`, overlay, launcher scripts, CURRENT, restart, wait for the heartbeat,
+automatic rollback). The home folder keeps `.env`, `.venv`, `data`, `logs`, `proposals`, `CURRENT`, `windows\`
+and `overlay\` (the fleet's own byte-identical `services\roundtable.py` and `services\partners.py`: update the
+overlay whenever the fleet's shared files get a new revision). `ITERATION_LOG.md` records each iteration.
+
 ## Changing code
 1. Back up every file you'll touch to `_backup_before_claude\<short-reason>\` first.
 2. Make the change. Python lives in `.venv\Scripts\python.exe`.

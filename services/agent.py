@@ -201,6 +201,18 @@ def accept_rule_suggestion(rule: str, reason: str, existing: list[str], rejected
     return True
 
 
+# 1.6.2: the event loop keeps only a weak reference to a task, so a background task nobody holds can be
+# garbage-collected before it finishes. Tasks started with _spawn are held here until they are done.
+_BACKGROUND_TASKS: set = set()
+
+
+def _spawn(coro) -> "asyncio.Task":
+    task = asyncio.create_task(coro)
+    _BACKGROUND_TASKS.add(task)
+    task.add_done_callback(_BACKGROUND_TASKS.discard)
+    return task
+
+
 class TravelCompanionAgent:
     """Gemini-powered travel companion agent with vision, journal synthesis, TTS, and self-improving strategy."""
 
@@ -1060,7 +1072,7 @@ class TravelCompanionAgent:
             except Exception:
                 logger.debug("Keyword-driven reflection skipped", exc_info=True)
 
-        asyncio.create_task(_run())
+        _spawn(_run())
 
     def _maybe_schedule_auto_evolve(self, user_id: int) -> None:
         if user_id in self._evolving_users or not self._client:
@@ -1080,7 +1092,7 @@ class TravelCompanionAgent:
             except Exception:
                 logger.debug("Background strategy check skipped", exc_info=True)
 
-        asyncio.create_task(_check_and_run())
+        _spawn(_check_and_run())
 
     # Ways of asking for the full neighborhood report in plain words.
     _REPORT_PATTERNS = re.compile(

@@ -215,6 +215,30 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 2.0.0 (see docs\CHANGES_2.0.0.md)
+==============================================================================
+- One program. The fixes made on GitHub after 1.6.0 (safer start-up, blank
+  numbers in .env, map links, the hidden /docs pages, restart scripts that
+  stop only NineS) and the 1.6.1 and 1.6.2 fixes from the author's PC (the
+  news command word in #break_room, weather retries, held background tasks,
+  the sturdier heartbeat) are now in the same code.
+- One installer for every version. tools/install_nines.py replaces the per-
+  version installers. upgrade checks the new folder, zips a backup, switches
+  over, restarts, waits for the heartbeat and goes back by itself if the new
+  version stays silent. status says what runs now.
+- Look: a new location page. The page your phone opens from /tracker was
+  redrawn: light and dark to match the phone, bigger buttons, plain wording
+  instead of "telemetry", and a live "Last sent 12 seconds ago" line.
+- Ease of use: the page picks up where you left off. If live tracking was on
+  the last time, it starts again by itself when you reopen the page. Problems
+  are explained in plain words (location permission off, link out of date, no
+  GPS fix).
+- One place for the version number. The VERSION file; everything else reads
+  it.
+- Your name, your setting. OWNER_NAME in .env is what NineS calls you in the
+  meeting room (default "Owner"). The code holds no personal names.
+
+==============================================================================
 WHAT CHANGED IN 1.6.0 (see docs\CHANGES_1.6.0.md)
 ==============================================================================
 A TRIP PLANNER FOR THE FUTURE. NineS now keeps as many trips as you like.

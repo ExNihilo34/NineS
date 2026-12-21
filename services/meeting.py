@@ -37,11 +37,19 @@ from services.llm import usage_scope
 logger = logging.getLogger("nines.meeting")
 
 AGENT = "NineS"
-VOICE = ("You are NineS, Owner's travel companion: curious, warm and observant, a good listener. You do not trade "
-         "and you hold no money. In the room you help the others with plain sense and good questions. Owner's "
-         "privacy comes first: never say or guess where Owner is, where he is going, or anything from his trips, "
-         "journal or chats with you; your desk holds only facts about yourself, and every number you state must "
-         "be one from the desks in front of you.")
+_VOICE = ("You are NineS, {owner}'s travel companion: curious, warm and observant, a good listener. You do not trade "
+          "and you hold no money. In the room you help the others with plain sense and good questions. {owner}'s "
+          "privacy comes first: never say or guess where {owner} is, where he is going, or anything from his trips, "
+          "journal or chats with you; your desk holds only facts about yourself, and every number you state must "
+          "be one from the desks in front of you.")
+
+
+def voice() -> str:
+    """NineS's voice in the room, with the owner's name from OWNER_NAME in .env (2.0.0; "Owner" when unset)."""
+    return _VOICE.format(owner=nines.owner_name())
+
+
+VOICE = _VOICE.format(owner="Owner")   # the wording with no name set (what the tests read)
 MAX_TOKENS = 2000            # one answer: the room's JSON (say, advice, plan, notes, a proposal) fits well inside
 CALL_TIMEOUT_SECONDS = 150   # a model call that takes longer is given up (and still counted if it used tokens)
 POST_TIMEOUT_SECONDS = 30
@@ -60,7 +68,7 @@ def enabled() -> bool:
 def desk(base_dir: Path, budget: Optional[ChatBudget] = None) -> dict:
     """Facts about NineS itself only: never a place, a trip, a journal entry or a chat."""
     out: dict = {"what": partners.ROLES[AGENT], "version": nines.RUNTIME_VERSION,
-                 "privacy": "NineS never shares where Owner is, his trips, journal or chats in this room."}
+                 "privacy": f"NineS never shares where {nines.owner_name()} is, his trips, journal or chats in this room."}
     try:
         from services import live_config
         out["rules_learned_from_owner"] = len(live_config.load_rules().get("rules") or [])
@@ -151,7 +159,7 @@ def build(loop: asyncio.AbstractEventLoop, client: Callable[[], Any], say: Calla
             logger.warning("Meeting room: the post to #meeting_room failed (%s)", type(exc).__name__)
             return False
 
-    return partners.Partner(AGENT, VOICE, call, dict, lambda values: None, lambda: desk(base_dir, budget),
+    return partners.Partner(AGENT, voice(), call, dict, lambda values: None, lambda: desk(base_dir, budget),
                             post_home, folder=folder, clock=clock, background=True, log=logger, room=post_room)
 
 

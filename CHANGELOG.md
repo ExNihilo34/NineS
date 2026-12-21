@@ -2,7 +2,16 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
-## Unreleased
+## 2.0.0
+- **One program.** The fixes made on GitHub after 1.6.0 (safer start-up, blank numbers in `.env`, map links, the hidden `/docs` pages, restart scripts that stop only NineS) and the 1.6.1 and 1.6.2 fixes from the author's PC (the `news` command word in #break_room, weather retries, held background tasks, the sturdier heartbeat) are now in the same code.
+- **One installer for every version.** `tools/install_nines.py` replaces the per-version installers. `upgrade` checks the new folder, zips a backup, switches over, restarts, waits for the heartbeat and goes back by itself if the new version stays silent. `status` says what runs now.
+- **Look: a new location page.** The page your phone opens from `/tracker` was redrawn: light and dark to match the phone, bigger buttons, plain wording instead of "telemetry", and a live "Last sent 12 seconds ago" line.
+- **Ease of use: the page picks up where you left off.** If live tracking was on the last time, it starts again by itself when you reopen the page. Problems are explained in plain words (location permission off, link out of date, no GPS fix).
+- **One place for the version number.** The `VERSION` file; everything else reads it.
+- **Your name, your setting.** `OWNER_NAME` in `.env` is what NineS calls you in the meeting room (default "Owner"). The code holds no personal names.
+- Full notes: `docs/CHANGES_2.0.0.md`.
+
+### Also in 2.0.0 (fixes made on GitHub after 1.6.0)
 - Trip countdown notes sent while the phone has no GPS fix now follow your computer's own clock instead of always using US Pacific time, so they arrive in your daytime wherever you live. The trip countdown tests now pass in every time zone, and the start-up tests no longer fail on a fresh download.
 - macOS/Linux: `install_service.sh`, `uninstall_service.sh`, `export_for_windows.sh` and `NineS.bat` are now executable in a fresh download, and `NineS.bat` keeps Unix line endings, so `./install_service.sh` and `./NineS.bat` work as the README says.
 - Safer start-up: NineS now refuses to start (with a plain explanation) when `DISCORD_DEFAULT_USER_ID` is blank, instead of answering anyone who can reach the bot. Existing setups that already list your user ID are not affected.

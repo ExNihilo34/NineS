@@ -2,192 +2,156 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NineS // Live GPS Companion</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1220" />
+  <title>NineS · Location link</title>
   <style>
     :root {
-      --bg: #0d1117;
-      --card: #161b22;
-      --border: #30363d;
-      --text: #e6edf3;
-      --muted: #8b949e;
-      --accent: #58a6ff;
-      --green: #3fb950;
-      --amber: #d29922;
-      --red: #f85149;
+      --bg: #0b1220; --card: #131c2e; --inset: #0e1626; --border: #24314a;
+      --text: #e8eefb; --muted: #8fa0bd; --accent: #6ea8ff; --accent-ink: #06122a;
+      --green: #41c98a; --amber: #e3b341; --red: #ff6b6b;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f3f6fb; --card: #ffffff; --inset: #f3f6fb; --border: #d9e1ee;
+        --text: #14203a; --muted: #5d6c88; --accent: #2563eb; --accent-ink: #ffffff;
+        --green: #12925a; --amber: #a86a00; --red: #cf2f2f;
+        --shadow: 0 8px 24px rgba(20, 32, 58, 0.08);
+      }
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 18px;
-      max-width: 520px;
-      margin: 0 auto;
-      line-height: 1.45;
+      background: var(--bg); color: var(--text);
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+      max-width: 520px; margin: 0 auto; line-height: 1.45;
+      -webkit-text-size-adjust: 100%;
     }
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 14px;
-      margin-bottom: 16px;
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; font-weight: 700; letter-spacing: 0.01em; }
+    .mark {
+      width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--accent), #9b7bff); color: #fff; font-size: 1.05rem;
     }
-    .brand {
-      font-size: 1.25rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px; font-size: 0.8rem; font-weight: 600;
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); background: var(--card);
     }
-    .badge {
-      font-size: 0.78rem;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(88, 166, 255, 0.15);
-      color: var(--accent);
-      font-weight: 600;
-    }
-    .badge.live {
-      background: rgba(63, 185, 80, 0.18);
-      color: var(--green);
-    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .pill.live { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
+    .pill.live .dot { background: var(--green); animation: pulse 1.6s ease-in-out infinite; }
+    .pill.problem { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
+    .pill.problem .dot { background: var(--red); }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(1.5); } }
+    @media (prefers-reduced-motion: reduce) { .pill.live .dot { animation: none; } }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 14px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow);
     }
-    .card h2 {
-      font-size: 0.85rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-    .place-title {
-      font-size: 1.3rem;
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-    .place-sub {
-      font-size: 0.92rem;
-      color: var(--muted);
-      margin-bottom: 12px;
-    }
-    .metrics {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 10px;
-    }
-    .metric-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
-    }
-    .metric-label {
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-    .metric-val {
-      font-size: 1.02rem;
-      font-weight: 600;
-      margin-top: 2px;
-    }
-    .btn-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 12px;
-    }
+    .eyebrow { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+    .place-title { font-size: 1.45rem; font-weight: 700; line-height: 1.2; margin-bottom: 4px; overflow-wrap: anywhere; }
+    .place-sub { font-size: 0.92rem; color: var(--muted); overflow-wrap: anywhere; }
+    .fresh { margin-top: 10px; font-size: 0.86rem; color: var(--muted); min-height: 1.3em; }
+    .fresh b { color: var(--text); font-weight: 600; }
+    .fresh.stale b { color: var(--amber); }
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .metric { background: var(--inset); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .metric-label { font-size: 0.74rem; color: var(--muted); }
+    .metric-val { font-size: 1.02rem; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
+    .actions { display: grid; gap: 10px; margin-top: 16px; }
     button {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: var(--accent);
-      color: #0d1117;
-      font-weight: 700;
-      font-size: 0.95rem;
-      padding: 12px 14px;
-      border-radius: 10px;
-      cursor: pointer;
-      width: 100%;
+      appearance: none; border: 1px solid transparent; background: var(--accent); color: var(--accent-ink);
+      font: inherit; font-weight: 700; font-size: 1rem; padding: 14px 16px; border-radius: 12px;
+      cursor: pointer; width: 100%; min-height: 50px; transition: transform 0.05s ease, opacity 0.15s ease;
     }
-    button.secondary {
-      background: transparent;
-      color: var(--text);
+    button:active { transform: scale(0.985); }
+    button:disabled { opacity: 0.55; cursor: default; }
+    button:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+    button.ghost { background: transparent; color: var(--text); border-color: var(--border); font-weight: 600; }
+    button.on { background: var(--green); color: #04160d; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .hint { font-size: 0.84rem; color: var(--muted); margin-top: 12px; }
+    .notice {
+      display: none; margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; font-size: 0.9rem;
+      border: 1px solid color-mix(in srgb, var(--amber) 50%, transparent);
+      background: color-mix(in srgb, var(--amber) 12%, var(--card)); color: var(--text);
     }
-    button.active-watch {
-      background: var(--green);
-      color: #0d1117;
-    }
+    .notice.show { display: block; }
+    details { margin-top: 2px; }
+    summary { cursor: pointer; font-size: 0.86rem; color: var(--muted); padding: 4px 0; list-style-position: inside; }
     .log {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.8rem;
-      color: var(--muted);
-      max-height: 150px;
-      overflow-y: auto;
-      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; color: var(--muted);
+      max-height: 180px; overflow-y: auto; white-space: pre-wrap; margin-top: 8px;
     }
+    footer { text-align: center; font-size: 0.76rem; color: var(--muted); margin-top: 6px; }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">🛰️ NineS COMPANION</div>
-    <div id="statusBadge" class="badge">STANDBY</div>
+    <div class="brand"><span class="mark" aria-hidden="true">🧭</span>NineS</div>
+    <div id="statusBadge" class="pill" role="status"><span class="dot"></span><span id="statusText">Standby</span></div>
   </header>
 
+  <div id="notice" class="notice" role="alert"></div>
+
   <div class="card">
-    <h2>Phone GPS Telemetry -> Discord</h2>
-    <div id="placeTitle" class="place-title">Waiting for GPS fix...</div>
-    <div id="placeSub" class="place-sub">Tap "Start Live Tracking" or "Ping Once" below.</div>
+    <div class="eyebrow">Where your phone is</div>
+    <div id="placeTitle" class="place-title">Waiting for a location…</div>
+    <div id="placeSub" class="place-sub">Tap a button below to share where you are with NineS.</div>
+    <div id="fresh" class="fresh"></div>
 
     <div class="metrics">
-      <div class="metric-box">
-        <div class="metric-label">Weather (°F / °C)</div>
-        <div id="weatherVal" class="metric-val">--</div>
+      <div class="metric">
+        <div class="metric-label">Weather</div>
+        <div id="weatherVal" class="metric-val">–</div>
       </div>
-      <div class="metric-box">
-        <div class="metric-label">USD Exchange Rate</div>
-        <div id="currencyVal" class="metric-val">--</div>
+      <div class="metric">
+        <div class="metric-label">Exchange rate</div>
+        <div id="currencyVal" class="metric-val">–</div>
       </div>
-      <div class="metric-box">
-        <div class="metric-label">Emergency (Local 911)</div>
-        <div id="emergencyVal" class="metric-val">--</div>
+      <div class="metric">
+        <div class="metric-label">Emergency number</div>
+        <div id="emergencyVal" class="metric-val">–</div>
       </div>
-      <div class="metric-box">
-        <div class="metric-label">Coordinates</div>
-        <div id="coordVal" class="metric-val">--</div>
+      <div class="metric">
+        <div class="metric-label">GPS accuracy</div>
+        <div id="accuracyVal" class="metric-val">–</div>
       </div>
     </div>
 
-    <div class="btn-row">
-      <button id="watchBtn" onclick="toggleWatch()">Start Live Tracking</button>
-      <button class="secondary" onclick="pingOnce()">Ping Location Now</button>
+    <div class="actions">
+      <button id="watchBtn" onclick="toggleWatch()">Start live tracking</button>
+      <div class="row2">
+        <button id="onceBtn" class="ghost" onclick="pingOnce()">Send once</button>
+        <button id="briefBtn" class="ghost" onclick="pingOnce(true)">Brief me here</button>
+      </div>
     </div>
-  </div>
-
-  <div class="card">
-    <h2>Force Discord Briefing</h2>
-    <p style="font-size:0.86rem; color:var(--muted); margin-bottom:10px;">
-      Send a rich neighborhood briefing & nearby places straight to your Discord right now:
+    <p class="hint">
+      <b>Live tracking</b> keeps sending while this page is open (the screen stays on).
+      <b>Brief me here</b> posts a neighborhood briefing in Discord right away.
     </p>
-    <button class="secondary" onclick="pingOnce(true)">📲 Send Discord Briefing Now</button>
   </div>
 
   <div class="card">
-    <h2>Telemetry Log</h2>
-    <div id="logBox" class="log">Ready.</div>
+    <details id="logDetails">
+      <summary>Activity</summary>
+      <div id="logBox" class="log">Ready.</div>
+    </details>
   </div>
+
+  <footer>Your location goes only to your own NineS. Close this page to stop sharing.</footer>
 
   <script>
     const params = new URLSearchParams(window.location.search);
     const userId = params.get("user_id");
     const token = params.get("token");
+    const LIVE_KEY = "nines_live_tracking";
     let watchId = null;
     let lastSentTime = 0;
+    let lastOkTime = 0;
     let wakeLock = null;
+    const $ = (id) => document.getElementById(id);
 
     // Keep the screen awake while live tracking: mobile browsers stop
     // sending GPS as soon as the screen locks or the tab goes to the background.
@@ -197,27 +161,82 @@
           wakeLock = await navigator.wakeLock.request("screen");
         }
       } catch (err) {
-        log("Screen wake lock unavailable: " + err.message);
+        log("Could not keep the screen on: " + err.message);
       }
     }
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible" && watchId !== null) requestWakeLock();
     });
 
-    window.addEventListener("load", () => {
+    function notice(text) {
+      const box = $("notice");
+      box.textContent = text || "";
+      box.classList.toggle("show", Boolean(text));
+    }
+
+    function setStatus(kind, text) {
+      const badge = $("statusBadge");
+      badge.classList.remove("live", "problem");
+      if (kind) badge.classList.add(kind);
+      $("statusText").textContent = text;
+    }
+
+    function ago(seconds) {
+      if (seconds < 5) return "just now";
+      if (seconds < 60) return Math.floor(seconds) + " seconds ago";
+      if (seconds < 3600) return Math.floor(seconds / 60) + " min ago";
+      return Math.floor(seconds / 3600) + " h ago";
+    }
+
+    // "Sent 12 seconds ago": so one glance says whether NineS is still hearing from this phone.
+    setInterval(() => {
+      const el = $("fresh");
+      if (!lastOkTime) return;
+      const age = (Date.now() - lastOkTime) / 1000;
+      el.innerHTML = "Last sent <b>" + ago(age) + "</b>";
+      el.classList.toggle("stale", watchId !== null && age > 90);
+    }, 1000);
+
+    window.addEventListener("load", async () => {
       if (!token || !userId) {
-        document.getElementById("placeTitle").textContent = "Missing tracker link details";
-        document.getElementById("placeSub").textContent =
-          "Open this page from the link that /tracker sends you in Discord.";
-      } else if (!window.isSecureContext) {
-        log("Warning: this page is not on HTTPS, so your phone will likely block GPS. Use your tunnel's https:// URL.");
+        $("placeTitle").textContent = "This link is incomplete";
+        $("placeSub").textContent = "Open this page from the link NineS sends you: type /tracker in Discord.";
+        ["watchBtn", "onceBtn", "briefBtn"].forEach((id) => { $(id).disabled = true; });
+        setStatus("problem", "No link");
+        return;
       }
+      if (!window.isSecureContext) {
+        notice("This page is not on a secure (https) address, so your phone will probably refuse to share its location. Use the https link from /tracker.");
+      }
+      if (!navigator.geolocation) {
+        notice("This browser cannot share its location. Try Safari or Chrome.");
+        return;
+      }
+      // Pick up where you left off: if live tracking was on last time and this browser already
+      // has permission, start again without a tap.
+      try {
+        if (localStorage.getItem(LIVE_KEY) === "1" && navigator.permissions) {
+          const perm = await navigator.permissions.query({ name: "geolocation" });
+          if (perm.state === "granted") {
+            log("Live tracking was on last time: starting again.");
+            toggleWatch();
+          }
+        }
+      } catch (err) { /* no permissions API (older Safari): the buttons still work */ }
     });
 
     function log(msg) {
-      const box = document.getElementById("logBox");
+      const box = $("logBox");
       const ts = new Date().toLocaleTimeString();
-      box.textContent = `[${ts}] ${msg}\n` + box.textContent;
+      box.textContent = `[${ts}] ${msg}\n` + box.textContent.slice(0, 6000);
+    }
+
+    function gpsProblem(err) {
+      if (err && err.code === 1) {
+        return "Location permission is off for this page. Allow it in your browser's settings, then try again.";
+      }
+      if (err && err.code === 3) return "No GPS fix yet (it timed out). Step outside or near a window and try again.";
+      return "Could not read the GPS: " + ((err && err.message) || "unknown reason");
     }
 
     async function sendCoords(lat, lon, acc, forceBriefing = false) {
@@ -235,70 +254,78 @@
         });
         const data = await res.json();
         if (!res.ok) {
-          log("Error: " + (data.detail || res.statusText));
+          if (res.status === 401 || res.status === 403) {
+            notice("NineS did not accept this link (it may be out of date). Type /tracker in Discord for a fresh one.");
+            setStatus("problem", "Link refused");
+          }
+          log("NineS said no: " + (data.detail || res.statusText));
           return;
         }
-        document.getElementById("placeTitle").textContent =
-          `${data.neighborhood || data.city}, ${data.city}`;
-        document.getElementById("placeSub").textContent = data.formatted_address || data.country;
-        document.getElementById("coordVal").textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+        notice("");
+        lastOkTime = Date.now();
+        const hood = data.neighborhood || data.city || "Unknown area";
+        $("placeTitle").textContent = data.city && data.city !== hood ? `${hood}, ${data.city}` : hood;
+        $("placeSub").textContent = data.formatted_address || data.country || "";
+        $("accuracyVal").textContent = acc ? "±" + Math.round(acc) + " m" : "–";
         if (data.weather) {
-          document.getElementById("weatherVal").textContent =
-            `${data.weather.temp_f}°F (${data.weather.temp_c}°C)`;
+          $("weatherVal").textContent = `${data.weather.temp_f}°F · ${data.weather.temp_c}°C`;
         }
-        if (data.currency_rate_str) {
-          document.getElementById("currencyVal").textContent = data.currency_rate_str;
-        }
-        if (data.emergency_number) {
-          document.getElementById("emergencyVal").textContent = data.emergency_number;
-        }
+        if (data.currency_rate_str) $("currencyVal").textContent = data.currency_rate_str;
+        if (data.emergency_number) $("emergencyVal").textContent = data.emergency_number;
+        if (watchId === null) setStatus("", "Sent");
         log(
-          `Synced: ${data.neighborhood} (${lat.toFixed(4)}, ${lon.toFixed(4)})` +
-          (data.briefing_sent ? " [Discord briefing on its way]" : "")
+          `Sent: ${hood} (${lat.toFixed(4)}, ${lon.toFixed(4)})` +
+          (data.briefing_sent ? " · a briefing is on its way to Discord" : "") +
+          (data.in_transit ? " · on the move" : "")
         );
       } catch (err) {
-        log("Network error: " + err.message);
+        setStatus("problem", "No connection");
+        log("Could not reach NineS: " + err.message);
       }
     }
 
     function pingOnce(forceBriefing = false) {
       if (!navigator.geolocation) {
-        log("Geolocation is not supported by this browser.");
+        log("This browser cannot share its location.");
         return;
       }
-      log("Acquiring GPS fix...");
+      const btn = $(forceBriefing ? "briefBtn" : "onceBtn");
+      const label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Finding you…";
+      const done = () => { btn.disabled = false; btn.textContent = label; };
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          sendCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, forceBriefing);
+        async (pos) => {
+          await sendCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, forceBriefing);
+          done();
         },
-        (err) => log("GPS error: " + err.message),
+        (err) => { const why = gpsProblem(err); log(why); notice(why); done(); },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
     }
 
     function toggleWatch() {
-      const btn = document.getElementById("watchBtn");
-      const badge = document.getElementById("statusBadge");
+      const btn = $("watchBtn");
       if (watchId !== null) {
         navigator.geolocation.clearWatch(watchId);
         watchId = null;
         if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
-        btn.textContent = "Start Live Tracking";
-        btn.classList.remove("active-watch");
-        badge.textContent = "STANDBY";
-        badge.classList.remove("live");
-        log("Stopped live GPS tracking.");
+        btn.textContent = "Start live tracking";
+        btn.classList.remove("on");
+        setStatus("", "Standby");
+        try { localStorage.removeItem(LIVE_KEY); } catch (err) { /* private mode */ }
+        log("Live tracking stopped.");
         return;
       }
       if (!navigator.geolocation) {
-        log("Geolocation not supported.");
+        log("This browser cannot share its location.");
         return;
       }
-      btn.textContent = "Stop Live Tracking";
-      btn.classList.add("active-watch");
-      badge.textContent = "LIVE GPS";
-      badge.classList.add("live");
-      log("Started continuous GPS tracking (keep this page open; screen stays on).");
+      btn.textContent = "Stop live tracking";
+      btn.classList.add("on");
+      setStatus("live", "Live");
+      try { localStorage.setItem(LIVE_KEY, "1"); } catch (err) { /* private mode */ }
+      log("Live tracking started. Keep this page open; the screen stays on.");
       requestWakeLock();
 
       watchId = navigator.geolocation.watchPosition(
@@ -309,7 +336,7 @@
           lastSentTime = now;
           sendCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, false);
         },
-        (err) => log("GPS watch error: " + err.message),
+        (err) => { const why = gpsProblem(err); log(why); if (err && err.code === 1) notice(why); },
         { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
       );
     }

@@ -55,6 +55,18 @@ def history_drop(count: int) -> int:
     return ((over + HISTORY_DROP_STEP - 1) // HISTORY_DROP_STEP) * HISTORY_DROP_STEP
 
 
+# 1.6.2: the event loop keeps only a weak reference to a task, so a background task nobody holds can be
+# garbage-collected before it finishes. Tasks started with _spawn are held here until they are done.
+_BACKGROUND_TASKS: set = set()
+
+
+def _spawn(coro) -> "asyncio.Task":
+    task = asyncio.create_task(coro)
+    _BACKGROUND_TASKS.add(task)
+    task.add_done_callback(_BACKGROUND_TASKS.discard)
+    return task
+
+
 class ConversationMemory:
     def __init__(self, storage: CompanionStorage, client_getter: Callable[[], LLMBackend | None]) -> None:
         self.storage = storage
@@ -129,7 +141,7 @@ class ConversationMemory:
             finally:
                 self._summarizing.discard(user_id)
 
-        asyncio.create_task(_run())
+        _spawn(_run())
 
     async def summarize(self, user_id: int, force: bool = False) -> bool:
         """Fold turns older than the recent window into the summary. Returns True if it did."""
