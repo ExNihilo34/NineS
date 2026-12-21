@@ -10,3 +10,10 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: live tracking resumes by itself; plain-word error notices; `install_nines.py upgrade` and `status`.
 - Tests: 608 passed.
 
+## 2.1.0 (2026-12-20)
+- Goal: answer "is NineS OK?" without reading logs; settle the open question of which phone sends the points.
+- Did: `/health` card (free, no model call), `!status` in #break_room, device name stored per location point.
+- Look upgrade: colour-coded check-up card with version and uptime footer.
+- Ease-of-use upgrade: one command instead of the ops script; works from the shared channel too.
+- Tests: 618 passed.
+

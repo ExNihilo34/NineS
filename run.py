@@ -344,6 +344,9 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
             "last_backup": latest.name if latest else None,
         }
 
+    if bot is not None:
+        bot.status_report = status_report      # 2.1.0: the /health command shows the same facts
+
     app = create_tracker_app(
         config=cfg,
         storage=storage,

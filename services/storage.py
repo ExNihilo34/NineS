@@ -187,6 +187,12 @@ class CompanionStorage:
                 "CREATE INDEX IF NOT EXISTS idx_history_user_time "
                 "ON location_history (user_id, recorded_at)"
             )
+            # 2.1.0: which device sent the point (OwnTracks' two-letter tracker id or device name), so two
+            # phones on one link can be told apart. Older rows stay NULL.
+            try:
+                await db.execute("ALTER TABLE location_history ADD COLUMN device TEXT")
+            except Exception:
+                pass
 
             await db.execute(
                 """
@@ -536,6 +542,7 @@ class CompanionStorage:
         dwell_minutes_threshold: int = 15,
         dwell_radius_meters: float = 120.0,
         recorded_at: float | None = None,
+        device: str | None = None,
     ) -> UserLocationState:
         # When the phone sent this point (OwnTracks queues points while offline),
         # falling back to now. Dwell times and the trip timeline use it.
@@ -647,10 +654,11 @@ class CompanionStorage:
             await db.execute(
                 """
                 INSERT INTO location_history (
-                    user_id, latitude, longitude, neighborhood, city, country, source, recorded_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    user_id, latitude, longitude, neighborhood, city, country, source, recorded_at, device
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (user_id, latitude, longitude, neighborhood, city, country, source, now),
+                (user_id, latitude, longitude, neighborhood, city, country, source, now,
+                 (device or None) and str(device)[:40]),
             )
             await db.commit()
 
@@ -1139,6 +1147,18 @@ class CompanionStorage:
             ) as cursor:
                 rows = await cursor.fetchall()
                 return [dict(r) for r in rows]
+
+    async def last_point_info(self, user_id: int) -> dict | None:
+        """2.1.0: when the newest stored point was recorded, by which device and how it arrived. No position."""
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            async with db.execute(
+                "SELECT recorded_at, source, device FROM location_history WHERE user_id = ? "
+                "ORDER BY recorded_at DESC LIMIT 1",
+                (user_id,),
+            ) as cursor:
+                row = await cursor.fetchone()
+                return dict(row) if row else None
 
     async def get_stops_since(self, user_id: int, since_ts: float) -> list[TripStop]:
         async with aiosqlite.connect(self.db_path) as db:

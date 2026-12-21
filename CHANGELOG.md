@@ -2,6 +2,13 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 2.1.0
+- **`/health`: is everything working?** One card, coloured green, amber or red, with a line each for Discord, the AI, the phone's location link ("last heard from iPhone 12 min ago"), the daily notes, the shared chat budget and the latest backup. It makes no AI call, so it is free and instant.
+- **Look: a coloured status card.** The check-up is a Discord card whose colour is the verdict, with the version and uptime in the footer.
+- **Ease of use: `@NineS !status` in #break_room** answers with the same card (without the phone line, because that channel is shared with the other agents). `!help` still shows the help pages.
+- **Which phone sent it.** Every stored location point now keeps the name of the device that sent it (OwnTracks' device name or tracker id), so two phones using the same link can be told apart. Older points simply have no name.
+- Full notes: `docs/CHANGES_2.1.0.md`.
+
 ## 2.0.0
 - **One program.** The fixes made on GitHub after 1.6.0 (safer start-up, blank numbers in `.env`, map links, the hidden `/docs` pages, restart scripts that stop only NineS) and the 1.6.1 and 1.6.2 fixes from the author's PC (the `news` command word in #break_room, weather retries, held background tasks, the sturdier heartbeat) are now in the same code.
 - **One installer for every version.** `tools/install_nines.py` replaces the per-version installers. `upgrade` checks the new folder, zips a backup, switches over, restarts, waits for the heartbeat and goes back by itself if the new version stays silent. `status` says what runs now.

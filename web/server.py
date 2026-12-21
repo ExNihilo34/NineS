@@ -33,6 +33,17 @@ MAX_ALERT_ACCURACY_METERS = 150.0
 TRANSIT_SPEED_MPS = 6.0
 
 
+def device_label(request: Request, body: dict) -> str | None:
+    """2.1.0: a short name for the device that sent a point, when it says one: OwnTracks' device header
+    (X-Limit-D) or tracker id (`tid`), or a `device` field from a Shortcut. Letters, digits, space, - and _ only."""
+    for raw in (request.headers.get("X-Limit-D"), body.get("device"), body.get("tid")):
+        if isinstance(raw, (str, int)) and str(raw).strip():
+            clean = "".join(ch for ch in str(raw).strip() if ch.isalnum() or ch in " -_")[:40].strip()
+            if clean:
+                return clean
+    return None
+
+
 def create_tracker_app(
     config: Config,
     storage: CompanionStorage,
@@ -289,6 +300,7 @@ def create_tracker_app(
             dwell_minutes_threshold=eff_dwell_mins,
             dwell_radius_meters=config.dwell_radius_meters,
             recorded_at=now,
+            device=device_label(request, body),
         )
 
         weather, country_ctx = await asyncio.gather(

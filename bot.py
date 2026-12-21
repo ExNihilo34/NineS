@@ -96,6 +96,11 @@ WHATS_NEW = {
         "**🧰 Updates.** One installer now handles every version and goes back by itself if a new one "
         "does not start. Nothing about trips, places or your journal changed."
     ),
+    "2.1.0": (
+        '🆕 **NineS 2.1.0**: a check-up you can ask for.\n'
+        "**🩺 `/health`** shows one card: green, amber or red, with a line each for Discord, the AI, your phone's link, the daily notes, the chat budget and the backup. `@NineS !status` in #break_room shows it too (without the phone line).\n"
+        '**📱 Which phone.** Each location point now remembers which device sent it, so two phones on one link can be told apart.'
+    ),
 }
 
 
@@ -281,6 +286,9 @@ class TravelCompanionBot(commands.Bot):
         self.on_ready_callback: Optional[Callable[[], object]] = None
         self._ready_callback_done = False
         self._whats_new_done = False      # 1.6.0: the one-time "what's new" note (see _post_whats_new)
+        self._started_at = time.time()
+        # Set by run.py: the same facts /health on the web server shows (2.1.0: also behind the /health command).
+        self.status_report: Optional[Callable[[], Any]] = None
         self._register_commands()
 
     def set_ready_callback(self, fn: Optional[Callable[[], object]]) -> None:
@@ -475,6 +483,45 @@ class TravelCompanionBot(commands.Bot):
                 logger.warning("NineS isn't in any server yet. Invite it with: %s", invite)
             else:
                 logger.info("Invite link for another server: %s", invite)
+
+    # ------------------------------------------------------------------------
+    # 2.1.0: the check-up ("is everything working?")
+    # ------------------------------------------------------------------------
+    async def health_facts(self) -> dict:
+        """Plain facts for services/checkup.py. No secrets and no position: only how fresh things are."""
+        facts: dict = {"version": NINES_VERSION, "uptime_s": time.time() - self._started_at}
+        if self.status_report is not None:
+            try:
+                report = await self.status_report()
+                for key in ("discord", "ai", "updates", "last_backup"):
+                    if key in report:
+                        facts[key] = report[key]
+            except Exception:
+                logger.exception("Check-up: the status report failed")
+        else:
+            facts["discord"] = {"ok": self.is_ready(), "state": "connected" if self.is_ready() else "connecting"}
+        uid = self.cfg.discord_default_user_id
+        if uid:
+            try:
+                point = await self.storage.last_point_info(uid)
+                facts["phone"] = ({"age_s": time.time() - float(point["recorded_at"]), "device": point.get("device"),
+                                   "source": point.get("source")} if point else {"age_s": None})
+            except Exception:
+                logger.exception("Check-up: could not read the last location point")
+        try:
+            facts["budget"] = await asyncio.to_thread(self.agent.chat_budget.snapshot)
+        except Exception:
+            logger.debug("Check-up: no chat budget", exc_info=True)
+        return facts
+
+    async def checkup_embed(self, public: bool = False) -> discord.Embed:
+        from services import checkup
+        result = checkup.build(await self.health_facts(), public=public)
+        embed = discord.Embed(title=f"NineS check-up · {result.title}", color=result.color,
+                              description="\n".join(line.render() for line in result.lines) or "Nothing to report.")
+        if result.footer:
+            embed.set_footer(text=result.footer)
+        return embed
 
     async def _post_whats_new(self) -> None:
         """1.6.0: after an update, tell the owner once in #nines what is new. The version is written to
@@ -752,6 +799,12 @@ class TravelCompanionBot(commands.Bot):
         if decision.kind == "ignore":
             return
         if decision.kind == "command":
+            # 2.1.0: "@NineS !status" / "!health" answers with the check-up card (without the phone line:
+            # this channel is shared with the other agents).
+            words = (message.content or "").lower()
+            if "!status" in words or "!health" in words:
+                await message.channel.send(embed=await self.checkup_embed(public=True))
+                return
             # NineS's commands are slash commands: "@NineS !help" (or another known command word,
             # see COMMAND_WORDS in services/roundtable.py) shows them.
             for embed in self._help_embeds():
@@ -1332,6 +1385,12 @@ class TravelCompanionBot(commands.Bot):
             pieces = split_discord_message(context_block.strip(), max_len=1880)
             for i, piece in enumerate(pieces):
                 await self.out(interaction).send((header + "\n" if i == 0 else "") + f"```\n{piece}\n```")
+
+        @self.tree.command(name="health", description="Is NineS OK? Discord, AI, phone link, daily notes, chat budget, backup")
+        @guarded("health")
+        async def cmd_health(interaction: discord.Interaction) -> None:
+            await interaction.response.defer(thinking=True)
+            await self.out(interaction).send(embed=await self.checkup_embed())
 
         @self.tree.command(
             name="reset",
@@ -2330,6 +2389,7 @@ class TravelCompanionBot(commands.Bot):
             "• `/meeting` shows who is there, `/meeting plans` the plans, `/meeting memory` my notes"
         ))
         e3.add_field(name="Keeping NineS healthy", inline=False, value=(
+            "• `/health`: one card that says whether everything is working (Discord, AI, phone link, budget)\n"
             "• `/restart`: load new code (when running as the background service)\n"
             f"• Status page: {self.cfg.public_tracker_url}/health\n"
             "• Daily database backups (last 14 kept) · logs in `logs/nines.log`\n"
