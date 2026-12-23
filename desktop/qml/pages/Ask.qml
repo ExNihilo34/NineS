@@ -52,6 +52,8 @@ Item {
     function stop() { if (!running) return; Api.cancel(running); running = 0; box.text = talk.get(talk.count - 2).body; talk.remove(talk.count - 1); talk.remove(talk.count - 1) }
     Timer { id: bottom; interval: 40; onTriggered: { list.positionViewAtEnd(); again.start() } }
     Timer { id: again; interval: 120; onTriggered: list.positionViewAtEnd() }
+    // Follow the answer while it grows, unless the reader has scrolled up.
+    Connections { target: Api; enabled: page.running > 0; function onWritingChanged() { if (list.contentHeight - list.contentY - list.height < 260) bottom.restart() } }
     ListModel { id: talk }
 
     ColumnLayout {
@@ -119,7 +121,7 @@ Item {
                             id: inner
                             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14; leftMargin: 18; rightMargin: 18 }
                             spacing: 8
-                            Thinking { visible: turn.waiting; Layout.fillWidth: true; what: seconds > 25 ? "Still working on it" : "Thinking" }
+                            Thinking { visible: turn.waiting; job: turn.waiting ? "ask" : ""; Layout.fillWidth: true; what: seconds > 25 ? "Still working on it" : "Thinking" }
                             Txt { visible: turn.mine; text: turn.body; font.pixelSize: 15; Layout.fillWidth: true }
                             Txt { visible: turn.pics > 0; text: "With " + Fmt.many(turn.pics, "picture"); soft: true; font.pixelSize: 12 }
                             Rich { visible: !turn.mine && !turn.waiting; source: turn.mine || turn.waiting ? "" : turn.body; Layout.fillWidth: true }

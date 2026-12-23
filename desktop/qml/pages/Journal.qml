@@ -11,6 +11,7 @@ Item {
     property string show: "words"
     property string find: ""
     property bool writing: false
+    property string job
     property string made: ""
     property string madeTitle: ""
     property var toSave: null
@@ -27,7 +28,7 @@ Item {
     Component.onCompleted: load()
     function load() { Api.call("journal", { days: 3650 }, got => d = got) }
     function make(action, params, title) {
-        writing = true; made = ""; madeTitle = title; result.open()
+        writing = true; job = action; made = ""; madeTitle = title; result.open()
         Api.call(action, params, got => { writing = false; made = got.text; load() }, m => { writing = false; result.close(); app.toast(m, "bad") })
     }
 
@@ -146,7 +147,7 @@ Item {
         id: result
         title: page.madeTitle
         wide: 720
-        Thinking { visible: page.writing; what: "Reading your days and writing"; lines: 6; Layout.fillWidth: true }
+        Thinking { visible: page.writing; job: page.job; what: "Reading your days and writing"; lines: 6; Layout.fillWidth: true }
         Rich { visible: !page.writing; source: page.made; Layout.fillWidth: true }
         footer: [ Item { Layout.fillWidth: true }, Btn { text: "Copy"; glyph: "\uE8C8"; enabled: !page.writing; onClicked: Shell.copy(Shell.plain(page.made), "Copied") }, Btn { kind: "primary"; text: "Done"; onClicked: result.close() } ]
     }

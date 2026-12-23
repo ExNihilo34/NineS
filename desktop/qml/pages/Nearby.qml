@@ -81,7 +81,7 @@ Item {
                             pad: 16
                             tint: Theme.wash(Theme.accent2, 0.06)
                             Heading { icon: "\uE735"; title: page.advice ? "What NineS would pick" : "Can't decide?"; sub: page.advice ? "" : "NineS weighs these against what you like."; Btn { visible: !page.advice; small: true; kind: "primary"; text: "Pick for me"; busy: page.advising; onClicked: page.advise() } }
-                            Thinking { visible: page.advising; what: "Weighing them up"; Layout.fillWidth: true }
+                            Thinking { visible: page.advising; job: "nearby_advice"; what: "Weighing them up"; Layout.fillWidth: true }
                             Rich { visible: page.advice !== ""; source: page.advice; Layout.fillWidth: true }
                         }
                     }

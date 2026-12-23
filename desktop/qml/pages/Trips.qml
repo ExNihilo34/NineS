@@ -162,7 +162,7 @@ Item {
                         IconBtn { visible: !!page.t && page.t.planned; glyph: "\uE8C8"; tip: "Copy the plan"; onClicked: Shell.copy(Shell.plain(page.t.itinerary), "Plan copied") }
                         Btn { small: true; kind: page.t && page.t.planned ? "quiet" : "primary"; text: page.t && page.t.planned ? "Write it again" : "Write the plan"; busy: page.planning; enabled: Api.on && !busy; onClicked: page.plan("") }
                     }
-                    Thinking { visible: page.planning && page.planningId === page.chosen; what: "Searching places and events there, then writing the days. About a minute"; lines: 5; Layout.fillWidth: true }
+                    Thinking { visible: page.planning && page.planningId === page.chosen; job: "trip_plan"; what: "Searching places and events there, then writing the days. About a minute"; lines: 5; Layout.fillWidth: true }
                     Txt { visible: !!page.t && !page.t.planned && !page.planning; text: "No plan yet. NineS looks up real places and events there and fits them to your dates and interests."; soft: true; Layout.fillWidth: true }
                     ColumnLayout {
                         visible: !!page.t && page.t.planned && !(page.planning && page.planningId === page.chosen)

@@ -151,7 +151,7 @@ Item {
                     IconBtn { visible: !page.briefing; glyph: "\uE8C8"; tip: "Copy"; onClicked: Shell.copy(Shell.plain(page.brief.text), "Briefing copied") }
                     Btn { visible: !page.briefing; small: true; kind: "ghost"; text: page.showBrief ? "Show less" : "Read it"; onClicked: page.showBrief = !page.showBrief }
                 }
-                Thinking { visible: page.briefing; what: "Looking around: weather, places and what's on"; lines: 4; Layout.fillWidth: true }
+                Thinking { visible: page.briefing; job: "briefing"; what: "Looking around: weather, places and what's on"; lines: 4; Layout.fillWidth: true }
                 Rich { visible: !page.briefing && page.showBrief && !!page.brief; source: page.brief ? page.brief.text : ""; Layout.fillWidth: true; Layout.maximumWidth: 860 }
                 Txt { visible: !page.briefing && !page.showBrief && !!page.brief; text: page.brief ? Shell.preview(page.brief.text) : ""; soft: true; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true }
             }

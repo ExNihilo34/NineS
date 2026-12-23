@@ -81,7 +81,7 @@ def to_html(text: str, accent: str = "#6ea8ff", muted: str = "#8fa0bd", code_bg:
         if m := _HEAD.match(line):
             size = {1: 125, 2: 115, 3: 108}.get(len(m[1]), 104)
             out.append(f'<p style="margin:{max(top, 12)}px 0 4px 0;font-size:{size}%;font-weight:600">'
-                       f'{inline(m[2].strip("* "), accent, code_bg)}</p>')
+                       f'{inline(m[2].replace("**", "").strip("* "), accent, code_bg)}</p>')
             continue
         if line.startswith("> "):
             out.append(f'<p style="margin:{top}px 0 0 14px;color:{muted}"><i>{inline(line[2:], accent, code_bg)}</i></p>')

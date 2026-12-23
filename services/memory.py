@@ -14,7 +14,7 @@ import asyncio
 import logging
 from typing import Any, Callable
 
-from services.llm import LLMBackend, Message, assistant_message, user_message
+from services.llm import LLMBackend, Message, assistant_message, user_message, live_text
 from services.storage import CompanionStorage
 
 logger = logging.getLogger("nines.memory")
@@ -161,10 +161,11 @@ class ConversationMemory:
             f"{'NineS' if r['role'] == 'assistant' else 'Traveler'}: {str(r['content'])[:600]}"
             for r in to_fold
         )
-        new_summary = await client.generate(
-            SUMMARY_PROMPT.format(summary=summary or "(empty)", turns=transcript),
-            effort="low",
-        )
+        with live_text(None):                           # a private note, not part of the answer
+            new_summary = await client.generate(
+                SUMMARY_PROMPT.format(summary=summary or "(empty)", turns=transcript),
+                effort="low",
+            )
         new_summary = (new_summary or "").strip()[:MAX_SUMMARY_CHARS]
         if not new_summary:
             return False

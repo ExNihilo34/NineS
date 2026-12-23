@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.4.0 (see docs\CHANGES_3.4.0.md)
+==============================================================================
+An answer takes 5 to 60 seconds to write. Now it can be read from the first
+  words on, and stopped.
+
+==============================================================================
 WHAT CHANGED IN 3.3.0 (see docs\CHANGES_3.3.0.md)
 ==============================================================================
 Trying every slow feature for real turned up two faults that also exist in

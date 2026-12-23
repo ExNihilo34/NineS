@@ -35,7 +35,8 @@ from services import checkup, live_config, metrics
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
 from services.hours import now_at
-from services.shapes import (entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict,
+from services.llm import live_text
+from services.shapes import (draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict,
                              visited, without_jumps)
 from services.websearch import look_up
 
@@ -103,6 +104,8 @@ class Desk:
         self.cfg, self.storage, self.agent = cfg, storage, agent
         self.location, self.weather = location, weather
         self.updates, self.proposals, self.bot = updates, proposals, bot
+        self._drafts: dict[str, str] = {}
+        self._jobs: dict[str, asyncio.Task] = {}
         self.status_report, self.version, self.notes = status_report, version, notes or {}
         self.restart = restart
         self.started_at = time.time()
@@ -123,7 +126,8 @@ class Desk:
                                           "versions: restart NineS and open the program again."}
         started = time.time()
         try:
-            data = await fn(self, params)
+            draft = str(params.pop("draft", "") or "")[:40]
+            data = await (self._watched(draft, fn, params) if draft else fn(self, params))
             metrics.count("desk", name)
             return {"ok": True, "data": data, "took": round(time.time() - started, 2)}
         except DeskError as exc:
@@ -135,6 +139,36 @@ class Desk:
             metrics.count("failed", f"desk {name}")
             return {"ok": False, "error": "Something went wrong inside NineS. The details are in its log. "
                                           "Trying again often helps."}
+
+    # - answers while they are written (3.4.0) -
+    async def _watched(self, draft: str, fn: Any, params: dict) -> dict:
+        """Run an action whose text can be read while it is written (`draft`) and which can be stopped (`stop`)."""
+        def sink(text: str) -> None:
+            if draft in self._drafts:
+                self._drafts[draft] = text
+        self._drafts[draft] = ""
+        with live_text(sink):
+            task = self._jobs[draft] = asyncio.create_task(fn(self, params))
+        try:
+            return await task
+        except asyncio.CancelledError:
+            current = asyncio.current_task()
+            if task.cancelled() and not (current and current.cancelling()):
+                raise DeskError("Stopped.") from None
+            task.cancel()
+            raise
+        finally:
+            self._drafts.pop(draft, None)
+            self._jobs.pop(draft, None)
+
+    @action("draft")
+    async def draft(self, params: dict) -> dict:
+        return {"text": draft_text(self._drafts.get(str(params.get("id") or ""), ""))}
+
+    @action("stop")
+    async def stop(self, params: dict) -> dict:
+        task = self._jobs.get(str(params.get("id") or ""))
+        return {"stopped": bool(task and task.cancel())}
 
     # - where, weather, money -
     async def _state(self) -> Any:

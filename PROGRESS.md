@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 3.3.0 (run 4). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 3.4.0 (run 5). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -31,6 +31,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 2 | 3.1.0 | frosted glass, readable opening hours, chat without instructions, window driver | 758 passed |
 | 3 | 3.2.0 | Looking back (miles, hours, places, records), trail playback, false GPS jumps removed | 771 passed |
 | 4 | 3.3.0 | Trip timeline with numbered places, web searches in plain words, sourced plugs and voltage, plan to a Discord thread | 783 passed |
+| 5 | 3.4.0 | Answers appear while they are written, Stop ends the work, made-up place codes removed | 790 passed |
 
 ## Open problems
 - The Qt tests run on the PC, not on GitHub's checks (no Qt there); they are skipped where PySide6 is missing.
@@ -42,4 +43,4 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 
 ## Next ideas
 A QR code for the phone link, photo moments, a second weather source, pictures in the README, first-run welcome, a full
-keyboard and screen-reader check, startup speed, answers that appear as they are written.
+keyboard and screen-reader check, startup speed.

@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.4.0
+An answer takes 5 to 60 seconds to write. Now it can be read from the first words on, and stopped.
+- Full notes: `docs/CHANGES_3.4.0.md`.
+
 ## 3.3.0
 Trying every slow feature for real turned up two faults that also exist in 2.11.0: web searches for plans and reports used a piece of NineS's own instructions as the query, and a pre-trip briefing stated that Portugal has 120V and American sockets. Both are fixed at the root. A trip plan is now a timeline.
 - Full notes: `docs/CHANGES_3.3.0.md`.

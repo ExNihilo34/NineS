@@ -29,6 +29,7 @@ from services.places import (
     search_places,
 )
 from services.trip import (
+    drop_unknown_ids,
     RouteDecision,
     TripPlanner,
     active_trip_here,
@@ -285,13 +286,15 @@ class TravelCompanionAgent:
         """Turn the short place IDs Claude writes ((P2) / (D2)) into real Google Maps links.
         Short IDs save tokens both ways and can't be mistyped like a long URL. `transit` (1.6.0, for a
         place away from the phone) makes the directions links transit routes instead of walks."""
-        if not places or not text:
+        if not text:
             return text
+
+        text = drop_unknown_ids(text, len(places or []))
 
         def sub(m: re.Match[str]) -> str:
             idx = int(m[2]) - 1
-            if not (0 <= idx < len(places)):
-                return "(<https://maps.google.com>)"
+            if not (0 <= idx < len(places or [])):
+                return ""
             p = places[idx]
             if m[1].upper() == "P":
                 return f"(<{p.maps_url}>)"

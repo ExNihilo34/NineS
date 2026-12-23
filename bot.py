@@ -189,6 +189,13 @@ WHATS_NEW = {
         '• **Keep a plan in Discord** with one button.\n'
         "• The plan opens at today's day while you're on the trip, and works while NineS is off."
     ),
+    "3.4.0": (
+        '🆕 **NineS 3.4.0**: read answers while they are being written.\n'
+        '• **No more long waits.** In the desktop program, chat answers, briefings, trip plans, digests and stories appear word by word.\n'
+        '• **Stop really stops.** The Stop button now also ends the work inside NineS and gives you your question back to change.\n'
+        '• **Cleaner answers.** Codes like "(D1)" that sometimes slipped into an answer are gone, also from older chats.\n'
+        '• Pages that are loading shimmer the way they should.'
+    ),
 }
 
 

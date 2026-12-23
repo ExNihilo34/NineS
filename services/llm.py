@@ -36,6 +36,21 @@ def usage_scope() -> Iterator[list[dict[str, Any]]]:
         _USAGE_SCOPE.reset(token)
 
 
+# 3.4.0: whoever asks for an answer may watch it being written. The desktop sets this around one request; a backend
+# that can stream calls it with the text so far. Not set (Discord, the phone, background work) = nothing changes.
+LIVE_TEXT: contextvars.ContextVar[Optional[Any]] = contextvars.ContextVar("nines_live_text", default=None)
+
+
+@contextlib.contextmanager
+def live_text(sink: Optional[Any]) -> Iterator[None]:
+    """Show the answers written inside this block to `sink(text so far)`; None hides them (NineS's own notes)."""
+    token = LIVE_TEXT.set(sink)
+    try:
+        yield
+    finally:
+        LIVE_TEXT.reset(token)
+
+
 def _note_usage(model: str, input_tokens: Any = 0, output_tokens: Any = 0, cache_read: Any = 0,
                 cache_write: Any = 0, web_searches: Any = 0) -> None:
     calls = _USAGE_SCOPE.get()

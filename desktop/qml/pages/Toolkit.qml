@@ -29,7 +29,7 @@ Item {
         property string what
         visible: !!page.waiting[slot] || !!(page.results[slot] && page.results[slot].text)
         Layout.fillWidth: true
-        Thinking { visible: !!page.waiting[parent.parent.slot]; what: parent.parent.what; lines: 4; Layout.fillWidth: true }
+        Thinking { visible: !!page.waiting[parent.parent.slot]; job: ({ sosText: "emergency_advice", prep: "prep", report: "briefing" })[parent.parent.slot] || ""; what: parent.parent.what; lines: 4; Layout.fillWidth: true }
         RowLayout {
             visible: !page.waiting[parent.parent.slot]
             Rich { source: page.results[parent.parent.parent.slot] && page.results[parent.parent.parent.slot].text || ""; Layout.fillWidth: true }

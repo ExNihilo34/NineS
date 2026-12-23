@@ -24,6 +24,7 @@ Rules NineS keeps with Oracle:
 from __future__ import annotations
 
 import asyncio
+import json
 import base64
 import logging
 import os
@@ -36,7 +37,7 @@ from typing import Any, Optional
 
 import httpx
 
-from services.llm import LLMBackend, Message, _note_usage
+from services.llm import LIVE_TEXT, LLMBackend, Message, _note_usage
 
 logger = logging.getLogger("nines.oracle")
 
@@ -186,6 +187,43 @@ class OracleLink:
             self.last_error = ""
             return resp.json()
         raise OracleUnavailable("unreachable")  # pragma: no cover
+
+    async def stream(self, path: str, payload: dict, timeout: float) -> Any:
+        """A call whose answer comes in pieces (server-sent events). A drop before the first piece is tried once more."""
+        for attempt in (1, 2):
+            await self.ensure()
+            begun = False
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=6.0)) as http:
+                    async with http.stream("POST", self.base_url + path, json=payload,
+                                           headers={"Authorization": f"Bearer {self._key}"}) as resp:
+                        if resp.status_code == 401:
+                            self._key = ""
+                            raise OracleUnavailable("Oracle refused NineS's key (it will read the new one next time)")
+                        if resp.status_code >= 400:
+                            body = (await resp.aread()).decode("utf-8", "replace")
+                            raise OracleUnavailable(f"Oracle answered HTTP {resp.status_code}: {body[:200]}")
+                        async for line in resp.aiter_lines():
+                            if not line.startswith("data:"):
+                                continue
+                            data = line[5:].strip()
+                            if data == "[DONE]":
+                                break
+                            begun = True
+                            try:
+                                yield json.loads(data)
+                            except ValueError:
+                                continue
+                self.last_error = ""
+                return
+            except (httpx.ConnectError, httpx.RemoteProtocolError, httpx.ReadError) as exc:
+                self.close()
+                if attempt == 2 or begun:
+                    self._failed_at = time.monotonic()
+                    self.last_error = f"Oracle's model server did not answer ({type(exc).__name__})"
+                    raise OracleUnavailable(self.last_error)
+            except httpx.TimeoutException:
+                raise OracleUnavailable("Oracle took too long to write an answer")
 
     def close(self) -> None:
         if self._tunnel is not None and self._tunnel.poll() is None:
@@ -381,7 +419,12 @@ class OracleBackend(LLMBackend):
         }
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
-        resp = await self.link.api("POST", "/v1/chat/completions", payload, timeout=300 if long_form else 180)
+        wait = 300 if long_form else 180
+        sink = None if json_mode else LIVE_TEXT.get()
+        if sink is not None and hasattr(self.link, "stream"):
+            resp = await self._streamed(payload, wait, sink)
+        else:
+            resp = await self.link.api("POST", "/v1/chat/completions", payload, timeout=wait)
         choice = (resp.get("choices") or [{}])[0]
         text = clean_answer((choice.get("message") or {}).get("content") or "", json_mode)
         u = resp.get("usage") or {}
@@ -400,6 +443,24 @@ class OracleBackend(LLMBackend):
         if sources and not json_mode:
             text += "\n\n**Looked up:**\n" + "\n".join(f"- [{s['title'][:80]}](<{s['url']}>)" for s in sources[:4])
         return text
+
+    async def _streamed(self, payload: dict, wait: float, sink: Any) -> dict:
+        """The same call, shown while it is written. Returns what the plain call would have returned."""
+        text, usage, reason = "", {}, None
+        sink("")
+        try:
+            async for piece in self.link.stream("/v1/chat/completions", {**payload, "stream": True, "stream_options": {"include_usage": True}}, wait):
+                usage = piece.get("usage") or usage
+                for choice in piece.get("choices") or []:
+                    reason = choice.get("finish_reason") or reason
+                    more = (choice.get("delta") or {}).get("content")
+                    if more:
+                        text += more
+                        sink("" if text.lstrip().startswith("<think>") and "</think>" not in text else clean_answer(text, False))
+        except OracleUnavailable:
+            sink("")                                    # the other model starts over
+            raise
+        return {"choices": [{"message": {"content": text}, "finish_reason": reason}], "usage": usage}
 
     async def _search(self, prompt: str, loc: Optional[dict[str, str]]) -> list[dict]:
         from services import websearch

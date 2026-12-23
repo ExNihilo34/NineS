@@ -112,3 +112,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Trip plans as a timeline; web searches in plain words; sourced plugs and voltage; a plan kept in Discord from the window.
 - Tests: 783 passed.
 
+## 3.4.0 (2026-12-23)
+- Answers appear while they are written; Stop ends the work; made-up place codes removed.
+- Tests: 790 passed.
+

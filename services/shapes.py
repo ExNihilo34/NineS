@@ -231,6 +231,23 @@ def plan_parts(text: str) -> dict:
     return {"title": title[1].strip() if len(title) > 1 else "", "parts": out, "places": places}
 
 
+_SHORT_LINK = re.compile(r"\[([^\]\n]+)\]\([PD]\d+\)")
+_COMPASS = re.compile(r"(?:[ \t]*·)?[ \t]*(?:\[🧭\]\([^)\n]*\)|🧭[ \t]*\[[^\]\n]*\]\([PD]\d+\)|\[[^\]\n]*\]\(D\d+\))")
+_HALF_LINK = re.compile(r"\[[^\]\n]*$|\[[^\]\n]*\]\(?[^)\n]*$")
+
+
+def draft_text(text: str) -> str:
+    """An answer that is still being written, fit to look at: the place links get their addresses only at the end,
+    so until then the names stand alone, and a link that is only half there waits."""
+    text = _HALF_LINK.sub("", without_ids(text)).rstrip()
+    return re.sub(r"(?:^|\s)[*_#>\-🧭·\s]+$", "", text)
+
+
+def without_ids(text: str) -> str:
+    """Leaves out the short place IDs the writer uses inside NineS ("[Cafe](P1)"), keeping the names."""
+    return _SHORT_LINK.sub(lambda m: m.group(1), _COMPASS.sub("", text or ""))
+
+
 # NineS writes some requests itself (/phrase, /nearby, /prep) and they are remembered like chat. On screen they read as
 # what the traveler wanted, without the instructions meant for the model.
 _OWN = ((re.compile(r"^Give the user the exact local phrases needed for: \*\*(.+?)\*\*", re.S), "How do I say: {}"),
@@ -250,5 +267,5 @@ def turn_dict(role: str, text: str, at: float) -> dict:
                 text = text[:1].upper() + text[1:]
                 break
     else:
-        text = re.sub(r"^PRIMARY_LOCAL_PHRASE:.*\n+", "", text.lstrip())
+        text = without_ids(re.sub(r"^PRIMARY_LOCAL_PHRASE:.*\n+", "", text.lstrip()))
     return {"role": role, "text": text, "at": at}

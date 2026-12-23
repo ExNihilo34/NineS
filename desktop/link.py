@@ -69,7 +69,7 @@ class EngineLink(QObject):
         reply = self._net.post(request, json.dumps(params).encode("utf-8"))
 
         def finished() -> None:
-            body = bytes(reply.readAll().data())
+            body = bytes(reply.readAll().data()) if reply.isOpen() else b""      # a stopped request is closed already
             try:
                 got = json.loads(body) if body else None
             except ValueError:

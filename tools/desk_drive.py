@@ -105,7 +105,10 @@ class Driver:
                 self.spin(0.25)
             return False
         if verb == "gone":
+            end = time.time() + 40
             self.spin(0.4)
+            while self.find(rest) is not None and time.time() < end:
+                self.spin(0.25)
             return self.find(rest) is None
         if verb == "until":
             end = time.time() + 40

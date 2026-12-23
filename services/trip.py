@@ -1563,12 +1563,27 @@ def _compact_place(p: NearbyPlace, query: str) -> dict[str, Any]:
     }
 
 
+_ID_WAY = re.compile(r"(?:[ \t]*·)?[ \t]*🧭?[ \t]*\[(?P<name>[^\]\n]*)\]\(\s*(?P<kind>D)(?P<n>\d{1,2})\s*\)")
+_ID_PLACE = re.compile(r"\[(?P<name>[^\]\n]*)\]\(\s*(?P<kind>P)(?P<n>\d{1,2})\s*\)")
+
+
+def drop_unknown_ids(text: str, count: int) -> str:
+    """The writer sometimes makes up a place ID (only 1 to `count` exist): keep the name, drop the link."""
+    def known(m: re.Match[str]) -> str:
+        if 1 <= int(m["n"]) <= count:
+            return m[0]
+        return m["name"] if m["kind"] == "P" else ""
+    return _ID_PLACE.sub(known, _ID_WAY.sub(known, text))
+
+
 def expand_place_links(text: str, places: list[dict[str, Any]]) -> str:
     """Turn (P3)/(D3) placeholders into real Google Maps / transit-directions links."""
+    text = drop_unknown_ids(text, len(places))
+
     def sub(m: re.Match[str]) -> str:
         kind, idx = m[1].upper(), int(m[2]) - 1
         if not (0 <= idx < len(places)):
-            return "(<https://maps.google.com>)"
+            return ""
         p = places[idx]
         if kind == "P":
             return f"(<{p['maps_url']}>)"
