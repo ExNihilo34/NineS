@@ -14,8 +14,8 @@ from types import SimpleNamespace
 
 from services import fleet_gate, llm, websearch
 from services.llm import make_backend, usage_scope, user_message
-from services.oracle import (OracleBackend, OracleUnavailable, clean_answer, fit_to_window, search_query,
-                             to_openai_messages)
+from services.websearch import queries_in
+from services.oracle import (OracleBackend, OracleUnavailable, clean_answer, fit_to_window, to_openai_messages)
 from services.phone_photos import (APPLE_EPOCH, Moment, PhonePhotos, Shot, group_moments, photo_footer,
                                    photo_lines, place_shots)
 from services.storage import CompanionStorage
@@ -179,7 +179,7 @@ def test_long_conversations_lose_their_oldest_turns_first():
 def test_answers_are_cleaned_of_thinking_and_fences():
     assert clean_answer("<think>hmm</think>Hi", False) == "Hi"
     assert clean_answer('```json\n{"a": 1}\n```', True) == '{"a": 1}'
-    assert search_query("blah\n=== USER REQUEST ===\n  where to eat  ") == "where to eat"
+    assert queries_in("blah\n=== USER REQUEST ===\n  where to eat  ") == ["where to eat"]
 
 
 def test_make_backend_builds_oracle_with_a_fallback_or_without_one():

@@ -337,7 +337,7 @@ class MapView(QQuickPaintedItem):
         x0, x1 = min(p[0] for p in spots), max(p[0] for p in spots)
         y0, y1 = min(p[1] for p in spots), max(p[1] for p in spots)
         w, h = max(60.0, self.width() - 2 * pad), max(60.0, self.height() - 2 * pad)
-        zoom = min(math.log2(w / TILE / max(x1 - x0, 1e-9)), math.log2(h / TILE / max(y1 - y0, 1e-9)), 15.0)
+        zoom = min(math.log2(w / TILE / max(x1 - x0, 1e-9)), math.log2(h / TILE / max(y1 - y0, 1e-9)), 16.5)
         return json.dumps({"lat": lat_of((y0 + y1) / 2), "lon": (x0 + x1) / 2 * 360 - 180, "zoom": max(1.5, zoom)})
 
     @Slot(float, float, result=int)

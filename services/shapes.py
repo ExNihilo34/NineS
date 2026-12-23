@@ -185,6 +185,52 @@ def lookback(points: list[dict], stops: list[Any], notes: int, days: int, now: f
             "best": {"d": best[0], "miles": round(best[1], 1)} if best and best[1] >= 0.1 else None, "far": far}
 
 
+_PART = re.compile(r"^\s*(?:#{2,5}\s*)?\*{0,2}\s*(?:[^\w*#>|-]+\s*)?((?:early |late )?(?:morning|midday|noon|lunch|afternoon|evening|night|dinner))"
+                   r"\b([^*\n:]{0,60})[:\s]*\*{0,2}[:\s]*(.*)$", re.I)
+_PIN = re.compile(r"\[([^\]\n]{1,120})\]\(<?https://www\.google\.com/maps/search/[^)>\s]*?(-?\d{1,2}\.\d{3,})(?:%2C|,)(-?\d{1,3}\.\d{3,})[^)>\s]*>?\)")
+# "**Dom José I** (statue) · [🧭](...destination=38.70,-9.13...)": the name in bold, only the directions linked.
+_BOLD_PIN = re.compile(r"\*\*([^*\[\]\n]{2,120})\*\*[^\n\[]{0,160}\[🧭\]\(<?https://www\.google\.com/maps/dir/[^)>\s]*?destination="
+                       r"(-?\d{1,2}\.\d{3,})(?:%2C|,)(-?\d{1,3}\.\d{3,})[^)>\s]*>?\)")
+_KINDS = (("early", "morning"), ("morning", "morning"), ("midday", "noon"), ("noon", "noon"), ("lunch", "noon"),
+          ("dinner", "evening"), ("evening", "evening"), ("night", "night"))
+
+
+def plan_parts(text: str) -> dict:
+    """One day of a trip plan as a timeline: its headline, its parts (morning, afternoon, evening, ...) and the
+    places in it with their spots on the map, numbered in the order they come up. A day that is written another way
+    comes back as one part, so nothing is ever lost."""
+    lines = (text or "").strip().splitlines()
+    head = re.sub(r"[#*]+", "", lines[0]).strip() if lines else ""
+    title = re.split(r"\s+[—–-]\s+|:\s+", head, maxsplit=1)
+    parts: list[dict] = [{"when": "", "kind": "", "lines": []}]
+    for line in lines[1:]:
+        if line.strip() in ("---", "***", "___"):
+            continue
+        m = _PART.match(line)
+        # "**Morning**" or "**Morning:** walk to..." starts a part; "Morning trains are full" does not.
+        if m and ("**" in line[:6] or line.lstrip().startswith("#") or not (m.group(2) + m.group(3)).strip()):
+            when = f"{m.group(1)}{m.group(2).rstrip(' .,-—–')}".strip()
+            kind = "afternoon" if "afternoon" in m.group(1).lower() else next((k for w, k in _KINDS if w in m.group(1).lower()), "")
+            parts.append({"when": when[0].upper() + when[1:], "kind": kind, "lines": [m.group(3)] if m.group(3) else []})
+        else:
+            parts[-1]["lines"].append(line)
+    out, places, seen = [], [], {}
+    for part in parts:
+        body = "\n".join(part["lines"]).strip()
+        if not body and not part["when"]:
+            continue
+        numbers = []
+        for m in sorted((*_PIN.finditer(body), *_BOLD_PIN.finditer(body)), key=lambda m: m.start()):
+            name, lat, lon = m.group(1).strip(), m.group(2), m.group(3)
+            if name not in seen:
+                seen[name] = len(places) + 1
+                places.append({"n": seen[name], "name": name, "lat": float(lat), "lon": float(lon)})
+            if seen[name] not in numbers:
+                numbers.append(seen[name])
+        out.append({"when": part["when"], "kind": part["kind"], "text": body, "stops": numbers})
+    return {"title": title[1].strip() if len(title) > 1 else "", "parts": out, "places": places}
+
+
 # NineS writes some requests itself (/phrase, /nearby, /prep) and they are remembered like chat. On screen they read as
 # what the traveler wanted, without the instructions meant for the model.
 _OWN = ((re.compile(r"^Give the user the exact local phrases needed for: \*\*(.+?)\*\*", re.S), "How do I say: {}"),

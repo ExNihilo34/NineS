@@ -59,6 +59,7 @@ from services.storage import (
     UserLocationState,
 )
 from services.tts import resolve_tts_lang, synthesize_pronunciation_mp3
+from services.websearch import look_up
 from services.weather_currency import (
     CountryTravelContext,
     WeatherAndCurrencyService,
@@ -1022,6 +1023,7 @@ class TravelCompanionAgent:
             "finds nothing concrete, say so in one line rather than inventing.\n"
             "5. **Getting There & Pro-Tip:** how to get there from where the traveler is (or the main "
             "gateway when they are far away), plus one street-smart tip for an American."
+            + look_up(f"{focus.label} events this week {datetime.now():%B %Y}", f"{focus.label} what's on exhibitions markets")
         )
         return await self.ask(
             user_id, prompt, include_nearby_category=["restaurant", "cafe", "attraction"],
@@ -1129,6 +1131,7 @@ class TravelCompanionAgent:
             "say so in one line rather than inventing.\n"
             "5. **Pro-Tip & Phrase:** one street-smart tip for an American here, plus one useful local "
             "phrase with phonetic pronunciation."
+            + look_up(f"events this week {datetime.now():%B %Y}", f"what's on today {datetime.now():%B} {datetime.now().day}")
         )
         return await self.ask(
             user_id, prompt, include_nearby_category=["restaurant", "cafe", "attraction"],
@@ -1229,12 +1232,15 @@ class TravelCompanionAgent:
             f"Create an actionable **Pre-Trip Preparation Briefing** for an American citizen traveling to **{destination}** "
             f"(Departure: {departure_date or 'Upcoming'}, Notes: {notes or 'None'}).\n\n"
             f"{geo_info}\n"
+            "The plug, voltage and emergency facts above are checked: repeat them as they are. Where a line above "
+            "tells the traveler to check something, say that it needs checking; never fill it in from memory.\n"
             "Cover:\n"
             "1. **US Citizen Entry & Documents:** Passport validity (3 vs 6 months), visa/eTA/ETIAS requirements, customs/medication gotchas (e.g. Adderall/Sudafed restrictions if applicable).\n"
             "2. **Money & Cards:** Live USD conversion cheat-sheet, cash vs. tap-to-pay reality, ATM tips (declining conversion), and tipping rules.\n"
-            "3. **Tech, Plugs & Transit:** Exact plug adapter needed vs. US 120V Type A/B, eSIM/roaming tip, and the #1 local transit/taxi app to download before landing.\n"
+            "3. **Tech, Plugs & Transit:** The plug and voltage facts above, in one line, eSIM/roaming tip, and the #1 local transit/taxi app to download before landing.\n"
             "4. **Packing & Cultural Readiness:** Current weather in °F, dress code/etiquette differences for Americans, and 3 essential phonetic phrases.\n"
             "5. **Current Advisories:** The current US State Department travel advisory level for this country and any recent changes to entry rules."
+            + look_up(f"{destination} entry requirements US citizens", f"{destination} travel advisory State Department")
         )
         return await self.ask(user_id, prompt, use_web_search=True, long_form=True, route=False)
 

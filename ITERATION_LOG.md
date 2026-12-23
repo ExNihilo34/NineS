@@ -108,3 +108,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Looking back, trail playback, false GPS jumps removed, better offline trips.
 - Tests: 771 passed.
 
+## 3.3.0 (2026-12-23)
+- Trip plans as a timeline; web searches in plain words; sourced plugs and voltage; a plan kept in Discord from the window.
+- Tests: 783 passed.
+

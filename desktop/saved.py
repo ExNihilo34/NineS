@@ -3,6 +3,7 @@ read from the database without ever writing to it. Standard library only."""
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import time
 from datetime import date
@@ -10,7 +11,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
-from services.shapes import entry_dict, known, lookback, place_label, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps
+from services.shapes import entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps
+
+_DAY = re.compile(r"^\s*(?:#{1,4}\s*)?\*{0,2}\s*((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+[A-Z][a-z]{2,8}\s+\d{1,2}|Day\s+\d{1,2})\b")
 
 
 def _rows(db: Path, sql: str, args: tuple = ()) -> list[SimpleNamespace]:
@@ -61,6 +64,20 @@ def _trip(raw: dict, focus: str) -> dict:
             "planned": bool(raw.get("itinerary")), "can_undo": False}
 
 
+def _plan_days(text: str) -> list[dict]:
+    """The saved plan cut at its day headings ("## Thu Jan 14: ..."), for reading it without the engine."""
+    days: list[list[str]] = []
+    for line in text.splitlines():
+        if m := _DAY.match(line):
+            days.append([m.group(1), line])
+        elif days and line.startswith("#") and not line.startswith("####"):
+            days.append(["", line])
+        elif days:
+            days[-1].append(line)
+    return [{"date": "", "label": label, "text": "\n".join(rest).strip(), **plan_parts("\n".join(rest))}
+            for label, *rest in days if label]
+
+
 def _trips(data_dir: Path, uid: int) -> list[tuple[dict, dict]]:
     try:
         store = json.loads((data_dir / "trips.json").read_text(encoding="utf-8"))
@@ -99,7 +116,7 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
         for row, raw in _trips(data_dir, uid):
             if row["id"] == params.get("id"):
                 text = raw.get("itinerary") or ""
-                return {**row, "days": [], "itinerary": text, "places": [], "money": {}, "forecast": None}
+                return {**row, "days": _plan_days(text), "itinerary": text, "places": [], "money": {}, "forecast": None}
         return None
     since = _days(params, 90 if name != "map" else 30)
     if name == "overview":

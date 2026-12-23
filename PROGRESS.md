@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 3.2.0 (run 3). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 3.3.0 (run 4). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -30,12 +30,16 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 1 | 3.0.0 | native desktop program, desk link, map, places fallback | 736 passed |
 | 2 | 3.1.0 | frosted glass, readable opening hours, chat without instructions, window driver | 758 passed |
 | 3 | 3.2.0 | Looking back (miles, hours, places, records), trail playback, false GPS jumps removed | 771 passed |
+| 4 | 3.3.0 | Trip timeline with numbered places, web searches in plain words, sourced plugs and voltage, plan to a Discord thread | 783 passed |
 
 ## Open problems
 - The Qt tests run on the PC, not on GitHub's checks (no Qt there); they are skipped where PySide6 is missing.
 - Free OpenStreetMap place servers are often overloaded; Photon covers plain searches, not filtered ones.
-- `/itinerary save` (a Discord thread) has no button in the window yet.
+- Emergency numbers outside the EU and the twelve countries with their own entry are not in NineS: it says to look them up.
+  They need an official source per country before they go in (never from memory).
+- Saudi Arabia's voltage is left out: the two public tables disagree.
+- NineS can learn a rule from a single question ("never suggest parks"); it should need more than one sign.
 
 ## Next ideas
-Real blur behind glass, a denser small-window layout, readable opening hours, a QR code for the phone link, photo moments,
-a second weather source, statistics about places and time, pictures in the README.
+A QR code for the phone link, photo moments, a second weather source, pictures in the README, first-run welcome, a full
+keyboard and screen-reader check, startup speed, answers that appear as they are written.

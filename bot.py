@@ -181,6 +181,14 @@ WHATS_NEW = {
         '• Flights are counted apart from the ground, and false GPS jumps no longer draw lines across the ocean.\n'
         '• While NineS is off, saved trips show plain dates and a countdown.'
     ),
+    "3.3.0": (
+        '🆕 **NineS 3.3.0**: trip plans you can walk through, and safer facts.\n'
+        '• **A plan is now a timeline**: morning, afternoon, evening, with numbered places that match the numbers on the map. Click one to fly there.\n'
+        '• **Fixed: web searches.** Plans and reports were looking up the wrong words, so they rarely found real events. Now they do, with links.\n'
+        '• **Fixed: plugs and voltage.** NineS could guess these. For 70 countries they now come from public tables, and it never fills gaps from memory.\n'
+        '• **Keep a plan in Discord** with one button.\n'
+        "• The plan opens at today's day while you're on the trip, and works while NineS is off."
+    ),
 }
 
 
@@ -659,6 +667,30 @@ class TravelCompanionBot(commands.Bot):
     # ------------------------------------------------------------------------
     # 2.1.0: the check-up ("is everything working?")
     # ------------------------------------------------------------------------
+    async def save_plan_thread(self, user_id: int, saved: "trips.Trip", name: Optional[str] = None,
+                               channel: Optional[discord.TextChannel] = None) -> tuple[str, str]:
+        """A copy of a trip's plan in its own thread (from `/itinerary save` or the desktop): (title, link)."""
+        s, e = saved.start_date, saved.end_date
+        default = f"✈️ {saved.city}" + (
+            f" · {s:%b} {s.day}–{e.day}" if s and e and s.month == e.month
+            else (f" · {s:%b} {s.day}–{e:%b} {e.day}" if s and e else "")
+        )
+        title = (name or default).strip()[:100] or default
+        thread = await (channel or self.home_channel).create_thread(
+            name=title,
+            type=discord.ChannelType.public_thread,
+            auto_archive_duration=10080,  # 7 days; archived threads stay readable
+            reason="NineS saved itinerary",
+        )
+        await thread.send(
+            f"📌 **Saved itinerary: {saved.destination}** ({saved.date_label()})"
+            + (f"\nInterests: {saved.interests}" if saved.interests else "")
+        )
+        for chunk in split_discord_message(saved.itinerary):
+            await thread.send(chunk)
+        trips.add_saved_thread(user_id, title, thread.id, thread.jump_url)
+        return title, thread.jump_url
+
     async def health_facts(self) -> dict:
         """Plain facts for services/checkup.py. No secrets and no position: only how fresh things are."""
         facts: dict = {"version": NINES_VERSION, "uptime_s": time.time() - self._started_at}
@@ -2080,25 +2112,8 @@ class TravelCompanionBot(commands.Bot):
             if not isinstance(channel, discord.TextChannel):
                 await self.out(interaction).send("❌ I can only create threads in a normal text channel.")
                 return
-            s, e = saved.start_date, saved.end_date
-            default = f"✈️ {saved.city}" + (
-                f" · {s:%b} {s.day}–{e.day}" if s and e and s.month == e.month
-                else (f" · {s:%b} {s.day}–{e:%b} {e.day}" if s and e else "")
-            )
-            title = (name or default).strip()[:100] or default
             try:
-                thread = await channel.create_thread(
-                    name=title,
-                    type=discord.ChannelType.public_thread,
-                    auto_archive_duration=10080,  # 7 days; archived threads stay readable
-                    reason="NineS saved itinerary",
-                )
-                await thread.send(
-                    f"📌 **Saved itinerary: {saved.destination}** ({saved.date_label()})"
-                    + (f"\nInterests: {saved.interests}" if saved.interests else "")
-                )
-                for chunk in split_discord_message(saved.itinerary):
-                    await thread.send(chunk)
+                title, url = await self.save_plan_thread(interaction.user.id, saved, name, channel)
             except discord.Forbidden:
                 await self.out(interaction).send(
                     "❌ I'm not allowed to create threads here. In Discord: Server Settings → Roles → my role "
@@ -2106,8 +2121,7 @@ class TravelCompanionBot(commands.Bot):
                     "**Send Messages in Threads**, then try again."
                 )
                 return
-            trips.add_saved_thread(interaction.user.id, title, thread.id, thread.jump_url)
-            await self.out(interaction).send(f"📌 Saved **{title}** to its own thread: {thread.jump_url}")
+            await self.out(interaction).send(f"📌 Saved **{title}** to its own thread: {url}")
 
         @itinerary.command(name="saved", description="List itineraries you've saved to threads")
         async def it_saved(interaction: discord.Interaction) -> None:

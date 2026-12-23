@@ -215,6 +215,15 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.3.0 (see docs\CHANGES_3.3.0.md)
+==============================================================================
+Trying every slow feature for real turned up two faults that also exist in
+  2.11.0: web searches for plans and reports used a piece of NineS's own
+  instructions as the query, and a pre-trip briefing stated that Portugal has
+  120V and American sockets. Both are fixed at the root. A trip plan is now a
+  timeline.
+
+==============================================================================
 WHAT CHANGED IN 3.2.0 (see docs\CHANGES_3.2.0.md)
 ==============================================================================
 The saved trail was only a picture. Now it can be played back, and a new

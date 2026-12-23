@@ -14,6 +14,7 @@ Item {
     property bool planning: false
     property string planningId: ""
     property bool stale: false
+    property bool keeping: false
 
     function receive(q) { if (q.id) pick(q.id); if (q.add) add.start(null) }
     function shown() { load() }
@@ -32,12 +33,21 @@ Item {
         Api.call("trip", { id: id }, d => {
             if (chosen !== id) return
             t = d
-            if (fresh) { day = 0; stale = false }
-            tm.map.markers = JSON.stringify(d.places.map(p => ({ lat: p.lat, lon: p.lon, size: 6 })))
-            Qt.callLater(frame)
+            if (fresh) { const today = Qt.formatDate(new Date(), "yyyy-MM-dd"); day = d.days.findIndex(x => x.date === today) + 1; stale = false }
+            if (day > d.days.length) day = 0
+            pins(); Qt.callLater(frame)
         })
     }
-    function frame() { if (!t) return; const spots = t.places.filter(p => p.lat || p.lon).map(p => [p.lat, p.lon]); if (spots.length > 1) tm.show(spots, 40, false); else if (t.lat || t.lon) tm.jump(t.lat, t.lon, 11) }
+    // With one day open, the map carries that day's numbers; with all of them, every place of the trip.
+    readonly property var oneDay: t && day > 0 && t.days[day - 1] ? t.days[day - 1] : null
+    onOneDayChanged: { pins(); frame() }
+    function pins() {
+        if (!t) return
+        tm.map.selected = -1
+        tm.map.markers = JSON.stringify(oneDay && oneDay.places ? oneDay.places.map(p => ({ lat: p.lat, lon: p.lon, size: 11, label: "" + p.n })) : t.places.map(p => ({ lat: p.lat, lon: p.lon, size: 6 })))
+    }
+    function showPlace(p) { if (p) { detail.contentY = 0; tm.map.selected = p.n - 1; tm.go(p.lat, p.lon, 16.2) } }
+    function frame() { if (!t) return; const spots = (oneDay && oneDay.places && oneDay.places.length ? oneDay.places : t.places).filter(p => p.lat || p.lon).map(p => [p.lat, p.lon]); if (spots.length > 1) { tm.show(spots, 56, false); tm.map.pan(0, -34) } else if (t.lat || t.lon) tm.jump(t.lat, t.lon, 11) }
     function plan(request) {
         if (planning) return
         planning = true; planningId = chosen
@@ -148,6 +158,7 @@ Item {
                         icon: "\uE787"; title: "Day by day"
                         sub: page.stale ? "Written before your last change. Write it again to match." : ""
                         Btn { small: true; visible: !!page.t && page.t.can_undo && !page.planning; text: "Earlier plan"; glyph: "\uE7A7"; onClicked: Api.call("trip_undo", { id: page.chosen }, () => { page.pick(page.chosen); page.app.toast("Switched to the plan before this one", "ok") }) }
+                        IconBtn { visible: !!page.t && page.t.planned; glyph: "\uE8F2"; tip: "Keep a copy in its own Discord thread"; enabled: Api.on && !page.keeping; onClicked: { page.keeping = true; Api.call("trip_thread", { id: page.chosen }, d => { page.keeping = false; page.app.toast("Saved in Discord as " + d.title, "ok") }, m => { page.keeping = false; page.app.toast(m, "bad") }) } }
                         IconBtn { visible: !!page.t && page.t.planned; glyph: "\uE8C8"; tip: "Copy the plan"; onClicked: Shell.copy(Shell.plain(page.t.itinerary), "Plan copied") }
                         Btn { small: true; kind: page.t && page.t.planned ? "quiet" : "primary"; text: page.t && page.t.planned ? "Write it again" : "Write the plan"; busy: page.planning; enabled: Api.on && !busy; onClicked: page.plan("") }
                     }
@@ -161,10 +172,17 @@ Item {
                             visible: !!page.t && page.t.days.length > 1
                             Layout.fillWidth: true
                             spacing: 8
-                            Chip { text: "Everything"; on: page.day === 0; onClicked: page.day = 0 }
+                            Chip { text: "Whole plan"; on: page.day === 0; onClicked: page.day = 0 }
                             Repeater { model: page.t ? page.t.days : []; Chip { required property var modelData; required property int index; text: modelData.label; on: page.day === index + 1; onClicked: page.day = index + 1 } }
                         }
-                        Rich { Layout.fillWidth: true; Layout.maximumWidth: 860; source: page.t ? (page.day > 0 && page.t.days[page.day - 1] ? page.t.days[page.day - 1].text : page.t.itinerary) : "" }
+                        PlanDay { visible: !!page.oneDay; Layout.fillWidth: true; Layout.maximumWidth: 860; Layout.topMargin: 6; d: page.oneDay && page.oneDay.parts ? page.oneDay : ({ parts: [], places: [], title: "" }); onPlacePicked: p => page.showPlace(p) }
+                        Rich { visible: !page.oneDay; Layout.fillWidth: true; Layout.maximumWidth: 860; source: page.t && !page.oneDay ? page.t.itinerary : "" }
+                        RowLayout {
+                            visible: !!page.oneDay
+                            spacing: 10
+                            Btn { small: true; text: "Day before"; glyph: "\uE76B"; enabled: page.day > 1; onClicked: page.day-- }
+                            Btn { small: true; text: "Next day"; glyph: "\uE76C"; enabled: !!page.t && page.day < page.t.days.length; onClicked: page.day++ }
+                        }
                         RowLayout {
                             spacing: 10
                             Field { id: change; Layout.fillWidth: true; glyph: "\uE70F"; placeholderText: "Change something: swap Thursday for something indoors"; onAccepted: if (text.trim()) page.plan(text) }

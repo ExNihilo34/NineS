@@ -8,6 +8,8 @@ from datetime import date
 from typing import Any
 import httpx
 
+from services.power import power
+
 from services import metrics
 
 logger = logging.getLogger("nines.weather_currency")
@@ -88,6 +90,11 @@ WMO_WEATHER_CODES: dict[int, str] = {
 }
 
 # Curated baseline reference specifically for an English-speaking American abroad
+# 112 reaches police, ambulance and fire, free of charge, in every EU member state.
+# Source: the European Commission, digital-strategy.ec.europa.eu/en/policies/112 (looked up 2026-12-23).
+EU_EMERGENCY = "112 (police, ambulance and fire)"
+EU_MEMBERS = frozenset("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK".split())
+
 AMERICAN_ABROAD_BASELINES: dict[str, dict[str, str]] = {
     "JP": {
         "currency": "JPY",
@@ -466,9 +473,10 @@ class WeatherAndCurrencyService:
         else:
             # Never guess (the old default silently used EUR for e.g. China or Egypt).
             curr_code, curr_symbol = await self._lookup_currency(cc)
-            emergency = "112 (International GSM Emergency Number) or 911"
+            emergency = EU_EMERGENCY if cc in EU_MEMBERS else "Look up the local number before you go; 112 works from many cell phones"
             plugs = "Check local outlet type (often Type C/F in Europe/Asia); bring a universal adapter"
             voltage = "Typically 220–240V outside North America (verify 100-240V label on chargers)"
+            plugs, voltage = power(cc) or (plugs, voltage)
             tap_water = "Verify local municipal water safety; choose sealed bottled water if unsure"
             tipping = "Check bill for service charge; 5–10% is generally appreciated for sit-down service"
             payment = "Use a no-foreign-transaction-fee Visa/Mastercard and always choose to be charged in local currency (decline Dynamic Currency Conversion)"

@@ -35,7 +35,9 @@ from services import checkup, live_config, metrics
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
 from services.hours import now_at
-from services.shapes import entry_dict, known, lookback, place_label, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps
+from services.shapes import (entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict,
+                             visited, without_jumps)
+from services.websearch import look_up
 
 logger = logging.getLogger(__name__)
 
@@ -434,12 +436,15 @@ class Desk:
         t = self._need_trip(params)
         row = self._trip_row(t, trips.get_trip(self.uid))
         try:
-            row["days"] = [{"date": d.isoformat(), "label": f"{d:%a %b} {d.day}", "text": text}
+            row["days"] = [{"date": d.isoformat(), "label": f"{d:%a %b} {d.day}", "text": text, **plan_parts(text)}
                            for d, text in trips.itinerary_days(t)]
         except Exception:
             logger.warning("Desk: the day-by-day plan could not be cut into days")
             row["days"] = []
         row["itinerary"] = t.itinerary
+        first, last = (row["days"][0]["text"], row["days"][-1]["text"]) if row["days"] else ("", "")
+        row["before"] = t.itinerary.split(first, 1)[0].strip() if first else ""
+        row["after"] = t.itinerary.split(last, 1)[-1].strip() if last else ""
         row["places"] = [{"name": str(p.get("name") or ""), "lat": p.get("lat") or p.get("latitude") or 0.0,
                           "lon": p.get("lon") or p.get("longitude") or 0.0, "maps": p.get("maps_url") or ""}
                          for p in t.places]
@@ -514,6 +519,21 @@ class Desk:
         now = trips.find_trip(self.uid, t.id)
         changed = bool(now and now.itinerary and now.itinerary != before)
         return {"id": t.id, "changed": changed, "message": "" if changed else text}
+
+    @action("trip_thread")
+    async def trip_thread(self, params: dict) -> dict:
+        """Keep a copy of the plan in its own Discord thread, like `/itinerary save`."""
+        t = self._need_trip(params)
+        if not t.itinerary.strip():
+            raise DeskError("There is no plan to save yet.")
+        if self.bot is None or self.bot.home_channel is None:
+            raise DeskError("NineS isn't connected to Discord right now.")
+        try:
+            title, url = await self.bot.save_plan_thread(self.uid, t)
+        except Exception as exc:
+            logger.warning("Desk: the plan could not be saved to a thread (%s)", type(exc).__name__)
+            raise DeskError("Discord didn't let NineS make a thread. It needs the Create Public Threads permission in #nines.")
+        return {"title": title, "url": url}
 
     @action("trip_undo")
     async def trip_undo(self, params: dict) -> dict:
@@ -684,7 +704,8 @@ class Desk:
         text = await self.agent.ask(
             self.uid, "URGENT SAFETY & MEDICAL BRIEFING: Provide the user's immediate local emergency numbers "
             "(police/ambulance vs US 911), the closest verified hospitals/clinics/pharmacies from the nearby list with "
-            "Google Maps links, and how an American citizen can contact the nearest US Embassy/Consulate.",
+            "Google Maps links, and how an American citizen can contact the nearest US Embassy/Consulate."
+            + look_up("nearest US embassy consulate emergency phone American citizens"),
             include_nearby_category=["hospital", "pharmacy"], use_web_search=True, remember=False)
         return {"text": text}
 

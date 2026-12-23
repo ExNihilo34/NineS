@@ -270,13 +270,6 @@ def clean_answer(text: str, json_mode: bool) -> str:
     return text
 
 
-def search_query(prompt: str) -> str:
-    """The traveler's own words: the part after NineS's '=== USER REQUEST ===' marker."""
-    marker = "=== USER REQUEST ==="
-    q = prompt.rsplit(marker, 1)[-1] if marker in prompt else prompt[-300:]
-    return " ".join(q.split())[:200]
-
-
 class OracleBackend(LLMBackend):
     name = "Oracle"
 
@@ -411,15 +404,19 @@ class OracleBackend(LLMBackend):
     async def _search(self, prompt: str, loc: Optional[dict[str, str]]) -> list[dict]:
         from services import websearch
 
-        query = search_query(prompt)
         city = (loc or {}).get("city")
-        if city and city.lower() not in query.lower():
-            query = f"{query} {city}"
-        try:
-            return await (self._searcher or websearch.search)(query, 5)
-        except Exception as exc:  # a failed lookup must never cost the answer
-            logger.warning("Web lookup for Oracle failed (%s); answering without it", exc)
-            return []
+        queries = [q if not city or city.lower() in q.lower() else f"{q} {city}" for q in websearch.queries_in(prompt)]
+        find = self._searcher or websearch.search
+        found = await asyncio.gather(*(find(q, 5) for q in queries), return_exceptions=True)
+        out: dict[str, dict] = {}
+        for depth in range(5):                          # the best hit of every search first
+            for hits in found:
+                if isinstance(hits, list) and depth < len(hits):
+                    out.setdefault(hits[depth]["url"], hits[depth])
+        for problem in found:
+            if isinstance(problem, BaseException):      # a failed lookup must never cost the answer
+                logger.warning("Web lookup for Oracle failed (%s); answering without it", problem)
+        return list(out.values())[:8]
 
     async def describe_image(self, jpeg: bytes, instruction: str) -> str:
         """One short description of a photo by Oracle's loaded model ('' if that model can't see)."""

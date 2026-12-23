@@ -17,6 +17,32 @@ _SNIPPET = re.compile(r'class="result__snippet"[^>]*>(.*?)</a>', re.S)
 _TAG = re.compile(r"<[^>]+>")
 
 
+# 3.3.0: NineS's longer jobs (a trip plan, a report) are pages of instructions, and searching the web for a piece
+# of them found style guides about "formatting". Such a prompt now says in plain words what to look up.
+LOOK_UP = "=== LOOK UP ==="
+MAX_QUERIES = 3
+
+
+def look_up(*queries: str) -> str:
+    """The block a long prompt ends with: one web search per line."""
+    lines = [" ".join(q.split())[:150] for q in queries if q and q.strip()]
+    return f"\n\n{LOOK_UP}\n" + "\n".join(lines[:MAX_QUERIES]) if lines else ""
+
+
+def queries_in(prompt: str) -> list[str]:
+    """What to search for: the LOOK UP lines, else the traveler's own words, else nothing at all."""
+    if LOOK_UP in prompt:
+        block = prompt.rsplit(LOOK_UP, 1)[1].strip().split("\n\n", 1)[0]
+        return [" ".join(q.split())[:200] for q in block.splitlines() if q.strip()][:MAX_QUERIES]
+    marker = "=== USER REQUEST ==="
+    if marker in prompt:
+        prompt = prompt.rsplit(marker, 1)[1]
+    elif len(prompt) > 400:
+        return []                                      # instructions, not a question
+    words = " ".join(prompt.split())[:200]
+    return [words] if words else []
+
+
 def _text(fragment: str) -> str:
     return " ".join(html.unescape(_TAG.sub("", fragment)).split())
 

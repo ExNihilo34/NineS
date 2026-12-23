@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.3.0
+Trying every slow feature for real turned up two faults that also exist in 2.11.0: web searches for plans and reports used a piece of NineS's own instructions as the query, and a pre-trip briefing stated that Portugal has 120V and American sockets. Both are fixed at the root. A trip plan is now a timeline.
+- Full notes: `docs/CHANGES_3.3.0.md`.
+
 ## 3.2.0
 The saved trail was only a picture. Now it can be played back, and a new "Looking back" view in the Journal says where the time went.
 - Full notes: `docs/CHANGES_3.2.0.md`.

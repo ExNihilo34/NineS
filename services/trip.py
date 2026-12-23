@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 from services.live_config import DATA_DIR, _lock, _write, get_setting
 from services.location import NearbyPlace, build_directions_url, haversine_meters
+from services.websearch import look_up
 
 if TYPE_CHECKING:
     from services.agent import TravelCompanionAgent
@@ -1382,7 +1383,19 @@ class TripPlanner:
             "keep each day to ~120-180 words. No preamble.\n"
             + ("6. This is a REVISION: apply the request, keep the rest of the plan stable, and say in one "
                "line at the top what changed.\n" if previous else "")
+            + look_up(*self._event_searches(trip))
         )
+
+    @staticmethod
+    def _event_searches(trip: Trip) -> list[str]:
+        """What a person would type to find out what is on: the dates, then the interests, then closures."""
+        s, e, likes = trip.start_date, trip.end_date, " ".join(re.split(r"[,;]\s*", trip.interests or "")[:3])
+        when = "this month"
+        if s:
+            when = f"{s:%B} {s.day}" + (f"-{e.day}" if e and e.month == s.month and e != s else "") + f" {s.year}"
+        month = f"{s:%B %Y}" if s else ""
+        return [f"{trip.city} events {when}", f"{trip.city} {likes or 'exhibitions concerts'} {month}",
+                f"{trip.city} museums closed days opening hours {month}"]
 
     # --- 1.6.0: a trip at a glance (no model call) ------------------------------
     async def card(self, user_id: int, trip: Trip, saved: bool = False) -> str:
