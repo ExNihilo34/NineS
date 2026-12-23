@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
+from services import checklist
 from services.shapes import entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
 
 _DAY = re.compile(r"^\s*(?:#{1,4}\s*)?\*{0,2}\s*((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+[A-Z][a-z]{2,8}\s+\d{1,2}|Day\s+\d{1,2})\b")
@@ -61,7 +62,8 @@ def _trip(raw: dict, focus: str) -> dict:
             "dates": _when(start, end, status)[0], "countdown": _when(start, end, status)[1],
             "status": status, "days_until": None, "focus": raw.get("id") == focus,
             "interests": raw.get("interests") or "", "notes": raw.get("notes") or [],
-            "planned": bool(raw.get("itinerary")), "can_undo": False}
+            "planned": bool(raw.get("itinerary")), "can_undo": False,
+            "todo": checklist.clean(raw.get("todo")), "ready": checklist.ready(checklist.clean(raw.get("todo")))}
 
 
 def _plan_days(text: str) -> list[dict]:

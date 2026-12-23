@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from services import checklist
 from services.live_config import DATA_DIR, _lock, _write, get_setting
 from services.location import NearbyPlace, build_directions_url, haversine_meters
 from services.websearch import look_up
@@ -77,6 +78,7 @@ class Trip:
     notes: list[str] = field(default_factory=list)       # the traveler's own notes and to-dos
     reminded: list[int] = field(default_factory=list)    # countdown heads-ups already posted (days before)
     previous_itinerary: str = ""  # the itinerary before the last rebuild (one step of undo)
+    todo: list[dict[str, Any]] = field(default_factory=list)    # 3.7.0: the "get ready" list (services/checklist.py)
 
     @classmethod
     def from_dict(cls, raw: Any) -> "Trip":
@@ -101,6 +103,7 @@ class Trip:
                 setattr(trip, name, date.fromisoformat(str(value)).isoformat() if value else None)
             except ValueError:
                 setattr(trip, name, None)
+        trip.todo = checklist.clean(trip.todo)
         trip.searched = [str(x) for x in trip.searched] if isinstance(trip.searched, list) else []
         trip.places = [x for x in trip.places if isinstance(x, dict)] if isinstance(trip.places, list) else []
         trip.notes = [str(x) for x in trip.notes if x] if isinstance(trip.notes, list) else []
@@ -1545,6 +1548,8 @@ def trip_heads_up(trip: Trip, days: int, ctx: Any = None, forecast: list[dict[st
         lines.append(f"💱 {money}")
     if trip.notes:
         lines.append(f"📝 Your notes: {'; '.join(trip.notes[-6:])[:300]}")
+    if things := checklist.left(trip.todo):
+        lines.append(f"✅ {things}")
     lines.append("🗺️ Day-by-day plan ready: `/trip show`" if trip.itinerary
                  else f"🗺️ No day-by-day plan yet: say **plan my {short} trip**.")
     lines.append("*(`/settings set trip_reminders off` stops these.)*")

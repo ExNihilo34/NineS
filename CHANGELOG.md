@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.7.0
+A trip now has a list to tick off, and searching for places that are open no longer shows closed ones.
+- Full notes: `docs/CHANGES_3.7.0.md`.
+
 ## 3.6.0
 The emergency screen listed an assisted-living home and a massage shop, because they were nearest. Now it puts first what helps someone who is hurt. The journal has a page for the phone's pictures.
 - Full notes: `docs/CHANGES_3.6.0.md`.

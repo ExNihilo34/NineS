@@ -211,6 +211,13 @@ WHATS_NEW = {
         "• **Photos in your journal** (desktop): your phone's pictures by time and place. macOS has to allow it first; the page tells you which switch.\n"
         '• **Nearby** no longer misses the closest places in busy streets when it uses the free map.'
     ),
+    "3.7.0": (
+        '🆕 **NineS 3.7.0**: get ready, one tick at a time.\n'
+        '• **A "get ready" list for every trip** (desktop, Trips): made for the destination, with your own things added. The countdown notes here say what\'s still left.\n'
+        '• **Nearby starts with ideas that fit the hour**: breakfast in the morning, the way home at night.\n'
+        '• **"Open now" means it**: on the free map it used to list closed places too.\n'
+        '• **"Pick for me"** now chooses from the list you\'re looking at.'
+    ),
 }
 
 

@@ -124,3 +124,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Emergency numbers from two agreeing lists, real hospitals first, photo page, nearest places no longer missed on the free map.
 - Tests: 810 passed.
 
+## 3.7.0 (2026-12-23)
+- "Get ready" list per trip, Nearby ideas by the hour, an honest "open now" on the free map.
+- Tests: 815 passed.
+

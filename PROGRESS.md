@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 3.6.0 (run 7). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 3.7.0 (run 8). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -34,6 +34,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 5 | 3.4.0 | Answers appear while they are written, Stop ends the work, made-up place codes removed | 790 passed |
 | 6 | 3.5.0 | Living sky, taxi card with the map's own address, QR code for the phone, stricter learning; restart, photo chat and proposals tried for real | 803 passed |
 | 7 | 3.6.0 | Emergency numbers from two agreeing lists, real hospitals first, photo page, nearest places no longer missed | 810 passed |
+| 8 | 3.7.0 | Get-ready list per trip, Nearby ideas by the hour, closed places no longer shown as open | 815 passed |
 
 ## Open problems
 - Phone photos (digests since 2.11.0, the Photos page since 3.6.0) stay empty until the owner allows it on the Mac: System
@@ -46,4 +47,4 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 
 ## Next ideas
 A second weather source, pictures in the README, first-run welcome, a full keyboard and screen-reader check, faster first
-opening after a restart of the PC (about 7 s cold, 1.2 s after that), showing a photo's spot on the map.
+opening after a restart of the PC (about 7 s cold, 1.2 s after that), a photo's spot on the map, ticking the trip list from the phone.

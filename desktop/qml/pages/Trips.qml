@@ -91,6 +91,7 @@ Item {
                         RowLayout {
                             Txt { text: row.modelData.title; font.pixelSize: 16; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; maximumLineCount: 2 }
                             Icon { visible: row.modelData.focus && page.trips.length > 1; glyph: "\uE735"; size: 13; color: Theme.warn }
+                            Ring { visible: !!row.modelData.ready && row.modelData.ready[1] > 0 && row.modelData.status !== "past"; done: visible ? row.modelData.ready[0] : 0; all: visible ? row.modelData.ready[1] : 0; size: 32; words: false }
                         }
                         Txt { text: row.modelData.dates; soft: true; font.pixelSize: 12; Layout.fillWidth: true }
                         RowLayout {
@@ -152,6 +153,13 @@ Item {
                         Repeater { model: page.t && page.t.forecast ? page.t.forecast : []; Row { required property var modelData; spacing: 8; Weather { size: 32; condition: modelData.condition } Column { Txt { text: Fmt.weekday(modelData.date, 1); font.pixelSize: 12; soft: true } Txt { text: modelData.high_f + "° / " + modelData.low_f + "°"; font.pixelSize: 13; font.weight: Font.DemiBold } } } }
                     }
                 }
+                GetReady {
+                    visible: !!page.t && page.t.status !== "past"
+                    Layout.fillWidth: true
+                    trip: page.t
+                    onChanged: ready => { page.trips = page.trips.map(x => x.id === page.chosen ? Object.assign({}, x, { ready: ready }) : x); page.app.refresh() }
+                    onWrong: message => page.app.toast(message, "bad")
+                }
                 Card {
                     Layout.fillWidth: true
                     Heading {
@@ -196,7 +204,7 @@ Item {
                     columnSpacing: 16; rowSpacing: 18
                     Card {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
-                        Heading { icon: "\uE70B"; title: "Notes and to-dos" }
+                        Heading { icon: "\uE70B"; title: "Notes for the plan"; sub: "NineS works these into the days it writes." }
                         Repeater {
                             model: page.t ? page.t.notes : []
                             RowLayout {
@@ -209,7 +217,7 @@ Item {
                         }
                         RowLayout {
                             spacing: 8
-                            Field { id: note; Layout.fillWidth: true; placeholderText: "Book the tickets…"; onAccepted: if (text.trim()) Api.call("trip_note", { id: page.chosen, text: text }, () => { clear(); page.load() }) }
+                            Field { id: note; Layout.fillWidth: true; placeholderText: "One slow morning, a day by the sea…"; onAccepted: if (text.trim()) Api.call("trip_note", { id: page.chosen, text: text }, () => { clear(); page.load() }) }
                             IconBtn { size: 40; glyph: "\uE710"; tip: "Add the note"; enabled: Api.on && note.text.trim() !== ""; onClicked: note.accepted() }
                         }
                         Item { Layout.fillHeight: true }

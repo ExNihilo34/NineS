@@ -14,6 +14,17 @@ Item {
     property bool advising: false
     property bool openNow: false
 
+    // The first ideas follow the clock at the place where you are.
+    readonly property var idea: {
+        const o = app.overview, zone = o && o.weather && o.weather.now ? o.weather.now.timezone || "" : ""
+        const hour = parseInt(Shell.timeAt(zone, Date.now() / 1000).replace(/^.*?(\d+):\d+\s*(AM|PM).*$/i, (m, h, half) => (h % 12) + (/pm/i.test(half) ? 12 : 0)))
+        const rest = ["Restroom", "restroom", "\uE77B", "The nearest one", false], cash = ["Cash", "atm", "\uE8C7", "ATMs around you", false], help = ["Pharmacy", "pharmacy", "\uE95E", "For what you forgot", true]
+        if (hour >= 5 && hour < 11) return { title: "Good morning", tiles: [["Breakfast", "breakfast", "\uED56", "Open now", true], ["Good coffee", "coffee", "\uEC32", "Open now", true], ["A walk", "park", "\uE706", "Parks close by", false], ["Groceries", "grocery", "\uE7BF", "For the day", true], rest, help] }
+        if (hour >= 11 && hour < 16) return { title: "Middle of the day", tiles: [["Lunch", "lunch", "\uED56", "Open now", true], ["Something to see", "museum", "\uE8B9", "Museums open now", true], ["Good coffee", "coffee", "\uEC32", "Open now", true], ["A place to work", "coworking", "\uE7F8", "Desk and Wi-Fi", true], rest, cash] }
+        if (hour >= 16 && hour < 22) return { title: "This evening", tiles: [["Dinner", "restaurant", "\uED56", "Open now", true], ["A drink", "bar", "\uEC4F", "Bars open now", true], ["The sunset", "viewpoint", "\uE706", "Places with a view", false], ["The way home", "transit", "\uE7C0", "Stations close by", false], cash, help] }
+        return { title: "Up late", tiles: [["Food at this hour", "restaurant", "\uED56", "Only what is open now", true], ["Late pharmacy", "pharmacy", "\uE95E", "Open now", true], ["The way home", "transit", "\uE7C0", "Stations close by", false], cash, rest, ["Hospital", "hospital", "\uE95E", "If it can't wait", false]] }
+    }
+    function go(kind, now, place) { openNow = now; what.text = kind; where.text = place; search() }
     function receive(q) { if (q.what) { what.text = q.what; if (q.place !== undefined) where.text = q.place; search() } }
     function shown() { what.forceActiveFocus() }
     function search() {
@@ -28,7 +39,7 @@ Item {
     function frame() { if (d && tm.width > 0) tm.show(d.places.map(p => [p.lat, p.lon]).concat([[d.lat, d.lon]]), 70, false) }
     function advise() {
         advising = true
-        Api.call("nearby_advice", { what: what.text, place: where.text }, got => { advising = false; advice = got.text }, m => { advising = false; app.toast(m, "bad") })
+        Api.call("nearby_advice", { what: what.text, place: where.text, shown: d ? d.places.map(p => p.name + " (" + [p.hours || (p.open ? "open now" : ""), p.miles.toFixed(2) + " mi"].filter(x => x).join(", ") + ")") : [] }, got => { advising = false; advice = got.text }, m => { advising = false; app.toast(m, "bad") })
     }
     function pick(i) { chosen = i; tm.map.selected = i; if (i >= 0) { list.positionViewAtIndex(i, ListView.Contain) } }
 
@@ -59,9 +70,45 @@ Item {
                 Layout.fillHeight: true
                 Layout.fillWidth: true
                 Layout.preferredWidth: 5
-                Empty { visible: !page.d && !page.busy && !page.problem; anchors.centerIn: parent; width: parent.width - 40; glyph: "\uE721"; title: "What are you after?"; text: "Pick a kind of place above, or describe it in your own words." }
+                Scroll {
+                    visible: !page.d && !page.busy && !page.problem
+                    anchors.fill: parent
+                    contentHeight: start.implicitHeight + 20
+                    ColumnLayout {
+                        id: start
+                        width: parent.width - 12
+                        spacing: 14
+                        Txt { text: page.idea.title; font.family: Theme.display; font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 2; columnSpacing: 12; rowSpacing: 12
+                            Repeater {
+                                model: page.idea.tiles
+                                Card {
+                                    id: tile
+                                    required property var modelData
+                                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
+                                    hoverable: true; pad: 18
+                                    onClicked: page.go(modelData[1], modelData[4], "")
+                                    Rectangle { width: 42; height: 42; radius: 14; gradient: Gradient { GradientStop { position: 0; color: Theme.wash(Theme.accent, 0.3) } GradientStop { position: 1; color: Theme.wash(Theme.accent2, 0.3) } } Icon { anchors.centerIn: parent; glyph: tile.modelData[2]; size: 18; color: Theme.accent } }
+                                    Txt { text: tile.modelData[0]; font.pixelSize: 16; font.weight: Font.DemiBold; Layout.fillWidth: true; Layout.topMargin: 4 }
+                                    Txt { text: tile.modelData[3]; soft: true; font.pixelSize: 13; Layout.fillWidth: true }
+                                    Item { Layout.fillHeight: true }
+                                }
+                            }
+                        }
+                        Card {
+                            id: ahead
+                            readonly property var trip: page.app.overview ? page.app.overview.trip : null
+                            visible: !!trip && trip.status === "upcoming"
+                            Layout.fillWidth: true; pad: 18; tint: Theme.wash(Theme.accent2, 0.07)
+                            Heading { icon: "\uE709"; title: ahead.trip ? "Scout " + (ahead.trip.city || ahead.trip.title) + " before you go" : ""; sub: ahead.trip ? ahead.trip.countdown : "" }
+                            Flow { Layout.fillWidth: true; spacing: 8; Repeater { model: ["Breakfast", "Museum", "Viewpoint", "Local food"]; Chip { required property string modelData; text: modelData; onClicked: page.go(modelData, false, ahead.trip.title) } } }
+                        }
+                    }
+                }
                 Empty { visible: page.problem !== "" && !page.busy; anchors.centerIn: parent; width: parent.width - 40; glyph: "\uE7BA"; title: "That didn't work"; text: page.problem; Btn { text: "Try again"; onClicked: page.search() } }
-                Empty { visible: !!page.d && page.d.places.length === 0 && !page.busy && !page.problem; anchors.centerIn: parent; width: parent.width - 40; glyph: "\uE721"; title: "Nothing found close by"; text: "Try other words, turn off “Open now”, or widen the search radius in Settings." }
+                Empty { visible: !!page.d && page.d.places.length === 0 && !page.busy && !page.problem; anchors.centerIn: parent; width: parent.width - 40; glyph: "\uE721"; title: "Nothing found close by"; text: page.openNow ? "Nothing here is known to be open right now. Turn off “Open now” to see everything." : "Try other words, or widen the search radius in Settings." }
                 Thinking { visible: page.busy; width: parent.width; what: "Asking the map services"; lines: 6 }
                 ListView {
                     id: list

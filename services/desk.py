@@ -32,7 +32,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from services import checkup, live_config, metrics
+from services import checklist, checkup, live_config, metrics
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
 from services.hours import now_at
@@ -96,6 +96,11 @@ def nearby_dict(p: Any, clock: Optional[datetime] = None) -> dict:
             "hours": said["text"] if said else p.hours or "", "lat": p.latitude,
             "lon": p.longitude, "maps": p.maps_url, "directions": p.directions_url,
             "wheelchair": p.wheelchair, "dogs": p.dogs_allowed}
+
+
+def open_first(places: list[dict]) -> list[dict]:
+    """For "open now": what is known to be open, then what might be (no hours on the map). Never what is closed."""
+    return [p for p in places if p["open"]] + [{**p, "hours": p["hours"] or "Hours not known"} for p in places if p["open"] is None]
 
 
 NOT_A_PHARMACY = re.compile(r"massage|herb|acupunct|oriental|chinese med|homeopath|veterin|supplement|vitamin", re.I)
@@ -401,43 +406,50 @@ class Desk:
         found = match_category(what)
         category = found.key if found else what
         limit = _int(params, "limit", 12, 3, 20)
+        # Google leaves closed places out by itself. The free map can't, so more are fetched and sorted out here.
+        fetch = limit if getattr(self.location, "google_maps_api_key", None) or not filters.open_now else 80
         radius = int(float(live_config.get_setting("search_radius_miles", 0.75)) * 1609.344)
         if params.get("miles"):
             radius = int(max(0.1, min(5.0, float(params["miles"]))) * 1609.344)
         if where:
             from services.places import search_places
             focus = await self._find(where)
-            rows = await search_places(self.location, focus, [category], limit, filters)
+            rows = await search_places(self.location, focus, [category], fetch, filters)
             center, label = (focus.lat, focus.lon), focus.label
         else:
             state = await self._need_fix()
             try:
                 rows = await self.location.find_nearby_places(state.latitude, state.longitude, category=category,
-                                                              radius_m=radius, limit=limit, filters=filters)
+                                                              radius_m=radius, limit=fetch, filters=filters)
             except RuntimeError as exc:
                 logger.warning("Desk: place search failed (%s)", exc)
                 raise DeskError("The map services are busy right now. Try again in a minute.") from None
             center, label = (state.latitude, state.longitude), place_label(state.neighborhood, state.city)
         clock = await self._clock(*center) if any(p.hours for p in rows) else None
+        places = [nearby_dict(p, clock) for p in rows]
         return {"what": found.label if found else what, "where": label, "lat": center[0], "lon": center[1],
-                "places": [nearby_dict(p, clock) for p in rows], "elsewhere": bool(where)}
+                "places": open_first(places)[:limit] if filters.open_now else places[:limit], "elsewhere": bool(where)}
 
     @action("nearby_advice")
     async def nearby_advice(self, params: dict) -> dict:
         what = _text(params, "what", 80, "What are you looking for?")
         where = _text(params, "place", 200)
+        # What the window shows: the pick has to come from there, with the hours as they are at this moment.
+        shown = [" ".join(str(line).split())[:120] for line in (params.get("shown") or [])][:20]
+        only = ("" if not shown else "\n\nThey are looking at this list right now. Recommend one to three places from it and no "
+                "others; say so if a place's hours are not known: " + "; ".join(shown))
         if where:
             text = await self.agent.ask(
                 self.uid, f"The user is looking for **{what}** in or near **{where}**, which is NOT where their phone "
                 "is. Recommend the best options from the verified places list for that place, with clickable Google "
-                "Maps links and one line on why each is worth it.", include_nearby_category=what, place=where)
+                "Maps links and one line on why each is worth it." + only, include_nearby_category=what, place=where)
         else:
             state = await self._need_fix()
             text = await self.agent.ask(
                 self.uid, f"The user is looking for **{what}** near their current phone GPS location "
                 f"({state.neighborhood}, {state.city}). Recommend the best options from the verified nearby places "
                 "list, include walking distance in miles/minutes, clickable Google Maps links, and any "
-                "American-specific payment/tipping/ordering tips.", include_nearby_category=what)
+                "American-specific payment/tipping/ordering tips." + only, include_nearby_category=what)
         return {"text": text, "at": time.time()}
 
     @action("map")
@@ -469,7 +481,7 @@ class Desk:
                 "dates": t.date_label(), "countdown": t.countdown(), "status": t.status(),
                 "days_until": t.days_until(), "focus": bool(focus is not None and focus.id == t.id),
                 "interests": t.interests, "notes": t.notes, "planned": bool(t.itinerary.strip()),
-                "can_undo": bool(t.previous_itinerary)}
+                "can_undo": bool(t.previous_itinerary), "todo": t.todo, "ready": checklist.ready(t.todo)}
 
     def _need_trip(self, params: dict) -> Any:
         wanted = str(params.get("id") or "")
@@ -611,6 +623,22 @@ class Desk:
         notes.remove(text)
         trips.update_trip(self.uid, t.id, notes=notes)
         return {"id": t.id}
+
+    @action("trip_todo")
+    async def trip_todo(self, params: dict) -> dict:
+        """The "get ready" list: "start" it, or "add", "tick", "untick" and "remove" one thing on it."""
+        t = self._need_trip(params)
+        what = _text(params, "do", 10)
+        if what == "start":
+            items = t.todo or checklist.starter(t.country_code)
+        else:
+            items = checklist.change(t.todo, what, _text(params, "text", checklist.MAX_CHARS, "What should go on the list?"),
+                                     _int(params, "by", 1, 0, 365))
+            if items is None:
+                raise DeskError("That is already on the list." if what == "add" and len(t.todo) < checklist.MAX_ITEMS
+                                else "The list is full." if what == "add" else "That is no longer on the list.")
+        trips.update_trip(self.uid, t.id, todo=items)
+        return {"todo": items, "ready": checklist.ready(items)}
 
     @action("trip_use")
     async def trip_use(self, params: dict) -> dict:

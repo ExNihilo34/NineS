@@ -196,6 +196,13 @@ Item {
                     Txt { visible: !!parent.parent.t; text: parent.parent.t ? parent.parent.t.title : ""; font.family: Theme.display; font.pixelSize: 23; font.weight: Font.DemiBold; Layout.fillWidth: true; maximumLineCount: 2; elide: Text.ElideRight }
                     Txt { visible: !!parent.parent.t; text: parent.parent.t ? parent.parent.t.dates : ""; soft: true; Layout.fillWidth: true }
                     Chip { visible: !!parent.parent.t && parent.parent.t.countdown !== ""; on: true; text: parent.parent.t ? parent.parent.t.countdown : ""; glyph: "\uE787"; enabled: false }
+                    RowLayout {
+                        id: readiness
+                        readonly property var r: page.o && page.o.trip && page.o.trip.ready ? page.o.trip.ready : [0, 0]
+                        visible: r[1] > 0; spacing: 10; Layout.topMargin: 4
+                        Ring { done: readiness.r[0]; all: readiness.r[1]; size: 34; words: false }
+                        Txt { text: readiness.r[0] === readiness.r[1] ? "All set to go" : readiness.r[0] + " of " + readiness.r[1] + " ready"; font.pixelSize: 13; color: Theme.text2; Layout.fillWidth: true }
+                    }
                     Txt { visible: !parent.parent.t; text: "Nothing planned. Save a trip and NineS counts down, watches the forecast and writes the days."; soft: true; Layout.fillWidth: true }
                     Item { Layout.fillHeight: true }
                     Btn { visible: !parent.parent.t; small: true; text: "Plan a trip"; glyph: "\uE710"; onClicked: page.app.open("trips", { add: true }) }
