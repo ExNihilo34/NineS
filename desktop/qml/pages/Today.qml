@@ -143,6 +143,20 @@ Item {
                 }
             }
 
+            Welcome { app: page.app; Layout.fillWidth: true }
+
+            // --- the next hours ---
+            Card {
+                id: hours
+                readonly property var w: page.o && page.o.weather && page.o.weather.outlook && page.o.weather.outlook.rain ? page.o.weather : null
+                visible: !!w
+                Layout.fillWidth: true
+                Heading { icon: "\uE823"; title: hours.w ? hours.w.outlook.rain : ""; sub: hours.w ? hours.w.outlook.warm + " " + hours.w.outlook.wear : ""
+                    Rectangle { width: 16; height: 3; radius: 2; color: Theme.accent } Txt { text: "Temperature"; soft: true; font.pixelSize: 12; Layout.rightMargin: 8 }
+                    Rectangle { width: 9; height: 12; radius: 3; color: Theme.accent } Txt { text: "Chance of rain"; soft: true; font.pixelSize: 12 } }
+                Hours { Layout.fillWidth: true; Layout.topMargin: 4; rows: hours.w ? hours.w.hours : [] }
+            }
+
             // --- the briefing ---
             Card {
                 visible: !!page.brief || page.briefing

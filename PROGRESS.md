@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 3.8.0 (run 9). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 3.9.0 (run 10). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -36,6 +36,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 7 | 3.6.0 | Emergency numbers from two agreeing lists, real hospitals first, photo page, nearest places no longer missed | 810 passed |
 | 8 | 3.7.0 | Get-ready list per trip, Nearby ideas by the hour, closed places no longer shown as open | 815 passed |
 | 9 | 3.8.0 | Message center with a bell, Windows notifications, icon near the clock | 820 passed |
+| 10 | 3.9.0 | Next 24 hours as a chart and in plain words (window, chat, briefings); three steps to start | 824 passed |
 
 ## Open problems
 - Phone photos (digests since 2.11.0, the Photos page since 3.6.0) stay empty until the owner allows it on the Mac: System
@@ -47,5 +48,6 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 - Saudi Arabia's voltage is left out: the two public tables disagree.
 
 ## Next ideas
-A second weather source, pictures in the README, first-run welcome, a full keyboard and screen-reader check, faster first
-opening after a restart of the PC (about 7 s cold, 1.2 s after that), a photo's spot on the map, ticking the trip list from the phone.
+A second weather source (no failures in the last week, so not urgent), pictures in the README, a full keyboard and
+screen-reader check, faster first opening after a restart of the PC (about 7 s cold, 1.2 s after that), a photo's spot on
+the map, ticking the trip list from the phone, hourly weather for a trip's days.

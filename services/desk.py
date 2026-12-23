@@ -37,6 +37,7 @@ from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
 from services.hours import now_at
 from services.llm import live_text
+from services.outlook import outlook
 from services.phone_photos import why_not
 from services.shapes import (draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
                              thin_trail, trail_miles, turn_dict, visited, without_jumps)
@@ -222,13 +223,15 @@ class Desk:
                     self._forecasts.clear()
                 self._forecasts[key] = (time.time(), got)
             return got or (hit[1] if hit else None)
-        now, daily = await asyncio.gather(self.weather.get_local_weather(lat, lon), forecast(),
-                                          return_exceptions=True)
+        now, daily, hours = await asyncio.gather(self.weather.get_local_weather(lat, lon), forecast(),
+                                                 self.weather.get_hours(lat, lon), return_exceptions=True)
         out: dict = {}
         if now and not isinstance(now, BaseException):
             out["now"] = asdict(now)
         if isinstance(daily, list):
             out["days"] = daily
+        if isinstance(hours, list):
+            out["hours"], out["outlook"] = hours, outlook(hours)
         return out
 
     async def _country(self, code: str) -> dict:

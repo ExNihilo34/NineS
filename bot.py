@@ -224,6 +224,12 @@ WHATS_NEW = {
         '• **Windows notifications** when something new arrives and the window is open but not in front (Settings turns them off).\n'
         "• **An icon near the clock** while the window is open: open NineS, what's nearby, ask something."
     ),
+    "3.9.0": (
+        '🆕 **NineS 3.9.0**: the weather, hour by hour.\n'
+        '• **"Dry until about 3 PM, then rain. Take a warm coat and an umbrella."** Today in the desktop program now says it in one line, with a chart of the next 24 hours.\n'
+        '• **Better answers here too**: I now know the coming hours, so "will it rain tonight?" gets a real answer.\n'
+        '• **Three steps to start** for a fresh NineS: where you are, your phone, your next trip.'
+    ),
 }
 
 

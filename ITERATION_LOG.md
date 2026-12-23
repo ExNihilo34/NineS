@@ -132,3 +132,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Message center in the desktop program, Windows notifications, an icon near the clock.
 - Tests: 820 passed.
 
+## 3.9.0 (2026-12-23)
+- Hour-by-hour weather with a plain sentence, also in chat and briefings; a welcome for the first start.
+- Tests: 824 passed.
+

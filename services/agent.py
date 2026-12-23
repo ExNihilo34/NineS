@@ -16,6 +16,7 @@ from services.categories import SearchFilters, match_category, parse_filters
 from services.live_config import get_setting
 from services.memory import ConversationMemory
 from services import trip as trip_module
+from services.outlook import outlook
 from services.places import (
     KIND_WORDS,
     PlaceFocus,
@@ -374,6 +375,15 @@ class TravelCompanionAgent:
 
         return "\n".join(rules)
 
+    async def _next_hours(self, lat: float, lon: float) -> str:
+        """3.9.0: when it rains and how warm it gets, in one line for the prompt; "" when that is not known."""
+        try:
+            rows = await asyncio.wait_for(self.weather_currency.get_hours(lat, lon), 6)
+        except Exception:
+            return ""
+        said = outlook(rows if isinstance(rows, list) else None)
+        return f"{said['rain']} {said['warm']}" if said else ""
+
     async def build_live_context_block(
         self, user_id: int
     ) -> tuple[str, UserLocationState | None, WeatherSnapshot | None, CountryTravelContext | None]:
@@ -421,7 +431,8 @@ class TravelCompanionAgent:
         country_task = asyncio.create_task(
             self.weather_currency.get_country_context(state.country_code or "US")
         )
-        weather, country_ctx = await asyncio.gather(weather_task, country_task)
+        weather, country_ctx, ahead = await asyncio.gather(
+            weather_task, country_task, self._next_hours(state.latitude, state.longitude))
 
         age_mins = max(0, int((datetime.now().timestamp() - state.updated_at) / 60))
         dwell_mins = int(state.current_dwell_minutes)
@@ -436,9 +447,11 @@ class TravelCompanionAgent:
             lines.append(
                 f"- Current Weather: {weather.temp_f}°F ({weather.temp_c}°C), "
                 f"Feels like {weather.feels_like_f}°F ({weather.feels_like_c}°C), "
-                f"{weather.condition}, Rain chance: {weather.precip_probability}%, "
+                f"{weather.condition}, Rain chance this hour: {weather.precip_probability}%, "
                 f"Wind: {weather.wind_mph} mph (Timezone: {weather.timezone})"
             )
+            if ahead:
+                lines.append(f"- The next 24 hours here: {ahead}")
             situational = self._compute_situational_rules(weather)
             if situational:
                 lines.append(situational)

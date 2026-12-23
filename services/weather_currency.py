@@ -59,6 +59,7 @@ class CountryTravelContext:
     payment_norm: str
 
 
+HOURS_CACHE_SECONDS = 1800.0
 WMO_WEATHER_CODES: dict[int, str] = {
     0: "Clear sky",
     1: "Mainly clear",
@@ -267,6 +268,7 @@ class WeatherAndCurrencyService:
         self._rates_fetched_at = 0.0
         self._weather_cache: dict[tuple[float, float], tuple[float, WeatherSnapshot]] = {}
         self._weather_failed_at: dict[tuple[float, float], float] = {}
+        self._hours_cache: dict[tuple[float, float], tuple[float, list[dict[str, Any]]]] = {}
         self._currency_lookup_cache: dict[str, tuple[str, str]] = {}
 
     async def close(self) -> None:
@@ -351,6 +353,37 @@ class WeatherAndCurrencyService:
         except Exception as exc:
             logger.warning("Weather lookup failed: %s", _why(exc))
             return None
+
+    async def get_hours(self, lat: float, lon: float) -> list[dict[str, Any]] | None:
+        """The next 24 hours at that place, hour by hour in its own time (kept 30 minutes). An older reading, up
+        to three hours, beats none; the hours that have gone by are left out."""
+        key = (round(lat, 2), round(lon, 2))
+        kept = self._hours_cache.get(key)
+        if kept and time.time() - kept[0] < HOURS_CACHE_SECONDS:
+            return kept[1]
+        params = {
+            "latitude": f"{lat:.4f}", "longitude": f"{lon:.4f}",
+            "hourly": "temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,is_day",
+            "temperature_unit": "fahrenheit", "wind_speed_unit": "mph", "timezone": "auto", "forecast_hours": "24",
+        }
+        try:
+            resp = await self._get_with_one_retry("https://api.open-meteo.com/v1/forecast", params)
+            resp.raise_for_status()
+            h = resp.json()["hourly"]
+            rows = [{"at": at, "temp": round(t), "feels": round(t if f is None else f), "rain": int(p or 0),
+                     "code": int(c or 0), "condition": WMO_WEATHER_CODES.get(int(c or 0), "Variable conditions"),
+                     "wind": round(w or 0), "day": bool(d)}
+                    for at, t, f, p, c, w, d in zip(h["time"], h["temperature_2m"], h["apparent_temperature"],
+                                                    h["precipitation_probability"], h["weather_code"],
+                                                    h["wind_speed_10m"], h["is_day"]) if t is not None]
+        except Exception as exc:
+            logger.warning("Hourly forecast lookup failed: %s", _why(exc))
+            old = (time.time() - kept[0]) / 3600 if kept else 99
+            return kept[1][int(old):] if old < 3 else None
+        if len(self._hours_cache) > 200:
+            self._hours_cache.clear()
+        self._hours_cache[key] = (time.time(), rows)
+        return rows or None
 
     async def get_daily_forecast(
         self, lat: float, lon: float, start: "date", end: "date"

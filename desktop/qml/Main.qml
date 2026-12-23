@@ -104,7 +104,8 @@ ApplicationWindow {
                 RowLayout {
                     Layout.bottomMargin: 18
                     Layout.leftMargin: 5
-                    spacing: 12
+                    Layout.maximumWidth: rail.width - 33
+                    spacing: 10
                     Image { source: Assets + "mark.svg"; sourceSize: Qt.size(80, 80); Layout.preferredWidth: 40; Layout.preferredHeight: 40; Accessible.ignored: true }
                     ColumnLayout {
                         visible: win.roomy

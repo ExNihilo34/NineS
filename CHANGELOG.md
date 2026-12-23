@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.9.0
+NineS knew the rain chance for the current hour only. Now it knows the next 24 hours and says what they mean.
+- Full notes: `docs/CHANGES_3.9.0.md`.
+
 ## 3.8.0
 What NineS says by itself used to exist only on Discord. The desktop program now keeps and shows it.
 - Full notes: `docs/CHANGES_3.8.0.md`.
