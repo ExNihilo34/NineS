@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.8.0 (see docs\CHANGES_3.8.0.md)
+==============================================================================
+What NineS says by itself used to exist only on Discord. The desktop program
+  now keeps and shows it.
+
+==============================================================================
 WHAT CHANGED IN 3.7.0 (see docs\CHANGES_3.7.0.md)
 ==============================================================================
 A trip now has a list to tick off, and searching for places that are open no

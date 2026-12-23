@@ -109,7 +109,8 @@ def preview(text: str) -> str:
         line = re.sub(r"^(?:[-*•]|\d+[.)])\s+", "", line)
         if re.fullmatch(r"\W*\*\*[^*]+\*\*\W*", line):          # a bold line on its own is a heading
             continue
-        out.append(plain(re.sub(r"^\*\*[^*]{2,40}:\*\*\s*", "", line)))
+        said = plain(re.sub(r"^\*\*[^*]{2,40}:\*\*\s*", "", line))
+        out.append(said[:1].upper() + said[1:] if line.startswith("**") else said)
     return "  ".join(x for x in out if x) or plain(text).replace("\n", "  ")
 
 

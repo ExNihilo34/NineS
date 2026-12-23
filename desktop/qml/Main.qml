@@ -112,7 +112,10 @@ ApplicationWindow {
                         Txt { text: "NineS"; font.family: Theme.display; font.pixelSize: 21; font.weight: Font.Bold; font.letterSpacing: -0.4 }
                         Txt { text: "Travel companion"; soft: true; font.pixelSize: 12 }
                     }
+                    Item { visible: win.roomy; Layout.fillWidth: true }
+                    Bell { visible: win.roomy }
                 }
+                Bell { visible: !win.roomy; Layout.alignment: Qt.AlignHCenter; Layout.bottomMargin: 8 }
                 Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: nav.implicitHeight
@@ -241,10 +244,31 @@ ApplicationWindow {
         }
     }
 
+    // --- news from NineS ---
+    readonly property var news: overview && overview.news ? overview.news : ({ count: 0, title: "", at: 0 })
+    property real told: 0
+    onNewsChanged: {
+        if (news.count > 0 && news.at > told) {
+            if (told > 0 && !active && tray.item) tray.item.say(news.title)
+            told = news.at
+        } else if (told === 0) told = 1
+    }
+    component Bell: IconBtn {
+        size: 38; glyph: "\uEA8F"
+        tip: win.news.count > 0 ? Fmt.many(win.news.count, "new message") : "From NineS"
+        onClicked: notices.open()
+        Rectangle { visible: win.news.count > 0; anchors { right: parent.right; top: parent.top; margins: 3 } width: Math.max(16, count.implicitWidth + 8); height: 16; radius: 8; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Theme.accent } GradientStop { position: 1; color: Theme.accent2 } } Txt { id: count; anchors.centerIn: parent; text: win.news.count > 9 ? "9+" : win.news.count; color: Theme.dark ? "#0a1020" : "#ffffff"; font.pixelSize: 10; font.weight: Font.Bold } }
+    }
+    Loader { id: tray; active: Shell.native; source: Qt.resolvedUrl("pages/Tray.qml"); onLoaded: item.app = win }
+    function show1() { if (visibility === Window.Minimized) showNormal(); raise(); requestActivate() }
+    function showNotices() { show1(); notices.open() }
+    Notices { id: notices; app: win }
+
     Palette { id: palette; app: win }
     Toasts { id: toasts; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 26 } }
 
     Shortcut { sequence: "Ctrl+K"; onActivated: palette.open() }
+    Shortcut { sequence: "Ctrl+N"; onActivated: notices.open() }
     Shortcut { sequence: "F5"; onActivated: { win.refresh(); const i = holder.item(win.page); if (i && i.shown) i.shown() } }
     Instantiator { model: 9; delegate: Shortcut { required property int index; sequence: "Ctrl+" + (index + 1); onActivated: win.open(win.pages[index].key) } }
 }

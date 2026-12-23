@@ -23,7 +23,7 @@ from services.agent import TravelCompanionAgent
 from services.location import LocationService, extract_shared_location
 from services.fleet_gate import OWNER, PEER
 from services.llm import usage_scope
-from services import meeting as meeting_room
+from services import notices, meeting as meeting_room
 from services import metrics
 from services import partners
 from services import trip as trips
@@ -217,6 +217,12 @@ WHATS_NEW = {
         '• **Nearby starts with ideas that fit the hour**: breakfast in the morning, the way home at night.\n'
         '• **"Open now" means it**: on the free map it used to list closed places too.\n'
         '• **"Pick for me"** now chooses from the list you\'re looking at.'
+    ),
+    "3.8.0": (
+        '🆕 **NineS 3.8.0**: the window has a message center.\n'
+        '• **A bell in the desktop program**: morning briefs, trip countdowns, digests, arrivals and warnings are now listed there too, with the new ones marked. They still come to Discord as before.\n'
+        '• **Windows notifications** when something new arrives and the window is open but not in front (Settings turns them off).\n'
+        "• **An icon near the clock** while the window is open: open NineS, what's nearby, ask something."
     ),
 }
 
@@ -870,6 +876,7 @@ class TravelCompanionBot(commands.Bot):
             )
             footer = "\n\n*(React 👍/👎 so NineS learns your style, or 📓 to bookmark in your Travel Journal)*"
             full_text = header + briefing + footer
+            notices.add(header + briefing)
 
             target: Optional[discord.abc.Messageable] = self.home_channel
             if target is None and self.cfg.discord_alert_channel_id:
@@ -2555,6 +2562,7 @@ class TravelCompanionBot(commands.Bot):
     async def announce(self, text: str, files: Optional[list] = None) -> None:
         """Post a message from NineS itself (not a reply) in #nines, or DM the owner.
         2.11.0: `files` = [(name, bytes)] pictures sent with the last part of the message."""
+        notices.add(text)
         target: Optional[discord.abc.Messageable] = self.home_channel
         if target is None and self.cfg.discord_default_user_id:
             target = self.get_user(self.cfg.discord_default_user_id) or await self.fetch_user(

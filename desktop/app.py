@@ -144,6 +144,11 @@ class Shell(QObject):
     def systemDark(self) -> bool:
         return QGuiApplication.styleHints().colorScheme() != Qt.ColorScheme.Light
 
+    @Property(bool, constant=True)
+    def native(self) -> bool:
+        """A real window on Windows (not a test or a picture taken without a screen)."""
+        return QGuiApplication.platformName() == "windows"
+
     @Property(str, constant=True)
     def version(self) -> str:
         return self._version

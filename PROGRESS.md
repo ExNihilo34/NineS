@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 3.7.0 (run 8). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 3.8.0 (run 9). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -35,6 +35,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 6 | 3.5.0 | Living sky, taxi card with the map's own address, QR code for the phone, stricter learning; restart, photo chat and proposals tried for real | 803 passed |
 | 7 | 3.6.0 | Emergency numbers from two agreeing lists, real hospitals first, photo page, nearest places no longer missed | 810 passed |
 | 8 | 3.7.0 | Get-ready list per trip, Nearby ideas by the hour, closed places no longer shown as open | 815 passed |
+| 9 | 3.8.0 | Message center with a bell, Windows notifications, icon near the clock | 820 passed |
 
 ## Open problems
 - Phone photos (digests since 2.11.0, the Photos page since 3.6.0) stay empty until the owner allows it on the Mac: System

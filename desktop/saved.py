@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
+from services import notices
 from services import checklist
 from services.shapes import entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
 
@@ -92,6 +93,8 @@ def _trips(data_dir: Path, uid: int) -> list[tuple[dict, dict]]:
 def answer(data_dir: Path, name: str, params: dict) -> Optional[dict]:
     """The saved version of an answer, or None when it needs a running NineS."""
     db = Path(data_dir) / "nines_companion.db"
+    if name == "notices":
+        return {"notices": notices.latest(data_dir / "notices.json")}
     if name not in ("overview", "map", "journal", "conversation", "trips", "trip", "lookback") or not db.is_file():
         return None
     try:
@@ -155,4 +158,5 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
                       "sun": sun_times(me.latitude, me.longitude, time.time())} if fix else None,
             "check": {"title": "NineS is not running", "level": "problem", "lines": []},
             "stops": [stop_dict(s) for s in stops], "miles_today": trail_miles(lines), "pings_today": len(points),
-            "journal": entry_dict(last[0]) if last else None, "trip": focus, "briefing": briefing}
+            "journal": entry_dict(last[0]) if last else None, "trip": focus, "briefing": briefing,
+            "news": {"count": sum(n["new"] for n in notices.latest(data_dir / "notices.json")), "title": "", "at": 0}}

@@ -128,3 +128,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - "Get ready" list per trip, Nearby ideas by the hour, an honest "open now" on the free map.
 - Tests: 815 passed.
 
+## 3.8.0 (2026-12-23)
+- Message center in the desktop program, Windows notifications, an icon near the clock.
+- Tests: 820 passed.
+

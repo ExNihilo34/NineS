@@ -7,6 +7,7 @@
 | --- | --- |
 | Ctrl+K | find a page or an action, or ask |
 | Ctrl+1 … Ctrl+9 | the pages |
+| Ctrl+N | what NineS told you by itself |
 | F5 | refresh |
 | Enter / Shift+Enter | send / new line in the chat |
 | Ctrl+V in the chat | paste a picture |

@@ -32,7 +32,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from services import checklist, checkup, live_config, metrics
+from services import notices, checklist, checkup, live_config, metrics
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
 from services.hours import now_at
@@ -316,7 +316,18 @@ class Desk:
         focus = trips.get_trip(self.uid)
         out["trip"] = self._trip_row(focus, focus) if focus else None
         out["briefing"] = self._saved_briefing()
+        out["news"] = notices.unread()
         return out
+
+    @action("notices")
+    async def notices(self, params: dict) -> dict:
+        """What NineS said by itself, newest first."""
+        return {"notices": notices.latest()}
+
+    @action("notices_seen")
+    async def notices_seen(self, params: dict) -> dict:
+        notices.mark_seen(min(float(params.get("until") or 0), time.time() + 1))
+        return notices.unread()
 
     async def _latest_entries(self, count: int, days: int = 3650) -> list[dict]:
         rows = await self.storage.get_journal_entries(self.uid, since_ts=time.time() - days * 86400, limit=2000)

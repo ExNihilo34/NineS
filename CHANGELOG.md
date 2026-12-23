@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.8.0
+What NineS says by itself used to exist only on Discord. The desktop program now keeps and shows it.
+- Full notes: `docs/CHANGES_3.8.0.md`.
+
 ## 3.7.0
 A trip now has a list to tick off, and searching for places that are open no longer shows closed ones.
 - Full notes: `docs/CHANGES_3.7.0.md`.

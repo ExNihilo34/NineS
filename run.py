@@ -314,9 +314,13 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
             "DISCORD_BOT_TOKEN is not set in .env yet. Starting NineS Phone GPS Web Server only."
         )
 
+    from services import notices                    # 3.8.0: what NineS said by itself, for the desktop program
+
     async def announce_learning(user_id: int, text: str) -> None:
         if bot is not None and bot.is_ready():
             await bot.announce(text)
+        else:
+            notices.add(text)
 
     agent.on_learning = announce_learning
 
@@ -324,6 +328,7 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
         if bot is not None and bot.is_ready():
             await bot.announce(text, files=files) if files else await bot.announce(text)
         else:
+            notices.add(text)                       # the desktop program shows it
             logger.info("Proactive update (Discord offline): %s", text[:200])
 
     # Self-maintenance: morning briefs, journal digests, nightly reflection, weekly proposals.
@@ -396,6 +401,7 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
     if not _gate.rehearsing():
         from services import metrics
         metrics.enable(Path(__file__).resolve().parent / "data" / "metrics.json")
+        notices.enable(Path(__file__).resolve().parent / "data" / "notices.json")
         metrics.count("starts")
         metrics.flush()
 
