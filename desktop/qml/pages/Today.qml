@@ -83,7 +83,7 @@ Item {
                 // --- the weather, as glass over the map ---
                 Card {
                     visible: !!page.now
-                    glass: true
+                    glass: true; backdrop: heroBody
                     anchors { right: parent.right; top: parent.top; margins: 18 }
                     width: Math.min(326, parent.width * 0.36)
                     pad: 18
@@ -153,7 +153,7 @@ Item {
                 }
                 Thinking { visible: page.briefing; what: "Looking around: weather, places and what's on"; lines: 4; Layout.fillWidth: true }
                 Rich { visible: !page.briefing && page.showBrief && !!page.brief; source: page.brief ? page.brief.text : ""; Layout.fillWidth: true; Layout.maximumWidth: 860 }
-                Txt { visible: !page.briefing && !page.showBrief && !!page.brief; text: page.brief ? Shell.plain(page.brief.text).replace(/\n+/g, "  ") : ""; soft: true; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true }
+                Txt { visible: !page.briefing && !page.showBrief && !!page.brief; text: page.brief ? Shell.preview(page.brief.text) : ""; soft: true; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true }
             }
 
             // --- the day in cards ---
@@ -203,7 +203,7 @@ Item {
                     onClicked: page.app.open("journal")
                     readonly property var j: page.o ? page.o.journal : null
                     Heading { icon: "\uE82D"; title: "Latest in your journal"; sub: parent.parent.j ? Fmt.day(parent.parent.j.at) + (parent.parent.j.city ? ", " + parent.parent.j.city : "") : "" }
-                    Txt { text: parent.parent.j ? Shell.plain(parent.parent.j.body).replace(/\n+/g, "  ") : "Empty so far. Write a line about today, or let NineS write the digest."; color: Theme.text2; font.pixelSize: 13; Layout.fillWidth: true; Layout.fillHeight: true; maximumLineCount: 6; elide: Text.ElideRight; verticalAlignment: Text.AlignTop }
+                    Txt { text: parent.parent.j ? Shell.preview(parent.parent.j.body) : "Empty so far. Write a line about today, or let NineS write the digest."; color: Theme.text2; font.pixelSize: 13; Layout.fillWidth: true; Layout.fillHeight: true; maximumLineCount: 6; elide: Text.ElideRight; verticalAlignment: Text.AlignTop }
                 }
                 Tile {
                     id: facts

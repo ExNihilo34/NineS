@@ -1,14 +1,18 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
 import NineS
 
 // A surface: soft vertical light, a hairline border and a bright top edge.
+// glass with a `backdrop` (an item next to this one, such as a map) shows it through, blurred, like frosted glass.
 Item {
     id: card
     property real pad: Theme.pad
     property real radius: Theme.radius
     property bool hoverable: false
     property bool glass: false
+    property Item backdrop: null
+    readonly property bool frosted: glass && !!backdrop
     property color tint: "transparent"
     property alias hovered: hover.hovered
     default property alias content: inner.data
@@ -23,6 +27,22 @@ Item {
         color: Theme.dark ? "#40000000" : "#0f1b3a6b"
         visible: !card.glass
     }
+    Loader {
+        active: card.frosted && card.visible
+        anchors.fill: parent
+        sourceComponent: Item {
+            ShaderEffectSource {
+                id: behind
+                anchors.fill: parent
+                visible: false
+                sourceItem: card.backdrop
+                sourceRect: Qt.rect(card.x - card.backdrop.x, card.y - card.backdrop.y, card.width, card.height)
+                textureSize: Qt.size(Math.ceil(card.width / 2), Math.ceil(card.height / 2))
+            }
+            Rectangle { id: cut; anchors.fill: parent; radius: card.radius; visible: false; layer.enabled: true }
+            MultiEffect { anchors.fill: parent; source: behind; autoPaddingEnabled: false; blurEnabled: true; blur: 1; blurMax: 36; saturation: Theme.dark ? 0.5 : 0.25; maskEnabled: true; maskSource: cut; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
+        }
+    }
     Rectangle {
         id: face
         anchors.fill: parent
@@ -30,8 +50,8 @@ Item {
         border.width: 1
         border.color: card.hoverable && hover.hovered ? Theme.wash(Theme.accent, 0.55) : Theme.line
         gradient: Gradient {
-            GradientStop { position: 0; color: card.glass ? Theme.wash(Theme.cardHi, 0.95) : (card.hoverable && hover.hovered ? Theme.cardHi : Theme.dark ? "#162035" : "#ffffff") }
-            GradientStop { position: 1; color: card.glass ? Theme.wash(Theme.card, 0.92) : Theme.dark ? "#111a2b" : "#fbfcff" }
+            GradientStop { position: 0; color: card.glass ? Theme.wash(Theme.cardHi, card.frosted ? 0.62 : 0.95) : (card.hoverable && hover.hovered ? Theme.cardHi : Theme.dark ? "#162035" : "#ffffff") }
+            GradientStop { position: 1; color: card.glass ? Theme.wash(Theme.card, card.frosted ? 0.7 : 0.92) : Theme.dark ? "#111a2b" : "#fbfcff" }
         }
         Behavior on border.color { ColorAnimation { duration: Theme.fast } }
         Rectangle { anchors.fill: parent; radius: parent.radius; color: card.tint }

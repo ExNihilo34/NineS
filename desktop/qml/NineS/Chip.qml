@@ -17,7 +17,7 @@ AbstractButton {
         radius: height / 2
         color: chip.on ? Theme.wash(Theme.accent, 0.22) : chip.hovered ? Theme.cardHi : Theme.inset
         border.width: chip.visualFocus ? 2 : 1
-        border.color: chip.on || chip.hovered || chip.visualFocus ? Theme.wash(Theme.accent, 0.7) : Theme.line
+        border.color: chip.on || chip.visualFocus ? Theme.wash(Theme.accent, 0.7) : chip.hovered ? Theme.wash(Theme.accent, 0.35) : Theme.line
         Behavior on color { ColorAnimation { duration: Theme.fast } }
     }
     contentItem: Item {

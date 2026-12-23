@@ -235,7 +235,7 @@ Item {
         RowLayout {
             spacing: 12
             ColumnLayout { Txt { text: "First day"; soft: true; font.pixelSize: 13 } DateField { Layout.fillWidth: true; placeholder: "Not set"; value: add.first; onPicked: d => { add.first = d; if (!d || (add.last && add.last < d)) add.last = "" } } }
-            ColumnLayout { Txt { text: "Last day"; soft: true; font.pixelSize: 13 } DateField { Layout.fillWidth: true; placeholder: "Not set"; value: add.last; enabled: add.first !== ""; onPicked: d => add.last = d } }
+            ColumnLayout { Txt { text: "Last day"; soft: true; font.pixelSize: 13 } DateField { Layout.fillWidth: true; placeholder: "Not set"; value: add.last; from: add.first; enabled: add.first !== ""; onPicked: d => add.last = d } }
         }
         Txt { text: "What you're into"; soft: true; font.pixelSize: 13 }
         Field { id: likes; Layout.fillWidth: true; glyph: "\uEB52"; placeholderText: "Food, temples, techno, hiking"; onAccepted: add.save() }

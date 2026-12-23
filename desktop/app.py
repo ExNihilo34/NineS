@@ -76,6 +76,10 @@ class Shell(QObject):
         return richtext.plain(text)
 
     @Slot(str, result=str)
+    def preview(self, text: str) -> str:
+        return richtext.preview(text)
+
+    @Slot(str, result=str)
     def timeIn(self, zone: str) -> str:
         """The clock at another place; QML's own dates know only this computer's time zone."""
         there = QTimeZone(zone.encode("ascii", "ignore")) if zone else QTimeZone.systemTimeZone()

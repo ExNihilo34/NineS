@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
+import QtQuick.Effects
 import QtQuick.Controls.Basic
 import NineS
 import "pages"
@@ -85,6 +86,8 @@ ApplicationWindow {
     RowLayout {
         anchors.fill: parent
         spacing: 0
+        layer.enabled: Theme.veil > 0                    // out of focus while a dialog is open
+        layer.effect: MultiEffect { autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: Theme.veil * 0.9 }
 
         // --- the rail ---
         Rectangle {

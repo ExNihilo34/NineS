@@ -99,6 +99,20 @@ def to_html(text: str, accent: str = "#6ea8ff", muted: str = "#8fa0bd", code_bg:
     return "".join(out)
 
 
+def preview(text: str) -> str:
+    """One running line for a card: the sentences, without headings, list numbers and bullets."""
+    out = []
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line or re.match(r"^(#{1,4}\s|[-_*]{3,}$)", line):
+            continue
+        line = re.sub(r"^(?:[-*•]|\d+[.)])\s+", "", line)
+        if re.fullmatch(r"\W*\*\*[^*]+\*\*\W*", line):          # a bold line on its own is a heading
+            continue
+        out.append(plain(re.sub(r"^\*\*[^*]{2,40}:\*\*\s*", "", line)))
+    return "  ".join(x for x in out if x) or plain(text).replace("\n", "  ")
+
+
 def plain(text: str) -> str:
     """For previews and the clipboard: the words without the marks."""
     text = re.sub(r"\[([^\]\n]+)\]\(<?[^)\s]+?>?\)", r"\1", text or "")

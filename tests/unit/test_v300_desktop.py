@@ -153,3 +153,9 @@ def test_the_whole_window_opens_every_page_without_a_complaint(app, tmp_path):
         del engine
     finally:
         qInstallMessageHandler(None)
+
+
+def test_a_preview_reads_like_sentences():
+    text = "📍 **Neighborhood Report — Downtown**\n\n**1. Where You Are & Vibe**\nYou're in the core.\n\n- **Tipping:** 20 percent.\n2. Bring a coat."
+    assert richtext.preview(text) == "You're in the core.  20 percent.  Bring a coat."
+    assert richtext.preview("**Only a title**") == "Only a title"

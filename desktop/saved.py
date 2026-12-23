@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
-from services.shapes import entry_dict, known, place_label, stop_dict, thin_trail, trail_miles, visited
+from services.shapes import entry_dict, known, place_label, stop_dict, thin_trail, trail_miles, turn_dict, visited
 
 
 def _rows(db: Path, sql: str, args: tuple = ()) -> list[SimpleNamespace]:
@@ -75,7 +75,7 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
     if name == "conversation":
         turns = _rows(db, "SELECT role, content, created_at FROM conversation_turns WHERE user_id=? "
                           "ORDER BY id DESC LIMIT 60", (uid,))
-        return {"turns": [{"role": t.role, "text": t.content, "at": t.created_at} for t in turns[::-1]], "summary": ""}
+        return {"turns": [turn_dict(t.role, t.content, t.created_at) for t in turns[::-1]], "summary": ""}
     if name == "trips":
         return {"trips": [row for row, _ in _trips(data_dir, uid)]}
     if name == "trip":

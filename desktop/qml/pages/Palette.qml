@@ -13,6 +13,8 @@ Popup {
     width: Math.min(640, parent.width - 80)
     height: Math.min(implicitHeight, parent.height - 120)
     modal: true; focus: true; padding: 12
+    onAboutToShow: Theme.sheets++
+    onAboutToHide: Theme.sheets--
     property int at: 0
     readonly property var actions: [
         ...app.pages.map((p, i) => ({ label: p.label, hint: p.hint, glyph: p.glyph, key: "Ctrl " + (i + 1), run: () => app.open(p.key) })),

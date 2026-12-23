@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 3.0.0 (run 1). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 3.1.0 (run 2). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -28,6 +28,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | Run | Version | What | Tests |
 | --- | --- | --- | --- |
 | 1 | 3.0.0 | native desktop program, desk link, map, places fallback | 736 passed |
+| 2 | 3.1.0 | frosted glass, readable opening hours, chat without instructions, window driver | 758 passed |
 
 ## Open problems
 - The Qt tests run on the PC, not on GitHub's checks (no Qt there); they are skipped where PySide6 is missing.

@@ -97,7 +97,8 @@ Item {
                     Layout.fillWidth: true
                     hoverable: !wide
                     onClicked: wide = true
-                    Heading { title: note.modelData.headline; sub: "Version " + note.modelData.version + (note.modelData.version === page.news.version ? ", the one you have" : ""); IconBtn { glyph: note.wide ? "\uE70E" : "\uE70D"; tip: note.wide ? "Fold" : "Read"; onClicked: note.wide = !note.wide } }
+                    Heading { title: { const h = Shell.plain(note.modelData.headline); return h.charAt(0).toUpperCase() + h.slice(1) }
+                        sub: "Version " + note.modelData.version + (note.modelData.version === page.news.version ? ", the one you have" : ""); IconBtn { glyph: note.wide ? "\uE70E" : "\uE70D"; tip: note.wide ? "Fold" : "Read"; onClicked: note.wide = !note.wide } }
                     Rich { visible: note.wide; source: note.modelData.text; Layout.fillWidth: true }
                 }
             }

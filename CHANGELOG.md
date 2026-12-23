@@ -2,6 +2,15 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.1.0
+- **Look:** cards over maps are real frosted glass (the map shows through, blurred), and the page goes out of focus behind dialogs and the command palette.
+- **Opening hours in plain words:** "Open until 7 PM", "Opens at 7 AM", "Closed, opens Monday 10 AM", in the time zone of the place. Anything unusual is shown as it is, never guessed.
+- **Chat:** requests NineS writes itself (phrases, nearby, trip preparation) now read as what was asked.
+- **Trips:** the last-day calendar opens at the first day and refuses earlier days; a field that can't be used yet looks like it.
+- **Journal:** places you stayed are named by street address; previews skip headings and bullets.
+- **New check:** `tools/desk_drive.py` uses the window like a person (clicks, types, waits) from a small script.
+- Full notes: `docs/CHANGES_3.1.0.md`.
+
 ## 3.0.0
 - **New: a native desktop program** (Qt Quick, no browser engine): Today, Ask, Map, Nearby, Trips, Journal, Toolkit, How NineS is, Settings. Everything the Discord commands do for the traveler can be done there with a click.
 - **New: a map of your trail**, drawn by NineS from OpenStreetMap tiles in its own dark and light colors, with stops, cities, miles and a fly-to.

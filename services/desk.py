@@ -34,7 +34,8 @@ from fastapi.responses import JSONResponse
 from services import checkup, live_config, metrics
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
-from services.shapes import entry_dict, known, place_label, stop_dict, thin_trail, trail_miles, visited
+from services.hours import now_at
+from services.shapes import entry_dict, known, place_label, stop_dict, thin_trail, trail_miles, turn_dict, visited
 
 logger = logging.getLogger(__name__)
 
@@ -82,10 +83,12 @@ def _int(params: dict, key: str, default: int, lo: int, hi: int) -> int:
     return max(lo, min(hi, value))
 
 
-def nearby_dict(p: Any) -> dict:
+def nearby_dict(p: Any, clock: Optional[datetime] = None) -> dict:
+    said = now_at(p.hours, clock) if clock and p.hours else None
     return {"name": p.name, "category": p.category, "miles": round(p.distance_miles, 2), "walk": p.walk_minutes,
             "address": p.address or "", "rating": p.rating or 0, "ratings": p.user_ratings_total or 0,
-            "open": p.open_now, "price": p.price_level or "", "hours": p.hours or "", "lat": p.latitude,
+            "open": p.open_now if p.open_now is not None or not said else said["open"], "price": p.price_level or "",
+            "hours": said["text"] if said else p.hours or "", "lat": p.latitude,
             "lon": p.longitude, "maps": p.maps_url, "directions": p.directions_url,
             "wheelchair": p.wheelchair, "dogs": p.dogs_allowed}
 
@@ -320,7 +323,7 @@ class Desk:
     async def conversation(self, params: dict) -> dict:
         turns = await self.storage.get_conversation_turns(self.uid, limit=_int(params, "limit", 60, 1, 200))
         info = await self.agent.memory.describe(self.uid)
-        return {"turns": [{"role": t["role"], "text": t["content"], "at": t["created_at"]} for t in turns],
+        return {"turns": [turn_dict(t["role"], t["content"], t["created_at"]) for t in turns],
                 "summary": info.get("summary") or ""}
 
     @action("forget")
@@ -361,8 +364,9 @@ class Desk:
                 logger.warning("Desk: place search failed (%s)", exc)
                 raise DeskError("The map services are busy right now. Try again in a minute.") from None
             center, label = (state.latitude, state.longitude), place_label(state.neighborhood, state.city)
+        clock = await self._clock(*center) if any(p.hours for p in rows) else None
         return {"what": found.label if found else what, "where": label, "lat": center[0], "lon": center[1],
-                "places": [nearby_dict(p) for p in rows], "elsewhere": bool(where)}
+                "places": [nearby_dict(p, clock) for p in rows], "elsewhere": bool(where)}
 
     @action("nearby_advice")
     async def nearby_advice(self, params: dict) -> dict:
@@ -584,6 +588,15 @@ class Desk:
             except Exception:
                 zone = None
         return min(datetime(day.year, day.month, day.day, 12, tzinfo=zone).timestamp(), time.time())
+
+    async def _clock(self, lat: float, lon: float) -> Optional[datetime]:
+        """The time of day there (the weather service knows the time zone), or None."""
+        from zoneinfo import ZoneInfo
+        try:
+            snap = await asyncio.wait_for(self.weather.get_local_weather(lat, lon), 4)
+            return datetime.now(ZoneInfo(snap.timezone)) if snap and snap.timezone else None
+        except Exception:
+            return None
 
     @action("digest")
     async def digest(self, params: dict) -> dict:

@@ -97,3 +97,10 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: Ctrl+K, one-click everything, Start button when NineS is off.
 - Tests: 736 passed.
 
+## 3.1.0 (2026-12-23)
+- Goal: use the new window like a person and fix what gets in the way.
+- Did: readable opening hours; clean chat; better dates; a tool that drives the window.
+- Look upgrade: frosted glass over maps, focus blur behind dialogs.
+- Ease-of-use upgrade: "Open until 7 PM"; calendars that open where they should.
+- Tests: 758 passed.
+

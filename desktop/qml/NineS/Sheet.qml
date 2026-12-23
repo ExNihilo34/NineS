@@ -18,9 +18,11 @@ Popup {
     modal: true
     focus: true
     padding: 26
+    onAboutToShow: Theme.sheets++
+    onAboutToHide: Theme.sheets--
     enter: Transition { ParallelAnimation { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.medium } NumberAnimation { property: "scale"; from: 0.95; to: 1; duration: Theme.medium; easing.type: Easing.OutCubic } } }
     exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.fast } }
-    Overlay.modal: Rectangle { color: Theme.dark ? "#b3050912" : "#66203050" }
+    Overlay.modal: Rectangle { color: Theme.dark ? "#80050912" : "#4d203050" }
     background: Rectangle { radius: 24; color: Theme.card; border.color: Theme.line }
     contentItem: ColumnLayout {
         spacing: 18

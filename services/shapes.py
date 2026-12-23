@@ -3,6 +3,7 @@ it: the running NineS (services/desk.py) and the desktop program when NineS is n
 from __future__ import annotations
 
 import math
+import re
 from typing import Any, Optional
 
 MAX_TRAIL_POINTS = 4000
@@ -88,3 +89,26 @@ def visited(stops: list[Any]) -> list[dict]:
         row["minutes"] += round(max(0.0, (s.last_seen_at - s.arrived_at) / 60))
         row["first"], row["last"] = min(row["first"], s.arrived_at), max(row["last"], s.last_seen_at)
     return sorted(by.values(), key=lambda r: -r["last"])
+
+
+# NineS writes some requests itself (/phrase, /nearby, /prep) and they are remembered like chat. On screen they read as
+# what the traveler wanted, without the instructions meant for the model.
+_OWN = ((re.compile(r"^Give the user the exact local phrases needed for: \*\*(.+?)\*\*", re.S), "How do I say: {}"),
+        (re.compile(r"^The user is looking for \*\*(.+?)\*\* in or near \*\*(.+?)\*\*", re.S), "{} in {}"),
+        (re.compile(r"^The user is looking for \*\*(.+?)\*\* near their current", re.S), "{} near me"),
+        (re.compile(r"^Create an actionable \*\*Pre-Trip Preparation Briefing\*\* for an American citizen traveling to \*\*(.+?)\*\*", re.S),
+         "Get me ready for {}"))
+
+
+def turn_dict(role: str, text: str, at: float) -> dict:
+    text = text or ""
+    if role == "user":
+        for pattern, words in _OWN:
+            match = pattern.match(text)
+            if match:
+                text = words.format(*match.groups())
+                text = text[:1].upper() + text[1:]
+                break
+    else:
+        text = re.sub(r"^PRIMARY_LOCAL_PHRASE:.*\n+", "", text.lstrip())
+    return {"role": role, "text": text, "at": at}

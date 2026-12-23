@@ -9,16 +9,19 @@ AbstractButton {
     property string value
     property string placeholder: "Pick a day"
     property bool pastOnly: false
+    property string from                                   // the first day that can be picked; the calendar opens there
     signal picked(string iso)
     property var shown: new Date()
-    readonly property var date: value ? new Date(+value.slice(0, 4), +value.slice(5, 7) - 1, +value.slice(8, 10)) : null
+    readonly property var date: value ? day(value) : null
+    function day(iso) { return new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) }
     function iso(d) { return Qt.formatDate(d, "yyyy-MM-dd") }
     implicitHeight: 42
     implicitWidth: 180
     focusPolicy: Qt.TabFocus
     hoverEnabled: true
+    opacity: enabled ? 1 : 0.45
     Accessible.name: placeholder + (value ? ", " + value : "")
-    onClicked: { shown = date || new Date(); pop.open() }
+    onClicked: { shown = date || (from ? day(from) : new Date()); pop.open() }
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     background: Rectangle { radius: Theme.radiusS; color: Theme.inset; border.width: field.visualFocus || pop.opened ? 2 : 1; border.color: field.visualFocus || pop.opened ? Theme.accent : field.hovered ? Theme.wash(Theme.accent, 0.5) : Theme.line }
     contentItem: Item {
@@ -52,7 +55,7 @@ AbstractButton {
                         readonly property bool inMonth: day.getMonth() === field.shown.getMonth()
                         readonly property bool chosen: field.iso(day) === field.value
                         readonly property bool today: field.iso(day) === field.iso(new Date())
-                        enabled: !field.pastOnly || day <= new Date()
+                        enabled: (!field.pastOnly || day <= new Date()) && (!field.from || field.iso(day) >= field.from)
                         width: 38; height: 34
                         focusPolicy: Qt.TabFocus
                         hoverEnabled: true

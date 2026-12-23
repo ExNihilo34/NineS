@@ -104,8 +104,13 @@ Item {
                                     spacing: 9
                                     Txt { visible: row.modelData.rating > 0; text: "★ " + row.modelData.rating.toFixed(1) + (row.modelData.ratings ? " (" + row.modelData.ratings.toLocaleString(Qt.locale("en_US"), "f", 0) + ")" : ""); color: Theme.warn; font.pixelSize: 13; font.weight: Font.DemiBold }
                                     Txt { visible: row.modelData.price !== ""; text: row.modelData.price; color: Theme.good; font.pixelSize: 13 }
-                                    Txt { visible: row.modelData.open !== null && row.modelData.open !== undefined; text: row.modelData.open ? "Open now" : "Closed"; color: row.modelData.open ? Theme.good : Theme.bad; font.pixelSize: 13 }
-                                    Txt { visible: row.modelData.open === null && row.modelData.hours !== ""; text: row.modelData.hours; soft: true; font.pixelSize: 13; elide: Text.ElideRight; wrapMode: Text.NoWrap; Layout.maximumWidth: 200 }
+                                    Txt {
+                                        readonly property bool known: row.modelData.open !== null && row.modelData.open !== undefined
+                                        visible: known || row.modelData.hours !== ""
+                                        text: row.modelData.hours !== "" ? row.modelData.hours : row.modelData.open ? "Open now" : "Closed"
+                                        color: !known ? Theme.muted : row.modelData.open ? Theme.good : Theme.bad
+                                        font.pixelSize: 13; elide: Text.ElideRight; wrapMode: Text.NoWrap; Layout.fillWidth: true
+                                    }
                                 }
                                 Txt { visible: row.modelData.address !== ""; text: row.modelData.address; soft: true; font.pixelSize: 13; Layout.fillWidth: true }
                             }

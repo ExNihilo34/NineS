@@ -101,7 +101,7 @@ Item {
                             Stars { visible: !!row.e && row.e.rating > 0; value: row.e ? row.e.rating : 0 }
                             IconBtn { glyph: "\uE8C8"; tip: "Copy"; onClicked: Shell.copy(Shell.plain(row.e.body), "Entry copied") } }
                         Rich { id: words; visible: row.wide || !long; source: row.e ? row.e.body : ""; readonly property bool long: !!row.e && row.e.body.length > 420; Layout.fillWidth: true }
-                        Txt { visible: words.long && !row.wide; text: row.e ? Shell.plain(row.e.body).replace(/\n+/g, "  ") : ""; color: Theme.text2; maximumLineCount: 3; elide: Text.ElideRight; Layout.fillWidth: true }
+                        Txt { visible: words.long && !row.wide; text: row.e ? Shell.preview(row.e.body) : ""; color: Theme.text2; maximumLineCount: 3; elide: Text.ElideRight; Layout.fillWidth: true }
                         Btn { visible: words.long; small: true; kind: "ghost"; text: row.wide ? "Show less" : "Read on"; Layout.leftMargin: -10; onClicked: row.wide = !row.wide }
                     }
                     Rectangle {
@@ -111,7 +111,7 @@ Item {
                         HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: page.app.open("map", { days: 365, stop: row.s.id }) }
                         RowLayout { anchors { fill: parent; leftMargin: 10; rightMargin: 14 } spacing: 14
-                            ColumnLayout { spacing: 0; Txt { text: row.s ? row.s.place : ""; font.weight: Font.DemiBold; elide: Text.ElideRight; wrapMode: Text.NoWrap; Layout.fillWidth: true } Txt { text: row.s ? (row.s.address || row.s.country) : ""; soft: true; font.pixelSize: 12; elide: Text.ElideRight; wrapMode: Text.NoWrap; Layout.fillWidth: true } }
+                            ColumnLayout { spacing: 0; Txt { text: row.s ? (row.s.address ? row.s.address.split(",")[0] : row.s.place) : ""; font.weight: Font.DemiBold; elide: Text.ElideRight; wrapMode: Text.NoWrap; Layout.fillWidth: true } Txt { text: row.s ? (row.s.address ? row.s.place : row.s.country) : ""; soft: true; font.pixelSize: 12; elide: Text.ElideRight; wrapMode: Text.NoWrap; Layout.fillWidth: true } }
                             Txt { text: row.s ? Fmt.lasted(row.s.minutes) : ""; color: Theme.accent; font.weight: Font.DemiBold }
                             Icon { glyph: "\uE707"; size: 14; color: Theme.muted } }
                     }

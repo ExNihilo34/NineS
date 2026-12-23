@@ -40,7 +40,7 @@ Item {
     Timer { id: settle; interval: 60; onTriggered: page.frame(false) }
 
     Card {
-        glass: true
+        glass: true; backdrop: tm
         x: 20; y: 20
         width: 318
         height: Math.min(implicitHeight, page.height - 40)
@@ -79,7 +79,7 @@ Item {
     }
     Card {
         visible: !!page.stop
-        glass: true
+        glass: true; backdrop: tm
         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; horizontalCenterOffset: 150; bottomMargin: 24 }
         width: 430
         Heading { icon: "\uE707"; title: page.stop ? page.stop.place : ""; sub: page.stop ? page.stop.address : ""; IconBtn { glyph: "\uE711"; tip: "Close"; onClicked: page.pickStop(-1) } }

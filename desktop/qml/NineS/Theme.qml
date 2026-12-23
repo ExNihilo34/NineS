@@ -38,6 +38,9 @@ QtObject {
 
     property bool calm: false                            // fewer animations
     readonly property int fast: calm ? 0 : 130
+    property int sheets: 0                                  // open dialogs; the page behind goes out of focus
+    property real veil: sheets > 0 ? 1 : 0
+    Behavior on veil { NumberAnimation { duration: medium; easing.type: Easing.OutCubic } }
     readonly property int medium: calm ? 0 : 240
     readonly property int slow: calm ? 0 : 520
 }

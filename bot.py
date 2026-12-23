@@ -166,6 +166,14 @@ WHATS_NEW = {
         '• Place searches no longer fail when the free map servers are down.\n'
         'Open it with the **NineS** shortcut in my folder.'
     ),
+    "3.1.0": (
+        '🆕 **NineS 3.1.0**: frosted glass, and opening hours you can read.\n'
+        '• Cards over a map are real frosted glass now, and the page goes softly out of focus behind a dialog.\n'
+        '• **Nearby says "Open until 7 PM" or "Opens at 7 AM"** instead of "Mo-Fr 07:00-19:00".\n'
+        '• The chat shows what you asked ("How do I say: the check, please"), not my own instructions.\n'
+        "• The calendar for a trip's last day opens at the first day.\n"
+        '• Places you stayed are listed by street address, so you can tell them apart.'
+    ),
 }
 
 
