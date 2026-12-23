@@ -297,7 +297,8 @@ class Desk:
         jobs: dict[str, Any] = {"check": self._check(),
                                 "stops": self.storage.get_stops_since(self.uid, midnight),
                                 "trail": self.storage.get_history_since(self.uid, midnight),
-                                "entries": self._latest_entries(1)}
+                                "entries": self._latest_entries(1),
+                                "phone": self.storage.has_phone_points(self.uid)}
         if state is not None:
             out["proactive"] = bool(state.proactive_enabled)
             if state.hotel_name:
@@ -323,6 +324,7 @@ class Desk:
         out["stops"] = [stop_dict(s) for s in done["stops"] or []]
         out["miles_today"] = trail_miles(thin_trail(done["trail"] or []))
         out["pings_today"] = len(done["trail"] or [])
+        out["phone_known"] = bool(done["phone"])
         out["journal"] = (done["entries"] or [None])[0]
         focus = trips.get_trip(self.uid)
         out["trip"] = self._trip_row(focus, focus) if focus else None

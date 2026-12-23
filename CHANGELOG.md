@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.15.2
+Two small untruths found on the live screens during the final review.
+- Full notes: `docs/CHANGES_3.15.2.md`.
+
 ## 3.15.1
 Found while installing 3.15.0 for real: after NineS stops, its restart loop could wait for hours before starting it again. In the code since 2.11.0.
 - Full notes: `docs/CHANGES_3.15.1.md`.

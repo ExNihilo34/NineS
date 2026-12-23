@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import NineS
 
-// The first steps on a fresh NineS. Goes away by itself once it knows a place and a trip.
+// The first steps on a fresh NineS. Goes away by itself once it knows a place and a phone.
 Card {
     id: card
     property var app
@@ -10,9 +10,9 @@ Card {
     property bool put: Shell.pref("welcomed") === true          // put away by hand
     readonly property var steps: !o ? [] : [
         { done: !!o.place, glyph: "\uE707", title: "Say where you are", text: "Check in with a place name. Weather, money and tips follow.", go: "Check in", page: "today", what: { checkin: true } },
-        { done: !!(o.place && o.pings_today > 1), glyph: "\uE8EA", title: "Connect your phone", text: "Scan a code and NineS follows along by itself.", go: "Show the code", page: "settings", what: "phone" },
+        { done: o.phone_known === true, glyph: "\uE8EA", title: "Connect your phone", text: "Scan a code and NineS follows along by itself.", go: "Show the code", page: "settings", what: "phone" },
         { done: !!o.trip, glyph: "\uE709", title: "Add your next trip", text: "A plan for each day, a list to get ready, and a countdown.", go: "Add a trip", page: "trips", what: { add: true } }]
-    visible: !put && !!o && !app.overviewSaved && (!o.place || !o.trip)
+    visible: !put && !!o && !app.overviewSaved && (!o.place || !o.phone_known)
     Heading { title: "Three steps to start"; sub: "Your data lives on this computer. Questions go to the AI, positions to the map and weather services."; IconBtn { glyph: "\uE711"; tip: "Put this away"; onClicked: { card.put = true; Shell.setPref("welcomed", true) } } }
     GridLayout {
         columns: card.width > 760 ? 3 : 1

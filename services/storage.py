@@ -1148,6 +1148,13 @@ class CompanionStorage:
                 rows = await cursor.fetchall()
                 return [dict(r) for r in rows]
 
+    async def has_phone_points(self, user_id: int) -> bool:
+        """3.15.2: has a phone ever sent a place (anything that is not a check-in by hand)?"""
+        async with aiosqlite.connect(self.db_path) as db:
+            async with db.execute("SELECT 1 FROM location_history WHERE user_id = ? AND source NOT LIKE '%checkin' "
+                                  "AND source != 'discord_link' LIMIT 1", (user_id,)) as cursor:
+                return await cursor.fetchone() is not None
+
     async def last_point_info(self, user_id: int) -> dict | None:
         """2.1.0: when the newest stored point was recorded, by which device and how it arrived. No position."""
         async with aiosqlite.connect(self.db_path) as db:

@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 3.15.1 (run 16). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 3.15.2 (run 16). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -44,6 +44,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 15 | 3.14.0 | emergency number and address without waiting, also offline; small-window hints | 847 passed |
 | 16 | 3.15.0 | journal, stops and trail player on the clock of the place | 854 passed |
 | 16 | 3.15.1 | restart loop fixed (found while installing 3.15.0), slow starts explain themselves | 856 passed |
+| 16 | 3.15.2 | found on the live screens: connected phone was not recognised, refused photos were called on | 860 passed |
 
 ## Open problems
 - Phone photos (digests since 2.11.0, the Photos page since 3.6.0) stay empty until the owner allows it on the Mac: System

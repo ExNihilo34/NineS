@@ -215,6 +215,11 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.15.2 (see docs\CHANGES_3.15.2.md)
+==============================================================================
+Two small untruths found on the live screens during the final review.
+
+==============================================================================
 WHAT CHANGED IN 3.15.1 (see docs\CHANGES_3.15.1.md)
 ==============================================================================
 Found while installing 3.15.0 for real: after NineS stops, its restart loop

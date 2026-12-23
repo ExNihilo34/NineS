@@ -164,3 +164,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - The restart loop no longer waits for the ssh connection NineS leaves behind (a crash or /restart could keep NineS off since 2.11.0).
 - Tests: 856 passed.
 
+## 3.15.2 (2026-12-23)
+- First steps know a phone that was quiet today; the health page knows about refused photos.
+- Tests: 860 passed.
+

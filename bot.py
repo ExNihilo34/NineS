@@ -271,6 +271,11 @@ WHATS_NEW = {
         '• **Always comes back**: after a crash or `/restart`, NineS could stay off since 2.11.0, because its restarter waited for the connection to the Mac to end. Fixed.\n'
         '• **New here on Discord**: `/trip ready`, a list to tick off before a trip.'
     ),
+    "3.15.2": (
+        '🆕 **NineS 3.15.2**: two honest little things.\n'
+        '• **Today** no longer asks you to connect a phone that is already connected.\n'
+        '• **How NineS is** says so when the Mac refuses to show your phone photos, and what to switch on.'
+    ),
 }
 
 
@@ -901,7 +906,7 @@ class TravelCompanionBot(commands.Bot):
             if photos.last_error:
                 lines.append(f"📸 Phone photos: {why_not(RuntimeError(photos.last_error))}")
             elif photos.last_count is None:
-                lines.append("📸 Phone photos: on; they show up in the next journal digest")
+                lines.append("📸 Phone photos: not looked at yet since the start; the next journal digest does")
             else:
                 lines.append(f"📸 Phone photos: on; the last digest found {photos.last_count}")
         return lines

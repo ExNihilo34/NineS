@@ -205,7 +205,12 @@ class PhonePhotos:
         sql = QUERY.format(epoch=APPLE_EPOCH, since=float(since_ts) - APPLE_EPOCH, until=float(until_ts) - APPLE_EPOCH,
                            order="desc" if newest else "asc", limit=int(newest) or 2000)
         sql = " ".join(sql.split())
-        raw = await self.link.run(f"sqlite3 -readonly -json \"{self._db()}\" '{sql}'", timeout=40)
+        try:
+            raw = await self.link.run(f"sqlite3 -readonly -json \"{self._db()}\" '{sql}'", timeout=40)
+        except Exception as exc:
+            self.last_error = str(exc)[:200]        # the health page tells it too, whoever asked (3.15.2)
+            raise
+        self.last_error = ""
         text = raw.decode("utf-8", "replace").strip()
         rows = json.loads(text) if text else []
         return sorted((Shot.from_row(r) for r in rows), key=lambda s: s.ts)
