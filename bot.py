@@ -254,6 +254,12 @@ WHATS_NEW = {
         '• **Fewer guesses**: the day-by-day plan used to describe "typical weather" from memory. Now it gets the records.\n'
         '• **Looks**: slim scroll bars that hide when not needed; golden stars and sun in the light look.'
     ),
+    "3.14.0": (
+        '🆕 **NineS 3.14.0**: help without waiting.\n'
+        '• **Emergency on the desktop**: the number to call and the address where you are stand there at once, even while NineS is off. Hospitals and pharmacies follow when the map answers. Before, everything waited for the map.\n'
+        '• **Small window**: the hint for an icon no longer covers the icon above it.\n'
+        '• **Looking back** no longer says the farthest place twice.'
+    ),
 }
 
 

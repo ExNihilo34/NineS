@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.14.0
+In an emergency the page used to wait for the hospital search (five seconds and more) before it showed the number to call. NineS knew the number all along.
+- Full notes: `docs/CHANGES_3.14.0.md`.
+
 ## 3.13.0
 A trip more than two weeks away had no weather at all, and the planner was told to describe "typical weather" from memory. Both now use weather records.
 - Full notes: `docs/CHANGES_3.13.0.md`.

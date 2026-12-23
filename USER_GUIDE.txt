@@ -215,6 +215,13 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.14.0 (see docs\CHANGES_3.14.0.md)
+==============================================================================
+In an emergency the page used to wait for the hospital search (five seconds
+  and more) before it showed the number to call. NineS knew the number all
+  along.
+
+==============================================================================
 WHAT CHANGED IN 3.13.0 (see docs\CHANGES_3.13.0.md)
 ==============================================================================
 A trip more than two weeks away had no weather at all, and the planner was

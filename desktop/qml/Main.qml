@@ -167,7 +167,7 @@ ApplicationWindow {
                                     Icon { x: win.roomy ? 14 : (parent.width - width) / 2; anchors.verticalCenter: parent.verticalCenter; glyph: item.modelData.glyph; size: 18; color: item.on ? Theme.accent : item.hovered ? Theme.text : Theme.muted }
                                     Txt { visible: win.roomy; x: 46; anchors.verticalCenter: parent.verticalCenter; text: item.modelData.label; font.pixelSize: 15; font.weight: item.on ? Font.DemiBold : Font.Medium; color: item.on ? Theme.text : Theme.text2; wrapMode: Text.NoWrap }
                                 }
-                                ToolTip { visible: item.hovered && !win.roomy; delay: 300; contentItem: Txt { text: item.modelData.label; font.pixelSize: 12 } background: Rectangle { color: Theme.cardHi; radius: 8; border.color: Theme.line } }
+                                ToolTip { x: item.width + 10; y: (item.height - height) / 2; visible: item.hovered && !win.roomy; delay: 300; contentItem: Txt { text: item.modelData.label; font.pixelSize: 12 } background: Rectangle { color: Theme.cardHi; radius: 8; border.color: Theme.line } }
                             }
                         }
                     }

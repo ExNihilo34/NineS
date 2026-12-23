@@ -12,7 +12,7 @@ Item {
     property var results: ({})
     property var waiting: ({})
     function receive(q) { if (typeof q === "string") tool = q; else { tool = q.tool; if (q.tool === "prep") { prepWhere.text = q.place; prepDay.value = q.date || "" } } shown() }
-    function shown() { if (tool === "emergency" && !results.emergency) run("emergency", "emergency", {}); if (tool === "money" && !results.money) convert() }
+    function shown() { if (tool === "emergency" && !results.emergency && Api.on) run("emergency", "emergency", {}); if (tool === "money" && !results.money) convert() }
     onToolChanged: shown()
     function run(slot, action, params, then) {
         if (waiting[slot]) return
@@ -107,11 +107,12 @@ Item {
             Card {
                 id: sos
                 visible: page.tool === "emergency"
-                readonly property var r: page.results.emergency || null
+                // The number and the address are known already and stand here at once, also while NineS is off; hospitals follow.
+                readonly property var here: page.app.overview ? page.app.overview.place : null
+                readonly property var r: page.results.emergency || (here ? { number: page.home ? page.home.emergency_number || "" : "", place: here.name, address: here.address || "" } : null)
                 Layout.fillWidth: true
                 tint: Theme.wash(Theme.bad, 0.07)
                 pad: 28
-                Thinking { visible: !!page.waiting.emergency; what: "Looking up the numbers and hospitals around you"; Layout.fillWidth: true }
                 Txt { visible: !!sos.r; text: "Call"; soft: true }
                 Flow {
                     visible: !!sos.r
@@ -131,6 +132,7 @@ Item {
                 Txt { visible: !!sos.r; text: "You are at"; soft: true; Layout.topMargin: 6 }
                 RowLayout { visible: !!sos.r; Txt { text: sos.r ? (sos.r.address || sos.r.place) : ""; font.pixelSize: 18; font.weight: Font.DemiBold; Layout.fillWidth: true } IconBtn { glyph: "\uE8C8"; tip: "Copy the address"; onClicked: Shell.copy(sos.r.address || sos.r.place, "Address copied") } }
             }
+            Card { visible: page.tool === "emergency" && !!page.waiting.emergency; Layout.fillWidth: true; Thinking { what: "Looking for hospitals and pharmacies around you"; Layout.fillWidth: true } }
             GridLayout {
                 visible: page.tool === "emergency" && !!page.results.emergency && !page.waiting.emergency
                 Layout.fillWidth: true
@@ -149,7 +151,7 @@ Item {
                     }
                 }
             }
-            RowLayout { visible: page.tool === "emergency"; spacing: 10; Btn { text: "Full advice and the embassy"; glyph: "\uE8BD"; busy: !!page.waiting.sosText; enabled: Api.on && !busy; onClicked: page.run("sosText", "emergency_advice", {}) } Btn { kind: "ghost"; text: "Look again"; onClicked: page.run("emergency", "emergency", {}) } }
+            RowLayout { visible: page.tool === "emergency"; spacing: 10; Btn { text: "Full advice and the embassy"; glyph: "\uE8BD"; busy: !!page.waiting.sosText; enabled: Api.on && !busy; onClicked: page.run("sosText", "emergency_advice", {}) } Btn { kind: "ghost"; text: "Look again"; enabled: Api.on && !page.waiting.emergency; onClicked: page.run("emergency", "emergency", {}) } }
             Answer { slot: "sosText"; what: "Checking hospitals, numbers and the embassy"; visible: page.tool === "emergency" && (!!page.waiting.sosText || !!page.results.sosText) }
 
             // hotel

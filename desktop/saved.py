@@ -13,6 +13,7 @@ from typing import Any, Optional
 
 from services import notices
 from services import checklist
+from services.emergency import emergency
 from services.shapes import entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
 
 _DAY = re.compile(r"^\s*(?:#{1,4}\s*)?\*{0,2}\s*((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+[A-Z][a-z]{2,8}\s+\d{1,2}|Day\s+\d{1,2})\b")
@@ -148,7 +149,7 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
         briefing = json.loads((data_dir / "desk_briefing.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         briefing = None
-    return {"version": "", "owner": "", "weather": {}, "money": {}, "proactive": bool(me.proactive_enabled),
+    return {"version": "", "owner": "", "weather": {}, "money": {"emergency_number": emergency(me.country_code)}, "proactive": bool(me.proactive_enabled),
             "hotel": {"name": me.hotel_name, "address": me.hotel_address or "", "lat": me.hotel_lat,
                       "lon": me.hotel_lon} if me.hotel_name else None,
             "place": {"name": place_label(me.neighborhood, me.city, me.country), "neighborhood": known(me.neighborhood),

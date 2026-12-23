@@ -30,7 +30,7 @@ Item {
         visible: !!look.d && !!look.d.far
         Heading { icon: "\uE909"; title: "Farthest stop" }
         Item { Layout.fillHeight: true }
-        Stat { value: look.d && look.d.far ? Fmt.miles(look.d.far.miles) + " miles away" : ""; label: look.d && look.d.far ? look.d.far.name + ", " + look.d.far.place : "" }
+        Stat { value: look.d && look.d.far ? Fmt.miles(look.d.far.miles) + " miles away" : ""; label: look.d && look.d.far ? (look.d.far.place.includes(look.d.far.name) ? look.d.far.place : look.d.far.name.includes(look.d.far.place) ? look.d.far.name : look.d.far.name + ", " + look.d.far.place) : "" }
     }
     component Tip: Rectangle {
         id: tip

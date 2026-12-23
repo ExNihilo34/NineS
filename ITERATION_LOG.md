@@ -152,3 +152,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - "What to expect" from five years of weather records, on the desktop, in `/trip show` and for the planner; new scroll bars; gold in the light look.
 - Tests: 844 passed.
 
+## 3.14.0 (2026-12-23)
+- The emergency number and address at once, also while NineS is off; hints beside their icons in a narrow window.
+- Tests: 847 passed.
+
