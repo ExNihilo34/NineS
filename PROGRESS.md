@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 3.5.0 (run 6). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 3.6.0 (run 7). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -33,14 +33,17 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 4 | 3.3.0 | Trip timeline with numbered places, web searches in plain words, sourced plugs and voltage, plan to a Discord thread | 783 passed |
 | 5 | 3.4.0 | Answers appear while they are written, Stop ends the work, made-up place codes removed | 790 passed |
 | 6 | 3.5.0 | Living sky, taxi card with the map's own address, QR code for the phone, stricter learning; restart, photo chat and proposals tried for real | 803 passed |
+| 7 | 3.6.0 | Emergency numbers from two agreeing lists, real hospitals first, photo page, nearest places no longer missed | 810 passed |
 
 ## Open problems
+- Phone photos (digests since 2.11.0, the Photos page since 3.6.0) stay empty until the owner allows it on the Mac: System
+  Settings, General, Sharing, Remote Login, "Allow full disk access for remote users". macOS refuses until then, and only
+  the owner can decide that. The page says so in plain words. Tried with invented pictures only, never with the real library.
 - The Qt tests run on the PC, not on GitHub's checks (no Qt there); they are skipped where PySide6 is missing.
 - Free OpenStreetMap place servers are often overloaded; Photon covers plain searches, not filtered ones.
-- Emergency numbers outside the EU and the twelve countries with their own entry are not in NineS: it says to look them up.
-  They need an official source per country before they go in (never from memory).
+- About 50 countries have no emergency number in NineS (the two public lists disagree or are incomplete): it says to look it up.
 - Saudi Arabia's voltage is left out: the two public tables disagree.
 
 ## Next ideas
-Photo moments in the journal, a second weather source, pictures in the README, first-run welcome, a full keyboard and
-screen-reader check, faster first opening after a restart of the PC (about 7 s cold, 1.2 s after that), sourced emergency numbers.
+A second weather source, pictures in the README, first-run welcome, a full keyboard and screen-reader check, faster first
+opening after a restart of the PC (about 7 s cold, 1.2 s after that), showing a photo's spot on the map.

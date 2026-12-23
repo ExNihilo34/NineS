@@ -19,6 +19,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import socket
 import time
@@ -36,6 +37,7 @@ from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
 from services.hours import now_at
 from services.llm import live_text
+from services.phone_photos import why_not
 from services.shapes import (draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
                              thin_trail, trail_miles, turn_dict, visited, without_jumps)
 from services.websearch import look_up
@@ -89,11 +91,26 @@ def _int(params: dict, key: str, default: int, lo: int, hi: int) -> int:
 def nearby_dict(p: Any, clock: Optional[datetime] = None) -> dict:
     said = now_at(p.hours, clock) if clock and p.hours else None
     return {"name": p.name, "category": p.category, "miles": round(p.distance_miles, 2), "walk": p.walk_minutes,
-            "address": p.address or "", "rating": p.rating or 0, "ratings": p.user_ratings_total or 0,
+            "address": "" if p.address == "Nearby" else p.address or "", "er": p.emergency_room, "rating": p.rating or 0, "ratings": p.user_ratings_total or 0,
             "open": p.open_now if p.open_now is not None or not said else said["open"], "price": p.price_level or "",
             "hours": said["text"] if said else p.hours or "", "lat": p.latitude,
             "lon": p.longitude, "maps": p.maps_url, "directions": p.directions_url,
             "wheelchair": p.wheelchair, "dogs": p.dogs_allowed}
+
+
+NOT_A_PHARMACY = re.compile(r"massage|herb|acupunct|oriental|chinese med|homeopath|veterin|supplement|vitamin", re.I)
+
+
+def in_need(places: list, kind: str) -> list:
+    """For someone who is hurt: real hospitals (those known to take emergencies first, unless much farther) before
+    clinics, real pharmacies before herb and massage shops."""
+    def rank(p: Any) -> float:
+        far = p.distance_miles + 0.5
+        if kind == "hospital":
+            clinic = "clinic" in p.category.lower() or "hospital" not in f"{p.category} {p.name}".lower()
+            return far * ({True: 1, False: 4}.get(p.emergency_room, 1.7)) * (3 if clinic and not p.emergency_room else 1)
+        return far * (8 if NOT_A_PHARMACY.search(p.name) else 1)
+    return sorted(places, key=rank)[:4]
 
 
 # --- the actions --------------------------------------------------------------------------------------
@@ -622,6 +639,52 @@ class Desk:
         return {"entries": await self._latest_entries(500, days), "stops": [stop_dict(s) for s in stops][::-1],
                 "days": days}
 
+    # - the phone's pictures (3.6.0) -
+    def _photos(self) -> Any:
+        photos = getattr(self.updates, "photos", None)
+        if photos is None:
+            raise DeskError("Phone photos are switched off. They need a Mac at home whose Photos app has your pictures.")
+        return photos
+
+    @action("photos")
+    async def photos(self, params: dict) -> dict:
+        photos = self._photos()
+        until = float(params.get("before") or 0) or time.time() + 86400
+
+        async def trail(since: float) -> list[dict]:
+            return await self.storage.get_history_since(self.uid, since)
+        try:
+            moments, more = await photos.page(until, trail)
+        except Exception as exc:
+            logger.info("Photos for the desktop: %s", type(exc).__name__)
+            raise DeskError(why_not(exc)) from None
+        return {"moments": [{"place": m.place, "start": m.start, "end": m.end, "photos": m.photos, "videos": m.videos,
+                             "caption": m.caption, "best": m.best().uuid,
+                             "shots": [{"id": s.uuid, "at": s.ts, "video": s.video, "seconds": round(s.seconds),
+                                        "lat": s.lat, "lon": s.lon} for s in m.shots]} for m in moments], "more": more}
+
+    @action("thumbs")
+    async def thumbs(self, params: dict) -> dict:
+        ids = [str(i) for i in (params.get("ids") or [])][:40]
+        try:
+            found = await self._photos().thumbs(ids)
+        except DeskError:
+            raise
+        except Exception as exc:
+            raise DeskError(why_not(exc)) from None
+        return {"pictures": {i: base64.b64encode(b).decode() for i, b in found.items()}}
+
+    @action("photo")
+    async def photo(self, params: dict) -> dict:
+        photos = self._photos()
+        shot = photos.known.get(str(params.get("id") or ""))
+        if shot is None:
+            raise DeskError("That photo isn't in the list anymore.")
+        picture = await photos.preview(shot)
+        if not picture:
+            raise DeskError("The Mac has no preview of this one yet.")
+        return {"picture": base64.b64encode(picture).decode()}
+
     @action("journal_add")
     async def journal_add(self, params: dict) -> dict:
         note = _long_text(params, "note", 4000, "Write something first.")
@@ -724,8 +787,9 @@ class Desk:
         async def look(kind: str) -> list[dict]:
             try:
                 rows = await self.location.find_nearby_places(state.latitude, state.longitude, category=kind,
-                                                              radius_m=5000, limit=4)
-                return [nearby_dict(p) for p in rows]
+                                                              radius_m=16000 if kind == "hospital" else 5000, limit=20)
+                clock = await self._clock(state.latitude, state.longitude) if any(p.hours for p in rows) else None
+                return [nearby_dict(p, clock) for p in in_need(rows, kind)]
             except Exception:
                 return []
         ctx, hospitals, pharmacies = await asyncio.gather(self._country(state.country_code), look("hospital"),

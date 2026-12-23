@@ -100,6 +100,7 @@ class NearbyPlace:
     wheelchair: bool | None = None      # wheelchair-accessible entrance
     dogs_allowed: bool | None = None
     hours: str | None = None            # raw opening hours text (OpenStreetMap)
+    emergency_room: bool | None = None  # a hospital that takes emergencies (OpenStreetMap)
 
     @property
     def directions_url(self) -> str:
@@ -826,8 +827,10 @@ class LocationService:
         (
           {union_body}
         );
-        out center 30;
+        out center 400;
         """
+        # The server lists places in the order they were added to the map, not by distance. With a short list (30
+        # until 3.6.0) the nearest ones could be missing in a busy street.
         # Several public Overpass servers: if one is down, busy, or refuses the
         # connection (e.g. old SSL on macOS's built-in Python), try the next.
         # Public servers are often overloaded (502/504): wait at most a few seconds on
@@ -924,6 +927,7 @@ class LocationService:
                         else False if tags.get("wheelchair") == "no" else None
                     ),
                     hours=tags.get("opening_hours"),
+                    emergency_room={"yes": True, "no": False}.get(tags.get("emergency", "")),
                 )
             )
 

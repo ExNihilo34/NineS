@@ -17,10 +17,13 @@ PHOTOS_LIBRARY (default the Mac's ~/Pictures/Photos Library.photoslibrary).
 """
 from __future__ import annotations
 
+import asyncio
 import base64
+import bisect
 import json
 import logging
 import math
+import re
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -33,6 +36,7 @@ DEFAULT_LIBRARY = "$HOME/Pictures/Photos Library.photoslibrary"
 MOMENT_GAP_S = 45 * 60
 TRAIL_MATCH_S = 45 * 60
 NEAR_TRAIL_M = 1500
+CELL = 0.02                      # degrees; about 1.4 miles north to south
 CAPTION_PROMPT = ("Describe what this phone photo shows in one plain sentence of at most 20 words: the scene, "
                   "food, place or activity. Do not guess names of people or exact places.")
 
@@ -42,7 +46,21 @@ QUERY = """select a.ZUUID uuid, a.ZDATECREATED + {epoch} ts, a.ZKIND kind, a.ZLA
  from ZASSET a join ZADDITIONALASSETATTRIBUTES b on b.ZASSET = a.Z_PK
  where a.ZTRASHEDSTATE = 0 and a.ZHIDDEN = 0 and a.ZISDETECTEDSCREENSHOT = 0 and a.ZKINDSUBTYPE != 10
  and b.ZIMPORTEDBY in (1, 2) and a.ZDATECREATED between {since} and {until}
- order by a.ZDATECREATED limit 2000;"""
+ order by a.ZDATECREATED {order} limit {limit};"""
+BLOCKED = ("The Mac doesn't let NineS see the photos yet. On the Mac, open System Settings, General, Sharing, press the i next to "
+           "Remote Login and turn on \"Allow full disk access for remote users\". That lets everyone who may sign in to "
+           "the Mac from afar read all its files, so only do it if that is just you.")
+ASLEEP = "The Mac with your photos doesn't answer. It may be asleep; try again when it's on."
+
+
+def why_not(exc: Exception) -> str:
+    """What to tell the owner when the library can't be read (macOS guards it: support.apple.com/guide/mac-help/mchlp1066)."""
+    return BLOCKED if "authorization denied" in str(exc) or "not permitted" in str(exc) else ASLEEP
+
+
+SAFE_ID = re.compile(r"[0-9A-Fa-f-]{8,64}")             # ids and folders go into a command line: nothing else may
+SAFE_DIR = re.compile(r"[0-9A-Za-z]{1,4}")
+THUMBS_KEPT = 600                # small pictures kept in memory (about 25 kB each)
 
 
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -121,16 +139,27 @@ def label_of(point: dict) -> str:
 def place_shots(shots: list[Shot], trail: list[dict]) -> None:
     """Give every shot a place name from NineS's own GPS trail (see the module note)."""
     named = [p for p in trail if label_of(p)]
+    # Only the points around a shot are measured: a year of trail and hundreds of shots would take minutes otherwise.
+    cells: dict[tuple[int, int], dict[tuple, dict]] = {}
+    for p in named:
+        spot = (round(p["latitude"], 4), round(p["longitude"], 4))
+        cells.setdefault((math.floor(spot[0] / CELL), math.floor(spot[1] / CELL)), {})[spot] = p
+    named.sort(key=lambda p: float(p["recorded_at"]))
+    times = [float(p["recorded_at"]) for p in named]
     for s in shots:
         s.place = ""
         if not named:
             continue
         if s.lat is not None:
-            near = min(named, key=lambda p: haversine_m(s.lat, s.lon, p["latitude"], p["longitude"]))
-            if haversine_m(s.lat, s.lon, near["latitude"], near["longitude"]) <= NEAR_TRAIL_M:
+            row, col = math.floor(s.lat / CELL), math.floor(s.lon / CELL)
+            wide = min(20, math.ceil(1 / max(0.05, math.cos(math.radians(s.lat)))))
+            around = [p for r in (-1, 0, 1) for c in range(-wide, wide + 1) for p in cells.get((row + r, col + c), {}).values()]
+            near = min(around, key=lambda p: haversine_m(s.lat, s.lon, p["latitude"], p["longitude"]), default=None)
+            if near and haversine_m(s.lat, s.lon, near["latitude"], near["longitude"]) <= NEAR_TRAIL_M:
                 s.place = label_of(near)
                 continue
-        when = min(named, key=lambda p: abs(float(p["recorded_at"]) - s.ts))
+        at = bisect.bisect(times, s.ts)
+        when = min(named[max(0, at - 1):at + 1], key=lambda p: abs(float(p["recorded_at"]) - s.ts))
         if abs(float(when["recorded_at"]) - s.ts) <= TRAIL_MATCH_S and s.lat is None:
             s.place = label_of(when)
 
@@ -160,6 +189,8 @@ class PhonePhotos:
         self._lock = threading.Lock()
         self.last_error = ""
         self.last_count: Optional[int] = None
+        self.known: dict[str, Shot] = {}    # shots the desktop has been told about; only these can be asked for
+        self._thumbs: dict[str, bytes] = {}
         if captions_path and captions_path.exists():
             try:
                 self._captions = json.loads(captions_path.read_text(encoding="utf-8"))
@@ -169,13 +200,15 @@ class PhonePhotos:
     def _db(self) -> str:
         return f'file:{self.library}/database/Photos.sqlite?immutable=1'
 
-    async def shots(self, since_ts: float, until_ts: float) -> list[Shot]:
-        sql = QUERY.format(epoch=APPLE_EPOCH, since=float(since_ts) - APPLE_EPOCH, until=float(until_ts) - APPLE_EPOCH)
+    async def shots(self, since_ts: float, until_ts: float, newest: int = 0) -> list[Shot]:
+        """The period's shots, oldest first. With `newest`, only that many, counted back from the end."""
+        sql = QUERY.format(epoch=APPLE_EPOCH, since=float(since_ts) - APPLE_EPOCH, until=float(until_ts) - APPLE_EPOCH,
+                           order="desc" if newest else "asc", limit=int(newest) or 2000)
         sql = " ".join(sql.split())
         raw = await self.link.run(f"sqlite3 -readonly -json \"{self._db()}\" '{sql}'", timeout=40)
         text = raw.decode("utf-8", "replace").strip()
         rows = json.loads(text) if text else []
-        return [Shot.from_row(r) for r in rows]
+        return sorted((Shot.from_row(r) for r in rows), key=lambda s: s.ts)
 
     async def preview(self, shot: Shot) -> bytes:
         """The small JPEG preview Photos keeps for the shot (videos too: their first frame)."""
@@ -191,6 +224,44 @@ class PhonePhotos:
             return base64.b64decode(data) if data.strip() else b""
         except ValueError:
             return b""
+
+    # - for the desktop program (3.6.0) -
+    async def page(self, until_ts: float, trail_since: Callable, count: int = 300) -> tuple[list[Moment], float]:
+        """The newest `count` shots before `until_ts` as moments, newest first, and where the next page starts (0 = none).
+        Nothing is described here: only descriptions the digests already made are shown."""
+        shots = await self.shots(0, until_ts, newest=count)
+        if not shots:
+            return [], 0.0
+        more = shots[0].ts - 1 if len(shots) >= count else 0.0
+        trail = await trail_since(shots[0].ts - TRAIL_MATCH_S)
+        await asyncio.to_thread(place_shots, shots, trail)
+        self.known.update((s.uuid, s) for s in shots)
+        moments = group_moments(shots)
+        for m in moments:
+            m.caption = next((self._captions[s.uuid] for s in m.shots if s.uuid in self._captions), "")
+        return moments[::-1], more
+
+    async def thumbs(self, ids: list[str]) -> dict[str, bytes]:
+        """The small pictures for shots the desktop was told about, all fetched in one go."""
+        want = [self.known[i] for i in ids if i in self.known and i not in self._thumbs]
+        want = [s for s in want if SAFE_ID.fullmatch(s.uuid) and SAFE_DIR.fullmatch(s.directory)]
+        if want:
+            here = f'{self.library}/resources/derivatives'
+            names = " ".join(f"{s.directory}/{s.uuid}" for s in want)
+            raw = await self.link.run(
+                f'for p in {names}; do echo "@${{p#*/}}"; f="{here}/masters/${{p}}_4_5005_c.jpeg"; '
+                f'[ -f "$f" ] || f="{here}/${{p}}_1_105_c.jpeg"; [ -f "$f" ] && base64 -i "$f"; done; true', timeout=40)
+            for part in raw.decode("ascii", "replace").split("@")[1:]:
+                name, _, body = part.partition("\n")
+                try:
+                    picture = base64.b64decode(body) if body.strip() else b""
+                except ValueError:
+                    picture = b""
+                if picture:
+                    self._thumbs[name.strip()] = picture
+            while len(self._thumbs) > THUMBS_KEPT:
+                self._thumbs.pop(next(iter(self._thumbs)))
+        return {i: self._thumbs[i] for i in ids if i in self._thumbs}
 
     def _save_captions(self) -> None:
         if not self.captions_path:

@@ -100,7 +100,21 @@ Item {
                 pad: 28
                 Thinking { visible: !!page.waiting.emergency; what: "Looking up the numbers and hospitals around you"; Layout.fillWidth: true }
                 Txt { visible: !!sos.r; text: "Call"; soft: true }
-                Txt { visible: !!sos.r; text: sos.r ? (sos.r.number || "112") : ""; font.family: Theme.display; font.pixelSize: 54; font.weight: Font.Bold; color: Theme.bad; Layout.fillWidth: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 20; wrapMode: Text.NoWrap }
+                Flow {
+                    visible: !!sos.r
+                    Layout.fillWidth: true
+                    spacing: 44
+                    Repeater {
+                        // "110 (Police) / 119 (Ambulance & Fire)" becomes two big numbers with a word under each
+                        model: sos.r ? String(sos.r.number || "Ask anyone near you for the local number. 112 works from many cell phones.").split(" / ").map(t => /^([\d ]+(?:or [\d ]+)?)(?:\((.*)\))?$/.exec(t.trim()) || ["", "", t]) : []
+                        Column {
+                            required property var modelData
+                            Txt { visible: text !== ""; text: (modelData[1] || "").trim(); font.family: Theme.display; font.pixelSize: 58; font.weight: Font.Bold; font.letterSpacing: -1; color: Theme.bad; wrapMode: Text.NoWrap }
+                            Txt { text: modelData[2] ? modelData[2].charAt(0).toUpperCase() + modelData[2].slice(1) : "For any emergency"; width: Math.min(implicitWidth, 560); color: Theme.text2; font.weight: Font.DemiBold }
+                        }
+                    }
+                }
+                Txt { visible: !!sos.r && /^\d/.test(sos.r.number); text: "Numbers can change. These come from public lists that agree with each other; the front desk can confirm."; soft: true; font.pixelSize: 12; Layout.fillWidth: true }
                 Txt { visible: !!sos.r; text: "You are at"; soft: true; Layout.topMargin: 6 }
                 RowLayout { visible: !!sos.r; Txt { text: sos.r ? (sos.r.address || sos.r.place) : ""; font.pixelSize: 18; font.weight: Font.DemiBold; Layout.fillWidth: true } IconBtn { glyph: "\uE8C8"; tip: "Copy the address"; onClicked: Shell.copy(sos.r.address || sos.r.place, "Address copied") } }
             }
@@ -117,7 +131,7 @@ Item {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
                         Heading { icon: kinds.modelData[2]; title: kinds.modelData[0] }
                         Txt { visible: kinds.modelData[1].length === 0; text: "The map services gave none just now."; soft: true; Layout.fillWidth: true }
-                        Repeater { model: kinds.modelData[1]; RowLayout { required property var modelData; spacing: 10; ColumnLayout { spacing: 0; Txt { text: modelData.name; font.weight: Font.DemiBold; Layout.fillWidth: true } Txt { text: modelData.miles.toFixed(1) + " mi" + (modelData.address ? ", " + modelData.address : ""); soft: true; font.pixelSize: 13; Layout.fillWidth: true } } IconBtn { glyph: "\uE8F0"; tip: "Directions"; onClicked: Shell.openLink(modelData.directions) } } }
+                        Repeater { model: kinds.modelData[1]; RowLayout { required property var modelData; spacing: 10; ColumnLayout { spacing: 0; Txt { text: modelData.name; font.weight: Font.DemiBold; Layout.fillWidth: true } Txt { text: [modelData.er ? "Emergency room" : "", modelData.miles.toFixed(1) + " mi", modelData.address, modelData.er && !modelData.open ? "" : modelData.hours].filter(x => x).join("  ·  "); soft: true; font.pixelSize: 13; Layout.fillWidth: true } } IconBtn { glyph: "\uE8F0"; tip: "Directions"; onClicked: Shell.openLink(modelData.directions) } } }
                         Item { Layout.fillHeight: true }
                     }
                 }

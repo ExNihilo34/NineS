@@ -69,7 +69,7 @@ CATEGORIES: tuple[Category, ...] = (
     C("urgent_care", "Urgent care", ("urgent care", "walk-in clinic", "walk in clinic", "clinic",
       "doctor", "doctors", "gp"), "urgent care clinic", {"amenity": ("clinic", "doctors")}),
     C("hospital", "Hospital", ("hospital", "hospitals", "er", "emergency room", "emergency",
-      "ambulance"), "hospital emergency room", {"amenity": ("hospital", "clinic")}),
+      "ambulance"), "hospital emergency room", {"amenity": ("hospital",)}),
     C("dentist", "Dentist", ("dentist", "dentists", "dental", "toothache", "tooth"), "dentist",
       {"amenity": ("dentist",)}),
     C("pharmacy", "Pharmacy", ("pharmacy", "pharmacies", "drugstore", "chemist", "medicine",

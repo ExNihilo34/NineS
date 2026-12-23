@@ -8,6 +8,7 @@ from datetime import date
 from typing import Any
 import httpx
 
+from services.emergency import emergency as emergency_numbers
 from services.power import power
 
 from services import metrics
@@ -473,7 +474,7 @@ class WeatherAndCurrencyService:
         else:
             # Never guess (the old default silently used EUR for e.g. China or Egypt).
             curr_code, curr_symbol = await self._lookup_currency(cc)
-            emergency = EU_EMERGENCY if cc in EU_MEMBERS else "Look up the local number before you go; 112 works from many cell phones"
+            emergency = EU_EMERGENCY if cc in EU_MEMBERS else emergency_numbers(cc) or "Look up the local number before you go; 112 works from many cell phones"
             plugs = "Check local outlet type (often Type C/F in Europe/Asia); bring a universal adapter"
             voltage = "Typically 220–240V outside North America (verify 100-240V label on chargers)"
             plugs, voltage = power(cc) or (plugs, voltage)

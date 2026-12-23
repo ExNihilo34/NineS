@@ -120,3 +120,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Living sky, taxi card from map data only, QR code for the phone, stricter learning.
 - Tests: 803 passed.
 
+## 3.6.0 (2026-12-23)
+- Emergency numbers from two agreeing lists, real hospitals first, photo page, nearest places no longer missed on the free map.
+- Tests: 810 passed.
+

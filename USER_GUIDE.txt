@@ -215,6 +215,13 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.6.0 (see docs\CHANGES_3.6.0.md)
+==============================================================================
+The emergency screen listed an assisted-living home and a massage shop,
+  because they were nearest. Now it puts first what helps someone who is hurt.
+  The journal has a page for the phone's pictures.
+
+==============================================================================
 WHAT CHANGED IN 3.5.0 (see docs\CHANGES_3.5.0.md)
 ==============================================================================
 Using every remaining button for real turned up a card that could send a taxi

@@ -27,6 +27,7 @@ from services import meeting as meeting_room
 from services import metrics
 from services import partners
 from services import trip as trips
+from services.phone_photos import why_not
 from services.roundtable import Message as RtMessage, Roundtable, parse_peers
 from services.storage import CompanionStorage
 from services.weather_currency import WeatherAndCurrencyService
@@ -202,6 +203,13 @@ WHATS_NEW = {
         '• **Taxi card, rebuilt**: before, the address was written by the AI and could be wrong. Now it comes straight from the map, big, in the local script.\n'
         '• **Scan to connect your phone**: Settings shows a code for your camera.\n'
         '• **NineS learns more carefully**: one question no longer becomes a rule.'
+    ),
+    "3.6.0": (
+        '🆕 **NineS 3.6.0**: safer when it matters, and your photos.\n'
+        '• **Emergency numbers** for more than 150 countries and territories, each used only where two public lists agree.\n'
+        '• **Real hospitals first**: places with an emergency room come before clinics, and real pharmacies before herb shops.\n'
+        "• **Photos in your journal** (desktop): your phone's pictures by time and place. macOS has to allow it first; the page tells you which switch.\n"
+        '• **Nearby** no longer misses the closest places in busy streets when it uses the free map.'
     ),
 }
 
@@ -758,7 +766,7 @@ class TravelCompanionBot(commands.Bot):
         photos = getattr(getattr(self, "updates", None), "photos", None)
         if photos is not None:
             if photos.last_error:
-                lines.append(f"📸 Phone photos: could not be read last time ({photos.last_error[:120]})")
+                lines.append(f"📸 Phone photos: {why_not(RuntimeError(photos.last_error))}")
             elif photos.last_count is None:
                 lines.append("📸 Phone photos: on; they show up in the next journal digest")
             else:

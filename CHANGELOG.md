@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.6.0
+The emergency screen listed an assisted-living home and a massage shop, because they were nearest. Now it puts first what helps someone who is hurt. The journal has a page for the phone's pictures.
+- Full notes: `docs/CHANGES_3.6.0.md`.
+
 ## 3.5.0
 Using every remaining button for real turned up a card that could send a taxi to the wrong house. The address on it now never passes through a language model. The Today screen shows the sky as it is.
 - Full notes: `docs/CHANGES_3.5.0.md`.

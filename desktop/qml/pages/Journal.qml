@@ -62,15 +62,16 @@ Item {
         }
         RowLayout {
             spacing: 12
-            Segmented { options: [{ key: "words", label: "Entries" }, { key: "stops", label: "Places you stayed" }, { key: "look", label: "Looking back" }]; value: page.show; onPicked: k => page.show = k }
+            Segmented { options: [{ key: "words", label: "Entries" }, { key: "stops", label: "Places you stayed" }, { key: "photos", label: "Photos" }, { key: "look", label: "Looking back" }]; value: page.show; onPicked: k => page.show = k }
             Item { Layout.fillWidth: true }
             Segmented { visible: page.show === "look"; options: [{ key: 30, label: "Month" }, { key: 90, label: "3 months" }, { key: 365, label: "Year" }, { key: 3650, label: "All" }]; value: back.days; onPicked: k => back.days = k }
-            Field { visible: page.show !== "look"; glyph: "\uE721"; placeholderText: "Find a place or a word"; Layout.preferredWidth: 280; onTextChanged: page.find = text }
+            Field { visible: page.show === "words" || page.show === "stops"; glyph: "\uE721"; placeholderText: "Find a place or a word"; Layout.preferredWidth: 280; onTextChanged: page.find = text }
         }
+        Photos { id: photos; app: page.app; visible: page.show === "photos"; Layout.fillWidth: true; Layout.fillHeight: true }
         LookBack { id: back; app: page.app; visible: page.show === "look"; Layout.fillWidth: true; Layout.fillHeight: true }
         ListView {
             id: list
-            visible: page.show !== "look"
+            visible: page.show === "words" || page.show === "stops"
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
