@@ -21,6 +21,7 @@ ApplicationWindow {
     property string page: "today"
     property var overview: null
     property bool overviewSaved: false
+    property var colors: []                              // for tools/desk_access.py
     property bool awake: active                          // what moves by itself rests while the window is in the background
     property var tripsCache: null
     readonly property bool roomy: width >= 1180
@@ -42,6 +43,15 @@ ApplicationWindow {
         const item = holder.item(key)
         if (item && what !== undefined && item.receive) item.receive(what)
         if (item && item.shown) item.shown()
+        Qt.callLater(keepKeys)
+    }
+    // The page that was left takes its focus with it. Without this, Tab would do nothing on the next one.
+    function keepKeys() {
+        let at = activeFocusItem
+        while (at && at.enabled && at.parent) at = at.parent
+        if (activeFocusItem && activeFocusItem.parent && activeFocusItem !== contentItem && !at.parent) return
+        const entry = nav.children[pages.findIndex(p => p.key === page)]
+        if (entry) entry.forceActiveFocus(Qt.OtherFocusReason)
     }
     function refresh() {
         Api.call("overview", {}, (data, saved) => { overview = data; overviewSaved = saved }, message => { if (!overview) toast(message, "bad") })

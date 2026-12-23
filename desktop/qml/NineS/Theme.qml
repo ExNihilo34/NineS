@@ -21,9 +21,9 @@ QtObject {
     readonly property color accent: dark ? "#6ea8ff" : "#2563eb"
     readonly property color accent2: dark ? "#9b7bff" : "#7c4dff"
     readonly property color accentInk: dark ? "#071022" : "#ffffff"
-    readonly property color good: dark ? "#41c98a" : "#12935a"
-    readonly property color warn: dark ? "#e3b341" : "#a86a00"
-    readonly property color bad: dark ? "#ff6b6b" : "#d43c3c"
+    readonly property color good: dark ? "#41c98a" : "#0b7343"
+    readonly property color warn: dark ? "#e3b341" : "#8a5600"
+    readonly property color bad: dark ? "#ff6b6b" : "#c22b2b"
     readonly property color code: dark ? "#1c2740" : "#e8eefa"
     function wash(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
 

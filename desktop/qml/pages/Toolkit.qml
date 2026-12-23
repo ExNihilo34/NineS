@@ -20,7 +20,12 @@ Item {
         const done = () => waiting = Object.assign({}, waiting, { [slot]: false })
         Api.call(action, params, d => { done(); results = Object.assign({}, results, { [slot]: d }); if (then) then(d) }, m => { done(); app.toast(m, "bad") })
     }
-    function convert() { if (Api.on && +amount.text > 0) run("money", "convert", { amount: +amount.text, from: from.text, to: to.text }) }
+    function convert() { if (!Api.on || !(+amount.text > 0)) return; run("money", "convert", { amount: +amount.text, from: from.text, to: to.text }); lookBack() }
+    property var rates: null
+    function lookBack() {
+        const a = from.text.toUpperCase(), b = to.text.toUpperCase()
+        if (a.length === 3 && b.length === 3 && !(rates && rates.from === a && rates.to === b)) Api.call("rates", { from: a, to: b }, d => rates = d, () => rates = null)
+    }
     Connections { target: page.app; function onOverviewChanged() { if (page.home && page.home.currency_code && !from.text) { from.text = page.home.currency_code === "USD" ? "EUR" : page.home.currency_code; if (page.tool === "money") page.convert() } } }
     Component.onCompleted: { if (home && home.currency_code) from.text = home.currency_code === "USD" ? "EUR" : home.currency_code; shown() }
 
@@ -76,6 +81,14 @@ Item {
                     spacing: 10
                     Repeater { model: [5, 20, 50, 100]; Rectangle { required property int modelData; Layout.fillWidth: true; height: 62; radius: 13; color: Theme.inset; border.color: Theme.line; ColumnLayout { anchors.centerIn: parent; spacing: 0; Txt { text: modelData + " " + (page.results.money ? page.results.money.to : ""); soft: true; font.pixelSize: 12; Layout.alignment: Qt.AlignHCenter } Txt { text: page.results.money && page.results.money.rate ? "≈ " + Fmt.money(modelData / page.results.money.rate, modelData / page.results.money.rate > 100 ? 0 : 2) + " " + page.results.money.from : ""; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter } } } }
                 }
+            }
+            Card {
+                id: moves
+                readonly property var r: page.rates && page.results.money && page.rates.from === page.results.money.from && page.rates.to === page.results.money.to && page.rates.points.length ? page.rates : null
+                visible: page.tool === "money" && !!r
+                Layout.fillWidth: true
+                Heading { icon: "\uE9D2"; title: moves.r ? moves.r.text : ""; sub: moves.r ? "1 " + moves.r.from + " in " + moves.r.to + ", the European Central Bank's daily rate. Cards and cash cost a little more." : "" }
+                Spark { Layout.fillWidth: true; points: moves.r ? moves.r.points : []; write: v => Fmt.money(v, v < 0.1 ? 5 : v < 20 ? 3 : 2) }
             }
             Card { visible: page.tool === "money" && !!page.home && !!page.home.tipping_norm; Layout.fillWidth: true; Heading { icon: "\uE946"; title: "Paying where you are" } Txt { text: page.home && page.home.tipping_norm || ""; color: Theme.text2; Layout.fillWidth: true } Txt { text: page.home && page.home.payment_norm || ""; color: Theme.text2; Layout.fillWidth: true } }
 

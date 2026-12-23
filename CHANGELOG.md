@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.10.0
+Every screen can be used with the keyboard alone, and the Money tool shows where a rate comes from.
+- Full notes: `docs/CHANGES_3.10.0.md`.
+
 ## 3.9.0
 NineS knew the rain chance for the current hour only. Now it knows the next 24 hours and says what they mean.
 - Full notes: `docs/CHANGES_3.9.0.md`.

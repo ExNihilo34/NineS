@@ -230,6 +230,12 @@ WHATS_NEW = {
         '• **Better answers here too**: I now know the coming hours, so "will it rain tonight?" gets a real answer.\n'
         '• **Three steps to start** for a fresh NineS: where you are, your phone, your next trip.'
     ),
+    "3.10.0": (
+        '🆕 **NineS 3.10.0**: usable without a mouse, and money over time.\n'
+        '• **Is it a good moment to change money?** The Toolkit shows how the rate moved in three months, in one line and a chart ("1 USD buys 6% more EUR than three months ago").\n'
+        '• **The whole window works with the keyboard**: Tab no longer gets stuck in the chat box and the page follows along. Names for screen readers are checked on every page.\n'
+        '• **Light look**: green, amber and red text is easier to read.'
+    ),
 }
 
 

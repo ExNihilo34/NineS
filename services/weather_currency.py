@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from dataclasses import dataclass
 from datetime import date
@@ -268,6 +269,7 @@ class WeatherAndCurrencyService:
         self._rates_fetched_at = 0.0
         self._weather_cache: dict[tuple[float, float], tuple[float, WeatherSnapshot]] = {}
         self._weather_failed_at: dict[tuple[float, float], float] = {}
+        self._rate_history: dict[tuple[str, str], tuple[float, list[list] | None]] = {}
         self._hours_cache: dict[tuple[float, float], tuple[float, list[dict[str, Any]]]] = {}
         self._currency_lookup_cache: dict[str, tuple[str, str]] = {}
 
@@ -465,6 +467,32 @@ class WeatherAndCurrencyService:
 
         # Stale is better than nothing while offline.
         return self._rate_cache.get(code)
+
+    async def get_rate_history(self, source: str, target: str, days: int = 90) -> list[list] | None:
+        """[[date, rate], …] for the last months from the European Central Bank's reference rates (about 30
+        currencies, working days only), kept for six hours. None when it doesn't publish that pair."""
+        source, target = source.upper().strip(), target.upper().strip()
+        if not (re.fullmatch("[A-Z]{3}", source) and re.fullmatch("[A-Z]{3}", target)) or source == target:
+            return None
+        kept = self._rate_history.get((source, target))
+        if kept and time.time() - kept[0] < 6 * 3600:
+            return kept[1]
+        from datetime import date, timedelta
+        try:
+            resp = await self._client.get(f"https://api.frankfurter.dev/v1/{date.today() - timedelta(days=days)}..",
+                                          params={"base": source, "symbols": target})
+            rows = None
+            if resp.status_code != 404:                       # 404: a currency the bank doesn't list
+                resp.raise_for_status()
+                rows = [[day, float(r[target])] for day, r in sorted(resp.json()["rates"].items()) if target in r]
+        except Exception as exc:
+            logger.warning("Rate history lookup failed: %s", _why(exc))
+            return kept[1] if kept else None
+        rows = rows if rows and len(rows) > 5 else None
+        if len(self._rate_history) > 100:
+            self._rate_history.clear()
+        self._rate_history[(source, target)] = (time.time(), rows)
+        return rows
 
     async def _lookup_currency(self, cc: str) -> tuple[str, str]:
         """Find a country's currency when it isn't in the built-in tables."""

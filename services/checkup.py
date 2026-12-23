@@ -95,7 +95,9 @@ def build(facts: dict[str, Any], public: bool = False) -> Checkup:
     `public` leaves the phone line out (for the channel the agents share)."""
     lines: list = []
     d = facts.get("discord")
-    if isinstance(d, dict):
+    if isinstance(d, dict) and d.get("off"):
+        lines.append(Line(OK, "Discord", "not set up. NineS works in its own window without it"))
+    elif isinstance(d, dict):
         lines.append(Line(OK if d.get("ok") else PROBLEM, "Discord", str(d.get("state") or ("connected" if d.get("ok") else "offline"))))
     ai = facts.get("ai")
     if isinstance(ai, dict):

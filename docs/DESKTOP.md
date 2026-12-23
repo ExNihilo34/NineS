@@ -23,7 +23,9 @@ the window reads the saved data (read only).
 2. `Api.call("name", {…}, data => …)` in a page under `desktop/qml/pages/`.
 3. Colors, sizes and speeds come from `Theme`; building blocks from `desktop/qml/NineS/` (list new ones in `qmldir`).
    Never name a property `on…`: QML takes it for a signal handler.
-4. `python tools/desk_shots.py <home> <folder>` (with `.venv-desk`) photographs every page and prints Qt's complaints.
+4. `python tools/desk_access.py <home>` (with `.venv-desk`) goes through every page with the Tab key and lists what a keyboard or
+   screen reader cannot reach, and colors that are too pale. It should say "0 things to fix".
+5. `python tools/desk_shots.py <home> <folder>` (with `.venv-desk`) photographs every page and prints Qt's complaints.
 
 ## Maps
 Tiles come from OpenStreetMap under its tile rules: only what is in view, kept on disk as the server says (`data/map_cache`,

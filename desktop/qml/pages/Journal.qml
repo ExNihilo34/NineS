@@ -78,6 +78,14 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             model: page.rows
             bottomMargin: 30
+            readonly property Item keyed: Window.activeFocusItem          // Tab: the list follows
+            onKeyedChanged: {
+                let up = keyed
+                while (up && up.parent !== contentItem) up = up.parent
+                if (!up) return
+                const y = keyed.mapToItem(list, 0, 0).y
+                if (y < 10 || y + keyed.height > height - 10) positionViewAtIndex(indexAt(5, up.y + up.height / 2), up.height > height ? ListView.End : ListView.Contain)
+            }
             cacheBuffer: 1500
             ScrollBar.vertical: ScrollBar { width: 10; contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Theme.wash(Theme.muted, 0.4) } background: null }
             delegate: Item {

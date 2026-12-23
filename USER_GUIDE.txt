@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.10.0 (see docs\CHANGES_3.10.0.md)
+==============================================================================
+Every screen can be used with the keyboard alone, and the Money tool shows
+  where a rate comes from.
+
+==============================================================================
 WHAT CHANGED IN 3.9.0 (see docs\CHANGES_3.9.0.md)
 ==============================================================================
 NineS knew the rain chance for the current hour only. Now it knows the next 24

@@ -136,3 +136,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Hour-by-hour weather with a plain sentence, also in chat and briefings; a welcome for the first start.
 - Tests: 824 passed.
 
+## 3.10.0 (2026-12-23)
+- Exchange rate over three months, full keyboard use, better contrast in the light look, Discord optional in the check-up.
+- Tests: 828 passed.
+

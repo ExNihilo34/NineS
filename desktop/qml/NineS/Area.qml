@@ -26,8 +26,9 @@ ScrollView {
         selectByMouse: true
         leftPadding: 14; rightPadding: 14; topPadding: 11; bottomPadding: 11
         Accessible.name: placeholderText
-        KeyNavigation.priority: KeyNavigation.BeforeItem
-        KeyNavigation.tab: nextItemInFocusChain()
+        // Tab leaves the box, as everywhere else in Windows.
+        Keys.onTabPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
+        Keys.onBacktabPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
         background: Rectangle {
             visible: !area.bare
             radius: Theme.radiusS

@@ -361,7 +361,7 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
         """What /health shows (no secrets, no location)."""
         import time
 
-        discord_status: dict = {"ok": False, "state": "not configured"}
+        discord_status: dict = {"ok": False, "state": "not configured", "off": bot is None}
         if bot is not None:
             ready = bot.is_ready() and not bot.is_closed()
             discord_status = {

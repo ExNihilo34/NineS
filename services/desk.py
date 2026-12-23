@@ -796,6 +796,18 @@ class Desk:
         return {"files": [{"name": f"{stem}.html", "text": html}, {"name": f"{stem}.md", "text": md}]}
 
     # - the traveler's toolkit -
+    @action("rates")
+    async def rates(self, params: dict) -> dict:
+        """How the rate of a pair moved in three months, with one plain sentence. No points: not published."""
+        source, target = _text(params, "from", 3).upper(), _text(params, "to", 3).upper()
+        points = await self.weather.get_rate_history(source, target) or []
+        text = ""
+        if points:
+            change = (points[-1][1] / points[0][1] - 1) * 100
+            text = (f"1 {source} buys about as much {target} as three months ago." if abs(change) < 1 else
+                    f"1 {source} buys {abs(change):.0f}% {'more' if change > 0 else 'less'} {target} than three months ago.")
+        return {"from": source, "to": target, "points": points, "text": text}
+
     @action("convert")
     async def convert(self, params: dict) -> dict:
         state = await self._state()
