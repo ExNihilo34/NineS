@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 3.4.0 (run 5). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 3.5.0 (run 6). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -32,6 +32,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 3 | 3.2.0 | Looking back (miles, hours, places, records), trail playback, false GPS jumps removed | 771 passed |
 | 4 | 3.3.0 | Trip timeline with numbered places, web searches in plain words, sourced plugs and voltage, plan to a Discord thread | 783 passed |
 | 5 | 3.4.0 | Answers appear while they are written, Stop ends the work, made-up place codes removed | 790 passed |
+| 6 | 3.5.0 | Living sky, taxi card with the map's own address, QR code for the phone, stricter learning; restart, photo chat and proposals tried for real | 803 passed |
 
 ## Open problems
 - The Qt tests run on the PC, not on GitHub's checks (no Qt there); they are skipped where PySide6 is missing.
@@ -39,8 +40,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 - Emergency numbers outside the EU and the twelve countries with their own entry are not in NineS: it says to look them up.
   They need an official source per country before they go in (never from memory).
 - Saudi Arabia's voltage is left out: the two public tables disagree.
-- NineS can learn a rule from a single question ("never suggest parks"); it should need more than one sign.
 
 ## Next ideas
-A QR code for the phone link, photo moments, a second weather source, pictures in the README, first-run welcome, a full
-keyboard and screen-reader check, startup speed.
+Photo moments in the journal, a second weather source, pictures in the README, first-run welcome, a full keyboard and
+screen-reader check, faster first opening after a restart of the PC (about 7 s cold, 1.2 s after that), sourced emergency numbers.

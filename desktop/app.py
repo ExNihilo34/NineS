@@ -13,8 +13,8 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-from PySide6.QtCore import (Property, QBuffer, QByteArray, QDateTime, QIODevice, QObject, QPoint, QRect, QRunnable, Qt,
-                            QThreadPool, QTimeZone, QUrl, Signal, Slot, qInstallMessageHandler)
+from PySide6.QtCore import (Property, QBuffer, QByteArray, QDateTime, QIODevice, QObject, QPoint, QRect, QRunnable,
+                            QStandardPaths, Qt, QThreadPool, QTimeZone, QUrl, Signal, Slot, qInstallMessageHandler)
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon, QImage, QImageReader
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterType
@@ -85,6 +85,22 @@ class Shell(QObject):
         there = QTimeZone(zone.encode("ascii", "ignore")) if zone else QTimeZone.systemTimeZone()
         now = QDateTime.currentDateTime()
         return (now.toTimeZone(there) if there.isValid() else now).toString("h:mm AP")
+
+    @Slot(str, float, result=str)
+    def timeAt(self, zone: str, seconds: float) -> str:
+        """A moment on the clock of another place."""
+        there = QTimeZone(zone.encode("ascii", "ignore")) if zone else QTimeZone.systemTimeZone()
+        moment = QDateTime.fromSecsSinceEpoch(int(seconds))
+        return (moment.toTimeZone(there) if there.isValid() else moment).toString("h:mm AP")
+
+    @Slot(str, result=str)
+    def code(self, text: str) -> str:
+        """A QR code of `text` as a picture made here, on this PC ("" when the maker isn't installed)."""
+        try:
+            import segno
+        except ImportError:
+            return ""
+        return segno.make(text, error="m", micro=False).png_data_uri(scale=8, border=3, dark="#0b1220", light="#ffffff")
 
     @Slot(str, str)
     def copy(self, text: str, what: str) -> None:
@@ -183,7 +199,8 @@ class Shell(QObject):
 
     @Slot(str, result=QUrl)
     def suggestFile(self, name: str) -> QUrl:
-        return QUrl.fromLocalFile(str(Path.home() / "Documents" / native.safe_name(name)))
+        folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+        return QUrl.fromLocalFile(str(Path(folder or Path.home()) / native.safe_name(name)))
 
     # - sound -
     @Slot(str, result=bool)

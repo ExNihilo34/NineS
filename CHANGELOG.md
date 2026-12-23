@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.5.0
+Using every remaining button for real turned up a card that could send a taxi to the wrong house. The address on it now never passes through a language model. The Today screen shows the sky as it is.
+- Full notes: `docs/CHANGES_3.5.0.md`.
+
 ## 3.4.0
 An answer takes 5 to 60 seconds to write. Now it can be read from the first words on, and stopped.
 - Full notes: `docs/CHANGES_3.4.0.md`.

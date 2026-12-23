@@ -269,3 +269,22 @@ def turn_dict(role: str, text: str, at: float) -> dict:
     else:
         text = without_ids(re.sub(r"^PRIMARY_LOCAL_PHRASE:.*\n+", "", text.lstrip()))
     return {"role": role, "text": text, "at": at}
+
+
+def sun_times(lat: float, lon: float, now: float) -> dict:
+    """Sunrise and sunset (seconds since 1970) of the day around `now` at a place, from the sunrise equation; good to
+    a couple of minutes. {"rise": None, "set": None, "up": ...} where the sun stays up or down all day."""
+    days = now / 86400 + 2440587.5 - 2451545.0
+    star = round(days + lon / 360) - lon / 360                      # the solar noon nearest to `now`
+    m = math.radians((357.5291 + 0.98560028 * star) % 360)
+    center = 1.9148 * math.sin(m) + 0.02 * math.sin(2 * m) + 0.0003 * math.sin(3 * m)
+    long = math.radians((math.degrees(m) + center + 180 + 102.9372) % 360)
+    noon = star + 0.0053 * math.sin(m) - 0.0069 * math.sin(2 * long)
+    tilt = math.asin(math.sin(long) * math.sin(math.radians(23.4397)))
+    phi = math.radians(max(-89.9, min(89.9, lat)))
+    angle = (math.sin(math.radians(-0.833)) - math.sin(phi) * math.sin(tilt)) / (math.cos(phi) * math.cos(tilt))
+    if abs(angle) >= 1:
+        return {"rise": None, "set": None, "up": angle < 0}
+    half = math.degrees(math.acos(angle)) / 360
+    first, last = ((noon + x + 2451545.0 - 2440587.5) * 86400 for x in (-half, half))
+    return {"rise": round(first), "set": round(last), "up": first <= now <= last}

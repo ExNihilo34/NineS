@@ -36,8 +36,8 @@ from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
 from services.hours import now_at
 from services.llm import live_text
-from services.shapes import (draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict,
-                             visited, without_jumps)
+from services.shapes import (draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
+                             thin_trail, trail_miles, turn_dict, visited, without_jumps)
 from services.websearch import look_up
 
 logger = logging.getLogger(__name__)
@@ -276,7 +276,8 @@ class Desk:
                             "country": known(state.country), "code": state.country_code or "",
                             "address": state.formatted_address or "", "lat": state.latitude, "lon": state.longitude,
                             "accuracy": state.accuracy_m, "updated": state.updated_at,
-                            "since": state.dwell_started_at}
+                            "since": state.dwell_started_at,
+                            "sun": sun_times(state.latitude, state.longitude, time.time())}
             jobs["weather"] = self._weather(state.latitude, state.longitude)
             jobs["money"] = self._country(state.country_code)
         done = dict(zip(jobs, await asyncio.gather(*jobs.values(), return_exceptions=True)))
@@ -745,11 +746,19 @@ class Desk:
 
     @action("hotel")
     async def hotel(self, params: dict) -> dict:
-        text = await self.agent.generate_hotel_card(self.uid, _text(params, "place", 200, "Type the hotel's name and "
-                                                                    "city, or its address."))
-        if text.startswith("❌"):
-            raise DeskError("I couldn't find that hotel. Try its name and city, or the full street address.")
-        return {"text": text}
+        card = await self.agent.make_hotel_card(self.uid, _text(params, "place", 200, "Type the hotel's name and city, "
+                                                                "or its address."))
+        if card is None:
+            raise DeskError("I couldn't find an exact address for that. Try the hotel's name and city, or the full "
+                            "street address.")
+        return card
+
+    @action("hotel_tips")
+    async def hotel_tips(self, params: dict) -> dict:
+        card = {k: _text(params, k, 300) for k in ("name", "address", "city", "country")}
+        if not card["name"]:
+            raise DeskError("Make the card first.")
+        return {"text": await self.agent.hotel_tips(self.uid, card)}
 
     @action("prep")
     async def prep(self, params: dict) -> dict:

@@ -196,6 +196,13 @@ WHATS_NEW = {
         '• **Cleaner answers.** Codes like "(D1)" that sometimes slipped into an answer are gone, also from older chats.\n'
         '• Pages that are loading shimmer the way they should.'
     ),
+    "3.5.0": (
+        '🆕 **NineS 3.5.0**: a living sky, and a taxi card you can trust.\n'
+        "• **The sky on your Today screen**: the sun's path with sunrise and sunset, warm light at dusk, and rain or snow while it falls outside.\n"
+        '• **Taxi card, rebuilt**: before, the address was written by the AI and could be wrong. Now it comes straight from the map, big, in the local script.\n'
+        '• **Scan to connect your phone**: Settings shows a code for your camera.\n'
+        '• **NineS learns more carefully**: one question no longer becomes a rule.'
+    ),
 }
 
 

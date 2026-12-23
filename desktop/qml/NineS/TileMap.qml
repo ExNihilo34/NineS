@@ -96,8 +96,8 @@ Item {
         x: tm.width - width - tm.creditRight; y: tm.creditTop ? 10 : tm.height - height - 8
         width: credit.implicitWidth + 14; height: 19; radius: 9
         color: Theme.wash(Theme.card, 0.8)
-        Text { id: credit; anchors.centerIn: parent; text: "© OpenStreetMap contributors"; font.family: Theme.body; font.pixelSize: 11; color: Theme.text2 }
-        TapHandler { onTapped: Shell.openLink("https://www.openstreetmap.org/copyright") }
+        Text { id: credit; anchors.centerIn: parent; text: "© OpenStreetMap contributors" + (tm.interactive ? "  ·  Report a problem" : ""); font.family: Theme.body; font.pixelSize: 11; color: Theme.text2 }
+        TapHandler { onTapped: p => Shell.openLink("https://www.openstreetmap.org/" + (tm.interactive && p.position.x > credit.width * 0.64 ? "fixthemap" : "copyright")) }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
     }
 }

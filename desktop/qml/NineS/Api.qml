@@ -10,7 +10,7 @@ QtObject {
     signal problem(string message)
 
     // Long answers can be read while NineS writes them: writing[name] is the text so far.
-    readonly property var written: ["ask", "briefing", "nearby_advice", "trip_plan", "digest", "story", "recap", "prep", "emergency_advice"]
+    readonly property var written: ["ask", "briefing", "nearby_advice", "trip_plan", "digest", "story", "recap", "prep", "emergency_advice", "hotel_tips"]
     property var writing: ({})
 
     function call(name, params, done, failed) {

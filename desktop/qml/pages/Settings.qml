@@ -55,10 +55,10 @@ Item {
                 visible: Api.on
                 Layout.fillWidth: true
                 Heading { icon: "\uE8EA"; title: "Your phone"; sub: page.phone && page.phone.last ? "Last heard from it " + Fmt.ago(page.phone.last.recorded_at, Fmt.tick) : "How NineS knows where you are"; Btn { small: true; text: page.phone ? "Hide the links" : "Show the links"; onClicked: { if (page.phone) page.phone = null; else Api.call("phone", {}, d => page.phone = d) } } }
-                Txt { visible: !!page.phone; text: "These links are private: anyone who has one can send locations as you. Copy one and send it only to your own phone."; color: Theme.warn; font.pixelSize: 13; Layout.fillWidth: true }
+                Txt { visible: !!page.phone; text: "These links are private: anyone who has one can send locations as you. Scan the code with your own phone's camera, or copy the link."; color: Theme.warn; font.pixelSize: 13; Layout.fillWidth: true }
                 Repeater {
                     model: page.phone ? [["The iPhone app", "Open it in Safari, then Share, Add to Home Screen", page.phone.app], ["Location page", "Sends where you are while it is open", page.phone.page], ["OwnTracks address", "In OwnTracks: Settings, Mode HTTP, paste it as the URL. It keeps sending by itself", page.phone.owntracks], ["Status page", "Is NineS OK? From anywhere", page.phone.status]] : []
-                    Line { required property var modelData; name: modelData[0]; hint: modelData[1]; Btn { small: true; text: "Copy link"; glyph: "\uE8C8"; onClicked: Shell.copy(modelData[2], "Link copied. Treat it like a password.") } }
+                    Line { required property var modelData; name: modelData[0]; hint: modelData[1]; Btn { small: true; text: "Scan"; glyph: "\uED14"; onClicked: scan.show(modelData[0], modelData[1], modelData[2]) } Btn { small: true; text: "Copy link"; glyph: "\uE8C8"; onClicked: Shell.copy(modelData[2], "Link copied. Treat it like a password.") } }
                 }
             }
 
@@ -127,5 +127,14 @@ Item {
                 RowLayout { Field { id: off; Layout.fillWidth: true; placeholderText: "Switch off a built-in word, such as house" } Btn { text: "Switch off"; enabled: off.text.trim() !== ""; onClicked: Api.call("word_remove", { word: off.text }, () => { off.clear(); page.load() }) } Btn { kind: "ghost"; text: "Reset words"; onClicked: Api.call("learned_reset", { what: "words" }, () => { page.load(); page.app.toast("Back to the built-in words", "ok") }) } }
             }
         }
+    }
+    Sheet {
+        id: scan
+        property string picture
+        wide: 440
+        function show(name, how, link) { title = name; sub = how; picture = Shell.code(link); if (picture) open(); else page.app.toast("The code maker isn't installed. Copy the link instead.", "bad") }
+        onClosed: picture = ""
+        Rectangle { Layout.alignment: Qt.AlignHCenter; width: 300; height: 300; radius: 22; color: "#ffffff"; Image { anchors { fill: parent; margins: 8 } source: scan.picture; smooth: false; fillMode: Image.PreserveAspectFit; Accessible.name: "QR code" } }
+        Txt { text: "Point your phone's camera at it and tap the link that appears. The code is private: it was made on this PC and disappears when you close this."; soft: true; font.pixelSize: 13; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true }
     }
 }

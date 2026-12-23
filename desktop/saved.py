@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
-from services.shapes import entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps
+from services.shapes import entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
 
 _DAY = re.compile(r"^\s*(?:#{1,4}\s*)?\*{0,2}\s*((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+[A-Z][a-z]{2,8}\s+\d{1,2}|Day\s+\d{1,2})\b")
 
@@ -149,7 +149,8 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
             "place": {"name": place_label(me.neighborhood, me.city, me.country), "neighborhood": known(me.neighborhood),
                       "city": known(me.city), "country": known(me.country), "code": me.country_code or "",
                       "address": me.formatted_address or "", "lat": me.latitude, "lon": me.longitude,
-                      "accuracy": me.accuracy_m, "updated": me.updated_at, "since": me.dwell_started_at} if fix else None,
+                      "accuracy": me.accuracy_m, "updated": me.updated_at, "since": me.dwell_started_at,
+                      "sun": sun_times(me.latitude, me.longitude, time.time())} if fix else None,
             "check": {"title": "NineS is not running", "level": "problem", "lines": []},
             "stops": [stop_dict(s) for s in stops], "miles_today": trail_miles(lines), "pings_today": len(points),
             "journal": entry_dict(last[0]) if last else None, "trip": focus, "briefing": briefing}

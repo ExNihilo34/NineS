@@ -21,6 +21,7 @@ ApplicationWindow {
     property string page: "today"
     property var overview: null
     property bool overviewSaved: false
+    property bool awake: active                          // what moves by itself rests while the window is in the background
     property var tripsCache: null
     readonly property bool roomy: width >= 1180
     readonly property var pages: [

@@ -5,11 +5,12 @@ import logging
 import math
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import quote_plus, unquote
 import httpx
 
+from services.taxi import without_name
 from services.categories import BY_KEY, CUISINES, SearchFilters, match_category, parse_filters
 
 OVERPASS_URLS = (
@@ -659,7 +660,24 @@ class LocationService:
         first = results[0]
         lat = float(first["lat"])
         lon = float(first["lon"])
-        return await self._nominatim_reverse_geocode(lat, lon)
+        around = await self._nominatim_reverse_geocode(lat, lon)
+        # The address of the place itself, not of whatever stands nearest to the middle of it (3.5.0).
+        return replace(around, formatted_address=first.get("display_name") or around.formatted_address)
+
+    async def local_entry(self, query: str, lat: float, lon: float) -> dict[str, str] | None:
+        """The same place in the language and script spoken there: {"name", "address"}. None when the free map has
+        no entry within 200 m of (lat, lon): a wrong address is worse than an English one."""
+        try:
+            found = await self._nominatim_get("https://nominatim.openstreetmap.org/search",
+                                              {"q": query, "format": "jsonv2", "limit": "3", "addressdetails": "0"})
+        except Exception as exc:
+            logger.info("No local-language address: %s", type(exc).__name__)
+            return None
+        for hit in found or []:
+            if haversine_meters(lat, lon, float(hit["lat"]), float(hit["lon"])) <= 200 and hit.get("display_name"):
+                name = hit.get("name") or ""
+                return {"name": name, "address": without_name(hit["display_name"], name)}
+        return None
 
     async def _google_nearby_search(
         self,

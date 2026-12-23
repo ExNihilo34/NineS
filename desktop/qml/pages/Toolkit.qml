@@ -29,7 +29,7 @@ Item {
         property string what
         visible: !!page.waiting[slot] || !!(page.results[slot] && page.results[slot].text)
         Layout.fillWidth: true
-        Thinking { visible: !!page.waiting[parent.parent.slot]; job: ({ sosText: "emergency_advice", prep: "prep", report: "briefing" })[parent.parent.slot] || ""; what: parent.parent.what; lines: 4; Layout.fillWidth: true }
+        Thinking { visible: !!page.waiting[parent.parent.slot]; job: ({ sosText: "emergency_advice", prep: "prep", report: "briefing", hotelTips: "hotel_tips" })[parent.parent.slot] || ""; what: parent.parent.what; lines: 4; Layout.fillWidth: true }
         RowLayout {
             visible: !page.waiting[parent.parent.slot]
             Rich { source: page.results[parent.parent.parent.slot] && page.results[parent.parent.parent.slot].text || ""; Layout.fillWidth: true }
@@ -130,9 +130,35 @@ Item {
                 visible: page.tool === "hotel"
                 Layout.fillWidth: true
                 Heading { icon: "\uE804"; title: "A card to show the taxi driver"; sub: page.app.overview && page.app.overview.hotel ? "Your base now: " + page.app.overview.hotel.name : "Saves your hotel as home base and writes its address in the local script." }
-                RowLayout { spacing: 10; Field { id: hotel; Layout.fillWidth: true; glyph: "\uE80F"; placeholderText: "Hotel name and city, or its address"; onAccepted: go(); function go() { if (text.trim()) page.run("hotel", "hotel", { place: text }, () => page.app.refresh()) } } Btn { kind: "primary"; text: "Make the card"; busy: !!page.waiting.hotel; enabled: Api.on && !busy && hotel.text.trim() !== ""; onClicked: hotel.go() } }
+                RowLayout { spacing: 10; Field { id: hotel; Layout.fillWidth: true; glyph: "\uE80F"; placeholderText: "Hotel name and city, or its address"; onAccepted: go(); function go() { if (text.trim()) { page.results = Object.assign({}, page.results, { hotelTips: null }); page.run("hotel", "hotel", { place: text }, d => { page.app.refresh(); page.run("hotelTips", "hotel_tips", { name: d.name, address: d.address, city: d.city, country: d.country }) }) } } } Btn { kind: "primary"; text: "Make the card"; busy: !!page.waiting.hotel; enabled: Api.on && !busy && hotel.text.trim() !== ""; onClicked: hotel.go() } }
             }
-            Answer { slot: "hotel"; what: "Finding the hotel and writing the card"; visible: page.tool === "hotel" && (!!page.waiting.hotel || !!page.results.hotel) }
+            Card {
+                visible: page.tool === "hotel" && (!!page.waiting.hotel || !!page.results.hotel)
+                Layout.fillWidth: true
+                pad: 30
+                Thinking { visible: !!page.waiting.hotel; what: "Finding the exact address on the map"; Layout.fillWidth: true }
+                ColumnLayout {
+                    id: taxi
+                    readonly property var c: page.results.hotel || null
+                    visible: !!c && !page.waiting.hotel
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Txt { text: taxi.c ? taxi.c.please : ""; font.pixelSize: 21; color: Theme.accent; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                    Txt { text: taxi.c ? taxi.c.name : ""; font.family: Theme.display; font.pixelSize: 40; font.weight: Font.Bold; font.letterSpacing: -0.8; Layout.fillWidth: true }
+                    Txt { text: taxi.c ? taxi.c.address : ""; font.pixelSize: 24; lineHeight: 1.2; Layout.fillWidth: true }
+                    Txt { visible: !!taxi.c && taxi.c.english !== ""; text: taxi.c ? taxi.c.english : ""; soft: true; Layout.fillWidth: true; Layout.topMargin: 6 }
+                    RowLayout {
+                        Layout.topMargin: 8
+                        spacing: 10
+                        Btn { small: true; text: "Copy"; glyph: "\uE8C8"; onClicked: Shell.copy([taxi.c.please, taxi.c.name, taxi.c.address].join("\n"), "Card copied") }
+                        Btn { small: true; text: "Open in Google Maps"; glyph: "\uE8A7"; onClicked: Shell.openLink(taxi.c.maps) }
+                        Txt { visible: !!taxi.c && taxi.c.miles !== undefined; text: taxi.c && taxi.c.miles !== undefined ? Fmt.miles(taxi.c.miles) + " miles from you" : ""; soft: true }
+                        Item { Layout.fillWidth: true }
+                    }
+                    Txt { text: "The address comes straight from the map. Compare it once with your booking."; soft: true; font.pixelSize: 12; Layout.fillWidth: true }
+                }
+            }
+            Answer { slot: "hotelTips"; what: "Looking up how to get back at night"; visible: page.tool === "hotel" && (!!page.waiting.hotelTips || !!page.results.hotelTips) }
 
             // prep
             Card {

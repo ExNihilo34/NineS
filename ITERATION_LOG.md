@@ -116,3 +116,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Answers appear while they are written; Stop ends the work; made-up place codes removed.
 - Tests: 790 passed.
 
+## 3.5.0 (2026-12-23)
+- Living sky, taxi card from map data only, QR code for the phone, stricter learning.
+- Tests: 803 passed.
+

@@ -1,2 +1,3 @@
 # The desktop program's own environment (.venv-desk), apart from NineS's: tools/install_nines.py desktop <home>
 PySide6-Essentials>=6.8     # Qt for Python: the window, the pictures, the map (no browser engine inside)
+segno>=1.6                  # makes the QR codes for connecting a phone, on this PC

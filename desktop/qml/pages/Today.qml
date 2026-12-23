@@ -36,7 +36,7 @@ Item {
             // --- where you are ---
             Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 330
+                Layout.preferredHeight: 344
                 Item {
                     id: heroBody
                     anchors.fill: parent
@@ -48,6 +48,7 @@ Item {
                     Rectangle { anchors.fill: parent; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Theme.wash(Theme.card, 0.98) } GradientStop { position: 0.36; color: Theme.wash(Theme.card, 0.86) } GradientStop { position: 0.62; color: Theme.wash(Theme.card, 0.12) } GradientStop { position: 1; color: Theme.wash(Theme.card, 0.0) } } }
                     Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0.6; color: "transparent" } GradientStop { position: 1; color: Theme.wash(Theme.bg, 0.55) } } }
                 }
+                Sky { anchors.fill: parent; anchors.margins: 1; condition: page.now ? page.now.condition : ""; sun: page.place ? page.place.sun || null : null; awake: page.app.awake && page.app.page === "today" }
                 Rectangle { id: heroMask; anchors.fill: parent; radius: 26; visible: false; layer.enabled: true }
                 Rectangle { anchors.fill: parent; radius: 26; color: "transparent"; border.color: Theme.line }
 
@@ -89,13 +90,14 @@ Item {
                     pad: 18
                     RowLayout {
                         spacing: 12
-                        Weather { size: 58; condition: page.now ? page.now.condition : ""; night: { const h = new Date().getHours(); return h < 7 || h >= 18 } Layout.preferredWidth: 58; Layout.preferredHeight: 58 }
+                        Weather { size: 58; condition: page.now ? page.now.condition : ""; night: !!(page.place && page.place.sun && !page.place.sun.up); Layout.preferredWidth: 58; Layout.preferredHeight: 58 }
                         ColumnLayout {
                             spacing: -3
                             Txt { text: page.now ? Math.round(page.now.temp_f) + "°F" : ""; font.family: Theme.display; font.pixelSize: 33; font.weight: Font.DemiBold; font.letterSpacing: -1 }
                             Txt { text: page.now ? page.now.condition + ", feels like " + Math.round(page.now.feels_like_f) + "°" : ""; soft: true; font.pixelSize: 12; Layout.fillWidth: true }
                         }
                     }
+                    SunPath { Layout.fillWidth: true; sun: page.place ? page.place.sun || null : null; zone: page.now ? page.now.timezone || "" : "" }
                     Rectangle { Layout.fillWidth: true; height: 1; color: Theme.line }
                     RowLayout {
                         spacing: 0

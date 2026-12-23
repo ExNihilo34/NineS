@@ -108,9 +108,13 @@ def desk(monkeypatch):
 
 def test_the_window_can_read_along(desk):
     async def go():
-        job = asyncio.create_task(desk.handle("slow", {"draft": "a", "more": 0.05}))
-        await asyncio.sleep(0.09)
-        half = await desk.handle("draft", {"id": "a"})
+        job = asyncio.create_task(desk.handle("slow", {"draft": "a", "more": 0.5}))
+        half = {"data": {"text": ""}}
+        for _ in range(200):                                # a busy computer may need a moment
+            half = await desk.handle("draft", {"id": "a"})
+            if half["data"]["text"].endswith("three") or job.done():
+                break
+            await asyncio.sleep(0.01)
         return half, await job, await desk.handle("draft", {"id": "a"})
     half, done, after = asyncio.run(go())
     assert half["data"]["text"] == "One two three" and done["data"] == {"text": "done"} and after["data"]["text"] == ""

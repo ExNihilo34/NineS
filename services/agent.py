@@ -28,6 +28,7 @@ from services.places import (
     public_block,
     search_places,
 )
+from services.taxi import card_text, make_card, without_name
 from services.trip import (
     drop_unknown_ids,
     RouteDecision,
@@ -1141,33 +1142,49 @@ class TravelCompanionAgent:
             use_web_search=True, remember=False,
         )
 
-    async def generate_hotel_card(self, user_id: int, hotel_query: str) -> str:
-        """Geocode and save the user's hotel/home base, then build a Show-to-Taxi-Driver card."""
-        geo = await self.location_service.geocode(hotel_query)
-        if not geo:
-            return f"❌ Could not locate `{hotel_query}`. Try entering the hotel name + city or full street address."
+    async def make_hotel_card(self, user_id: int, hotel_query: str) -> dict[str, Any] | None:
+        """Find and save the hotel (home base) and lay out the card for the driver from the map's own data."""
+        detail = await self.location_service.geocode_detail(hotel_query)
+        geo = detail.place if detail else await self.location_service.geocode(hotel_query)
+        if not geo or (detail and detail.scope in ("city", "region", "country", "neighborhood")):
+            return None                                    # "Lisbon" is not an address a driver can take you to
+        name = (detail.name if detail else "") or hotel_query.split(",")[0].strip()
+        address = without_name(geo.formatted_address, name)
+        await self.storage.set_hotel_base(user_id=user_id, hotel_name=name, hotel_address=address,
+                                          hotel_lat=geo.latitude, hotel_lon=geo.longitude)
+        local = await self.location_service.local_entry(hotel_query, geo.latitude, geo.longitude)
+        card: dict[str, Any] = make_card(name, address, geo.country_code, local)
+        card.update(lat=geo.latitude, lon=geo.longitude, maps=build_google_maps_url(name, geo.latitude, geo.longitude),
+                    city=geo.city, country=geo.country)
+        state = await self.storage.get_user_state(user_id)
+        if state and (state.latitude or state.longitude):
+            card["miles"] = round(haversine_meters(state.latitude, state.longitude, geo.latitude, geo.longitude) / 1609.344, 1)
+        return card
 
-        hotel_name = hotel_query.split(",")[0].strip()
-        await self.storage.set_hotel_base(
-            user_id=user_id,
-            hotel_name=hotel_name,
-            hotel_address=geo.formatted_address,
-            hotel_lat=geo.latitude,
-            hotel_lon=geo.longitude,
-        )
-        maps_url = build_google_maps_url(hotel_name, geo.latitude, geo.longitude)
-
+    async def hotel_tips(self, user_id: int, card: dict[str, Any]) -> str:
+        """Getting back at night, from a web search. No phone numbers and no guesses."""
+        where = ", ".join(x for x in (card["city"], card["country"]) if x)
         prompt = (
-            f"The user just set their home-base hotel to **{hotel_name}** at `{geo.formatted_address}` "
-            f"({geo.neighborhood}, {geo.city}, {geo.country}).\n"
-            "Create a compact **Home-Base & Show-to-Taxi-Driver Card**:\n"
-            "1. **🚕 Show to Taxi Driver (Local Script):** Write 'Please take me to this address:' and the exact hotel name & address "
-            "in large, clear local script so the user can hand their phone screen to a cab driver.\n"
-            "2. **📍 Distance from Current Phone Location:** How far they are right now (if GPS is active) and a clickable "
-            f"[Google Maps Link]({maps_url}).\n"
-            "3. **🌙 Late-Night Return Tip:** Nearest metro/train station to this hotel and local taxi/rideshare etiquette (e.g. GO Taxi / Uber / FreeNow)."
+            f"The user's hotel is **{card['name']}** at `{card['address']}` ({where}). In at most 90 words and three "
+            "short bullets, say how to get back there at night: the nearest metro or train station, when the last "
+            "trains run, and which taxi or ride apps work in that city. Use only what the web results or the context "
+            "above say; for anything they don't say, write that the front desk knows. Never write a phone number, "
+            "and do not repeat the address."
+            + look_up(f"{card['name']} {card['city']} nearest metro station", f"{where} metro last train time night",
+                      f"{where} taxi apps Uber Bolt FreeNow which work")
         )
-        return await self.ask(user_id, prompt, remember=False)
+        return await self.ask(user_id, prompt, remember=False, use_web_search=True, place=where or None)
+
+    async def generate_hotel_card(self, user_id: int, hotel_query: str) -> str:
+        """The whole card as one Discord message (`/hotel`)."""
+        card = await self.make_hotel_card(user_id, hotel_query)
+        if card is None:
+            return (f"❌ I couldn't find an exact address for `{hotel_query}`. Try the hotel's name and city, or its "
+                    "full street address.")
+        miles = card.get("miles")
+        away = "" if miles is None else f" · {miles:,.0f} miles from you" if miles >= 100 else f" · {miles} miles from you"
+        tips = await self.hotel_tips(user_id, card)
+        return f"{card_text(card)}\n\n🧭 [Open it in Google Maps](<{card['maps']}>){away}\n\n**Getting back at night**\n{tips}"
 
     async def generate_phrase_with_audio(
         self, user_id: int, situation: str
@@ -1530,7 +1547,8 @@ class TravelCompanionAgent:
                 f"kept coming up ({len(negative)} negative reactions below). Propose at most "
                 f"{MAX_RULES_PER_REFLECTION} new standing instructions for NineS, each a single "
                 "concrete sentence about HOW to answer (format, length, what to include or skip, "
-                "what to check first). Never propose a rule that already exists, one the user "
+                "what to check first). `times` is how many separate messages show the pattern; a rule needs "
+                "at least 2, and a single question about something is never a reason to avoid it. Never propose a rule that already exists, one the user "
                 "removed, or anything about secrets, safety, or doing things outside travel help. "
                 "Return an empty list when nothing clear stands out; most reflections should.\n\n"
                 "Return ONLY valid JSON with this exact schema:\n"
@@ -1542,7 +1560,7 @@ class TravelCompanionAgent:
                 '  "effective_dwell_minutes": 15,\n'
                 '  "effective_cooldown_minutes": 20,\n'
                 '  "keyword_suggestions": [{"word": "boba", "category": "cafe", "reason": "short reason"}],\n'
-                '  "rule_suggestions": [{"rule": "When listing restaurants, lead with the one that is open now.", "reason": "short reason"}],\n'
+                '  "rule_suggestions": [{"rule": "When listing restaurants, lead with the one that is open now.", "reason": "short reason", "times": 3}],\n'
                 '  "reflection_summary": "1-2 sentences explaining what NineS learned and adjusted"\n'
                 "}\n"
                 "Safety bounds: effective_distance_meters between 350 and 1200; "
@@ -1636,6 +1654,10 @@ class TravelCompanionAgent:
                 continue
             rule = " ".join(str(item.get("rule", "")).split())
             reason = " ".join(str(item.get("reason", "")).split())
+            seen = item.get("times")                    # 3.5.0: one question is not a pattern
+            if not isinstance(seen, (int, float)) or seen < 2:
+                logger.info("Rule suggestion %r rests on fewer than two messages; not adopted", rule)
+                continue
             try:
                 ok = accept_rule_suggestion(rule, reason, existing, list(data["rejected"]))
             except Exception:

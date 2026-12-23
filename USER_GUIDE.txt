@@ -215,6 +215,13 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.5.0 (see docs\CHANGES_3.5.0.md)
+==============================================================================
+Using every remaining button for real turned up a card that could send a taxi
+  to the wrong house. The address on it now never passes through a language
+  model. The Today screen shows the sky as it is.
+
+==============================================================================
 WHAT CHANGED IN 3.4.0 (see docs\CHANGES_3.4.0.md)
 ==============================================================================
 An answer takes 5 to 60 seconds to write. Now it can be read from the first

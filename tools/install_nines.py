@@ -357,11 +357,11 @@ def desktop(home: Path, rel: Path = RELEASE) -> str:
     python = folder / "Scripts" / "python.exe"
     if not python.is_file():
         subprocess.run([sys.executable, "-m", "venv", str(folder)], check=True, timeout=300)
-    if subprocess.run([str(python), "-c", "import PySide6.QtQuick"], capture_output=True, timeout=120).returncode != 0:
+    if subprocess.run([str(python), "-c", "import PySide6.QtQuick, segno"], capture_output=True, timeout=120).returncode != 0:
         done = subprocess.run([str(python), "-m", "pip", "install", "--disable-pip-version-check", "-q", "-r",
                                str(rel / "requirements-desktop.txt")], capture_output=True, text=True, timeout=1200)
         if done.returncode != 0:
-            raise Stop("Qt could not be installed: " + ((done.stderr or "").strip().splitlines() or ["no reason given"])[-1])
+            raise Stop("The desktop program's parts could not be installed: " + ((done.stderr or "").strip().splitlines() or ["no reason given"])[-1])
     launcher = home / "windows" / "open_nines.pyw"
     if not launcher.is_file():
         shutil.copyfile(rel / "windows" / "open_nines.pyw", launcher)

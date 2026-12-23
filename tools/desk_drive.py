@@ -131,6 +131,9 @@ class Driver:
         elif verb == "page":
             self.js(f"open('{rest}')")
             self.spin(0.9)
+        elif verb == "js":                      # for what a mouse can't do here, such as dropping a file on the window
+            self.js(rest)
+            self.spin(0.4)
         elif verb == "scroll":
             at = QPointF(self.win.width() * 0.6, self.win.height() * 0.6)
             for _ in range(abs(int(rest))):
