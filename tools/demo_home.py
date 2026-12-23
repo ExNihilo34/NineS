@@ -96,7 +96,7 @@ def fill(data: Path) -> None:
         "destination": "Lisbon", "city": "Lisbon", "country": "Portugal", "country_code": "PT", "lat": 38.7115, "lon": -9.137, "start": days[0].isoformat(),
         "end": days[3].isoformat(), "itinerary": PLAN.format(*[f"{d:%A, %B} {d.day}" for d in days])}))
     trips.update_trip(USER, lisbon.id, todo=todo)
-    kyoto = trips.save_trip(USER, trips.Trip.from_dict({"destination": "Kyoto", "city": "Kyoto", "country": "Japan", "country_code": "JP", "lat": 35.0116, "lon": 135.7681,
+    trips.save_trip(USER, trips.Trip.from_dict({"destination": "Kyoto", "city": "Kyoto", "country": "Japan", "country_code": "JP", "lat": 35.0116, "lon": 135.7681,
                                                 "start": (first + timedelta(days=60)).isoformat(), "end": (first + timedelta(days=67)).isoformat()}))
     trips.select_trip(USER, lisbon.id)
     notes = [(now - 9 * 3600, "☀️ **Morning Brief — Alfama, Lisbon**\nDry until the evening. Good day for the Tile Museum, it opens at 10 AM."),

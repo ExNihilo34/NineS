@@ -61,6 +61,7 @@ class Shell(QObject):
         self.home, self._version = home, version
         self.data_dir = home / "data"
         self._prefs_file = self.data_dir / "desk_prefs.json"
+        self._screen_file = self.data_dir / "desk_screen.json"
         self._prefs = self._read_prefs()
         self._player = native.Player()
         self.window: Any = None
@@ -139,6 +140,26 @@ class Shell(QObject):
         except OSError:
             logger.warning("The window's preferences could not be saved")
         self.prefsChanged.emit()
+
+    # The last Today screen, so the next start shows something at once instead of an empty page.
+    @Slot(str)
+    def keepScreen(self, overview: str) -> None:
+        try:
+            tmp = self._screen_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"at": time.time(), "overview": json.loads(overview)}, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(self._screen_file)
+        except (OSError, ValueError):
+            logger.warning("The last screen could not be kept")
+
+    @Slot(result=str)
+    def lastScreen(self) -> str:
+        """The kept screen as JSON, "" when there is none or it is older than half a day."""
+        try:
+            kept = json.loads(self._screen_file.read_text(encoding="utf-8"))
+            fresh = 0 <= time.time() - float(kept["at"]) < 12 * 3600
+            return json.dumps(kept["overview"]) if fresh and isinstance(kept["overview"], dict) else ""
+        except (OSError, ValueError, KeyError, TypeError):
+            return ""
 
     @Property(bool, notify=schemeChanged)
     def systemDark(self) -> bool:

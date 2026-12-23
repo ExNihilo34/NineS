@@ -242,6 +242,12 @@ WHATS_NEW = {
         '• **Trip countdowns** now point to that list, or offer to make one.\n'
         '• **The right "good morning"**: the desktop greeting goes by the clock where you are, not where the PC is.'
     ),
+    "3.12.0": (
+        '🆕 **NineS 3.12.0**: the desktop window is there at once.\n'
+        '• **No empty start**: the window opens with your last Today screen and fills in what is new a moment later.\n'
+        '• **A calmer entrance**: everything settles into place once, or not at all if you turned animations off.\n'
+        '• **Tried for real**: phrases spoken aloud, pasted pictures and saved files.'
+    ),
 }
 
 

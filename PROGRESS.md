@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 3.11.0 (run 12). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 3.12.0 (run 13). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -39,6 +39,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 10 | 3.9.0 | Next 24 hours as a chart and in plain words (window, chat, briefings); three steps to start | 824 passed |
 | 11 | 3.10.0 | Keyboard use on every page, light colors with enough contrast, exchange rate over three months | 828 passed |
 | 12 | 3.11.0 | /trip ready on Discord, greeting by the traveler's clock, demo data and README pictures | 831 passed |
+| 13 | 3.12.0 | last Today screen shown at once, entrance animation, sound, pasting and saving tested | 834 passed |
 
 ## Open problems
 - Phone photos (digests since 2.11.0, the Photos page since 3.6.0) stay empty until the owner allows it on the Mac: System
@@ -50,6 +51,6 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 - Saudi Arabia's voltage is left out: the two public tables disagree.
 
 ## Next ideas
-A second weather source (no failures in the last week, so not urgent), a screen reader tried by a person, faster first
-opening after a restart of the PC (about 7 s cold, 1.2 s after that), a photo's spot on the map, hourly weather for a
+A second weather source (no failures in the last week, so not urgent), a screen reader tried by a person, a faster
+first opening after a restart of the PC (about 7 s cold, 1.3 s after that), a photo's spot on the map, hourly weather for a
 trip's days once they are close. For pictures without private data: `tools/demo_home.py`.

@@ -56,7 +56,7 @@ Item {
                     anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 32 }
                     width: parent.width * 0.52
                     spacing: 6
-                    Txt { text: Fmt.greeting(page.now ? page.now.timezone : "", Fmt.tick) + (page.app.overviewSaved ? ", from what I saved" : ""); color: Theme.accent; font.weight: Font.DemiBold; font.pixelSize: 15 }
+                    Txt { text: Fmt.greeting(page.now ? page.now.timezone : "", Fmt.tick) + (page.app.overviewSaved ? ", from what I saved" : page.app.early ? ", one moment" : ""); color: Theme.accent; font.weight: Font.DemiBold; font.pixelSize: 15 }
                     Txt {
                         text: page.place ? (page.place.neighborhood || page.place.city || page.place.name) : page.o ? "Where are you?" : "One moment…"
                         font.family: Theme.display; font.pixelSize: 46; font.weight: Font.Bold; font.letterSpacing: -1.4; lineHeight: 0.98

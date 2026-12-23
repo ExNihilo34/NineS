@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.12.0
+The window used to open empty and wait for the engine. It now shows the last Today screen at once.
+- Full notes: `docs/CHANGES_3.12.0.md`.
+
 ## 3.11.0
 The list to get ready is needed most away from the PC, so it now works on Discord too.
 - Full notes: `docs/CHANGES_3.11.0.md`.

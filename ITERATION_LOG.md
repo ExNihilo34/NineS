@@ -144,3 +144,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - `/trip ready` on Discord, the greeting goes by the traveler's clock, an invented traveler for pictures and trying out.
 - Tests: 831 passed.
 
+## 3.12.0 (2026-12-23)
+- The window opens with the last Today screen, an entrance animation; sound, pasting and saving tried for real.
+- Tests: 834 passed.
+

@@ -54,13 +54,16 @@ ApplicationWindow {
         if (entry) entry.forceActiveFocus(Qt.OtherFocusReason)
     }
     function refresh() {
-        Api.call("overview", {}, (data, saved) => { overview = data; overviewSaved = saved }, message => { if (!overview) toast(message, "bad") })
+        Api.call("overview", {}, (data, saved) => { overview = data; overviewSaved = saved; early = false; if (!saved) Shell.keepScreen(JSON.stringify(data)) }, message => { if (!overview || early) toast(message, "bad") })
     }
+    property bool early: false                            // showing the screen of last time until NineS answers
     function toast(text, kind) { toasts.show(text, kind) }
 
     Component.onCompleted: {
         Theme.look = Shell.pref("look") || "system"
         Theme.calm = Shell.pref("calm") === true
+        const last = Shell.lastScreen()
+        if (last && !overview) { early = true; overview = JSON.parse(last) }
         const g = Shell.pref("window")
         if (g && g.w >= minimumWidth && Shell.onScreen(g.x, g.y, g.w, g.h)) { x = g.x; y = g.y; width = g.w; height = g.h }
         if (g && g.max) visibility = Window.Maximized
@@ -95,8 +98,12 @@ ApplicationWindow {
     }
 
     RowLayout {
+        id: stage
         anchors.fill: parent
         spacing: 0
+        // The window opens with a short breath: everything settles into place once.
+        NumberAnimation on opacity { from: 0.45; to: 1; duration: Theme.slow; easing.type: Easing.OutCubic }
+        NumberAnimation on scale { from: Theme.calm ? 1 : 0.985; to: 1; duration: Theme.slow; easing.type: Easing.OutCubic }
         layer.enabled: Theme.veil > 0                    // out of focus while a dialog is open
         layer.effect: MultiEffect { autoPaddingEnabled: false; blurEnabled: true; blurMax: 32; blur: Theme.veil * 0.9 }
 
