@@ -17,7 +17,7 @@ Item {
     // The first ideas follow the clock at the place where you are.
     readonly property var idea: {
         const o = app.overview, zone = o && o.weather && o.weather.now ? o.weather.now.timezone || "" : ""
-        const hour = parseInt(Shell.timeAt(zone, Date.now() / 1000).replace(/^.*?(\d+):\d+\s*(AM|PM).*$/i, (m, h, half) => (h % 12) + (/pm/i.test(half) ? 12 : 0)))
+        const hour = Fmt.hourAt(zone)
         const rest = ["Restroom", "restroom", "\uE77B", "The nearest one", false], cash = ["Cash", "atm", "\uE8C7", "ATMs around you", false], help = ["Pharmacy", "pharmacy", "\uE95E", "For what you forgot", true]
         if (hour >= 5 && hour < 11) return { title: "Good morning", tiles: [["Breakfast", "breakfast", "\uED56", "Open now", true], ["Good coffee", "coffee", "\uEC32", "Open now", true], ["A walk", "park", "\uE706", "Parks close by", false], ["Groceries", "grocery", "\uE7BF", "For the day", true], rest, help] }
         if (hour >= 11 && hour < 16) return { title: "Middle of the day", tiles: [["Lunch", "lunch", "\uED56", "Open now", true], ["Something to see", "museum", "\uE8B9", "Museums open now", true], ["Good coffee", "coffee", "\uEC32", "Open now", true], ["A place to work", "coworking", "\uE7F8", "Desk and Wi-Fi", true], rest, cash] }

@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.11.0 (see docs\CHANGES_3.11.0.md)
+==============================================================================
+The list to get ready is needed most away from the PC, so it now works on
+  Discord too.
+
+==============================================================================
 WHAT CHANGED IN 3.10.0 (see docs\CHANGES_3.10.0.md)
 ==============================================================================
 Every screen can be used with the keyboard alone, and the Money tool shows
@@ -527,6 +533,7 @@ A TRIP PLANNER FOR THE FUTURE. NineS now keeps as many trips as you like.
     planned until you ask.
   - "What trips do I have?" or /trip list shows them all.
   - "Note for Tokyo: book the teamLab tickets" or /trip note keeps a to-do.
+  - /trip ready shows what is left to do before a trip; tap to tick it off.
   - /trip show, /trip edit, /trip use, /trip remove, /trip restore (undo).
   - /itinerary still works, for the trip NineS assumes you mean.
 

@@ -1,6 +1,20 @@
-# 🛰️ NineS — Real-Time AI Travel Companion (Discord + Phone GPS)
+# 🛰️ NineS — Real-Time AI Travel Companion (Windows desktop, Discord and phone GPS)
 
-**NineS** is a Python Discord bot and real-time phone geolocation companion built specifically for an **English-speaking American traveling abroad**. It prepares you before your flight, tracks your live phone location on the ground to give dwell-aware neighborhood briefings, translates foreign menus/signs from photos, logs your journey into an exportable **Travel Log & Journal**, and **autonomously evolves its strategy** as it learns your travel style.
+**NineS** is a native Windows program, a Discord bot and a real-time phone geolocation companion, written in Python and built specifically for an **English-speaking American traveling abroad**. It prepares you before your flight, tracks your live phone location on the ground to give dwell-aware neighborhood briefings, translates foreign menus/signs from photos, logs your journey into an exportable **Travel Log & Journal**, and **autonomously evolves its strategy** as it learns your travel style.
+
+---
+
+## 🖥️ The desktop program
+
+![Today: where you are, the weather hour by hour, the next trip](docs/pictures/today.jpg)
+
+NineS has its own native window on Windows, dark or light: today at a glance, chat with pictures, a map of your trail you can play back, places nearby, trips with a list to get ready, a journal, a travel toolkit, health and settings. It is a real desktop program (Qt), not a browser.
+
+| | |
+| --- | --- |
+| ![A map with a week of walks](docs/pictures/map.jpg) | ![A trip with its list and day-by-day plan](docs/pictures/trips.jpg) |
+
+Set it up once with `.venv\Scripts\python.exe tools\install_nines.py desktop <NineS folder>`, then double-click **NineS**. How it works: [docs/DESKTOP.md](docs/DESKTOP.md). To look around without your own data: `tools\demo_home.py`. The pictures show an invented traveler; map data © OpenStreetMap contributors.
 
 ---
 
@@ -14,12 +28,6 @@
 Your keys and your stored GPS history, journal and chats live on your own computer (`.env` and `data/`), but NineS uses online services to answer: your chats, exact position, address and journal notes go to the AI provider (Anthropic, or Google Gemini); your coordinates go to map, place and weather services (OpenStreetMap servers, Open-Meteo, and Google Maps if you add its key); and NineS's answers are posted on Discord. [SECURITY.md](SECURITY.md) lists exactly what goes where.
 
 **On your own?** #break_room, the meeting room and the shared chat budget below let NineS work next to the author's other agents, which are private and not part of this repo. Leave `AGENTS_CHANNEL_ID` / `AGENT_PEERS` blank (the default) and keep `NINES_MEETING_ROOM=0` (the default in `.env.example`) and NineS runs on its own; the $2.00 daily chat cap then simply applies to NineS alone.
-
----
-
-## 🖥️ The desktop program (3.0.0)
-
-NineS has its own native window on Windows: today at a glance, chat with pictures, a map of your trail, places nearby, trips, journal, a travel toolkit, health and settings, dark or light. Set it up once with `.venv\Scripts\python.exe tools\install_nines.py desktop <NineS folder>`, then double-click **NineS**. It is a real desktop program (Qt), not a browser. How it works: [docs/DESKTOP.md](docs/DESKTOP.md).
 
 ---
 
@@ -79,7 +87,7 @@ NineS has its own native window on Windows: today at a glance, chat with picture
 | `/status` | View your last synced GPS coordinates, stationary dwell time, weather in °F, and USD rate |
 | `/proactive <True/False>` | Toggle the automatic briefing (posted in #nines) when your phone settles in a new neighborhood |
 | `/reset` | Clear NineS's short-term memory of your recent conversation |
-| `/trip <add\|list\|show\|plan\|note\|edit\|use\|remove\|restore>` | Your trips: save upcoming trips, count down to them, plan them day by day, keep notes |
+| `/trip <add\|list\|show\|ready\|plan\|note\|edit\|use\|remove\|restore>` | Your trips: save upcoming trips, count down to them, plan them day by day, keep notes, tick off what is left to do |
 | `/itinerary <plan\|show\|clear\|save\|saved>` | The day-by-day itinerary of the trip in focus |
 | `/settings <view\|set\|reset>` | View or change NineS's settings while it runs (no restart) |
 | `/keyword <add\|remove\|list\|test\|reset>` | Teach NineS your own words for kinds of places |

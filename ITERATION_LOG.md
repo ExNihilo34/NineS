@@ -140,3 +140,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Exchange rate over three months, full keyboard use, better contrast in the light look, Discord optional in the check-up.
 - Tests: 828 passed.
 
+## 3.11.0 (2026-12-23)
+- `/trip ready` on Discord, the greeting goes by the traveler's clock, an invented traveler for pictures and trying out.
+- Tests: 831 passed.
+

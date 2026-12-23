@@ -41,8 +41,10 @@ QtObject {
         const p = iso.split("-")
         return Qt.formatDate(new Date(+p[0], +p[1] - 1, +p[2]), "ddd")
     }
-    function greeting() {
-        const h = new Date().getHours()
+    // The hour (0 to 23) where the traveler is, not where this computer stands.
+    function hourAt(zone) { const t = Shell.timeIn(zone || ""); return (parseInt(t) % 12) + (/pm/i.test(t) ? 12 : 0) }
+    function greeting(zone, tick) {
+        const h = hourAt(zone)
         return h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
     }
 }

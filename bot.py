@@ -23,7 +23,7 @@ from services.agent import TravelCompanionAgent
 from services.location import LocationService, extract_shared_location
 from services.fleet_gate import OWNER, PEER
 from services.llm import usage_scope
-from services import notices, meeting as meeting_room
+from services import checklist, notices, meeting as meeting_room
 from services import metrics
 from services import partners
 from services import trip as trips
@@ -235,6 +235,12 @@ WHATS_NEW = {
         '• **Is it a good moment to change money?** The Toolkit shows how the rate moved in three months, in one line and a chart ("1 USD buys 6% more EUR than three months ago").\n'
         '• **The whole window works with the keyboard**: Tab no longer gets stuck in the chat box and the page follows along. Names for screen readers are checked on every page.\n'
         '• **Light look**: green, amber and red text is easier to read.'
+    ),
+    "3.11.0": (
+        '🆕 **NineS 3.11.0**: get ready from your phone.\n'
+        '• **`/trip ready`** shows what is left to do before a trip, here on Discord. Tap the menu to tick things off; it is the same list as in the desktop program. `add:` puts something of your own on it.\n'
+        '• **Trip countdowns** now point to that list, or offer to make one.\n'
+        '• **The right "good morning"**: the desktop greeting goes by the clock where you are, not where the PC is.'
     ),
 }
 
@@ -454,6 +460,79 @@ class HelpView(discord.ui.View):
                 item.style = discord.ButtonStyle.primary if i == index else discord.ButtonStyle.secondary
             await interaction.response.edit_message(embed=self.pages[index], view=self)
         return turn
+
+    async def on_timeout(self) -> None:
+        for item in self.children:
+            item.disabled = True
+        if self.message is not None:
+            try:
+                await self.message.edit(view=self)
+            except Exception:
+                pass
+
+
+class ReadyView(discord.ui.View):
+    """3.11.0: `/trip ready`: the trip's "get ready" list as a card. What is picked in the menu is what is done."""
+
+    SHOWN = 25                                          # Discord's limit for one menu
+
+    def __init__(self, bot: "TravelCompanionBot", uid: int, trip_id: str) -> None:
+        super().__init__(timeout=1800)
+        self.bot, self.uid, self.trip_id = bot, uid, trip_id
+        self.message: Any = None
+        self._fill()
+
+    def _trip(self) -> Any:
+        return next((t for t in trips.list_trips(self.uid) if t.id == self.trip_id), None)
+
+    def _fill(self) -> None:
+        self.clear_items()
+        t = self._trip()
+        items = t.todo if t else []
+        self.shown = ([i["text"] for i in items if not i["done"]] + [i["text"] for i in items if i["done"]])[: self.SHOWN]
+        if not self.shown:
+            return
+        done = {i["text"] for i in items if i["done"]}
+        menu = discord.ui.Select(
+            placeholder="Tap to tick things off", min_values=0, max_values=len(self.shown),
+            options=[discord.SelectOption(label=text if len(text) <= 100 else text[:97] + "...", value=str(n), default=text in done)
+                     for n, text in enumerate(self.shown)])
+        menu.callback = self._picked
+        self.menu = menu
+        self.add_item(menu)
+
+    async def _picked(self, interaction: discord.Interaction) -> None:
+        if interaction.user.id != self.uid:
+            await interaction.response.send_message("This list belongs to someone else.", ephemeral=True)
+            return
+        self.apply({int(v) for v in self.menu.values})
+        self._fill()
+        await interaction.response.edit_message(embed=self.embed(), view=self)
+
+    def apply(self, picked: set[int]) -> None:
+        """The menu's picks are the things that are done; what it did not show stays as it was."""
+        t = self._trip()
+        if t is None:
+            return
+        done = {text: n in picked for n, text in enumerate(self.shown)}
+        trips.update_trip(self.uid, t.id, todo=[{**i, "done": done.get(i["text"], i["done"])} for i in t.todo])
+
+    def embed(self) -> discord.Embed:
+        t = self._trip()
+        if t is None:
+            return discord.Embed(title="That trip is gone", description="`/trip list` shows the ones you have.", color=discord.Color.orange())
+        done, total = checklist.ready(t.todo)
+        days = t.days_until()
+        bar = "🟩" * round(10 * done / max(1, total)) + "⬜" * (10 - round(10 * done / max(1, total)))
+        now = [i for i in t.todo if not i["done"] and days is not None and i["by"] >= days]
+        later = [i for i in t.todo if not i["done"] and i not in now]
+        parts = [f"{bar}  **{done} of {total}** done"]
+        for title, rows, mark in (("Due now", now, "🔸"), ("Still to do", later, "▫️"), ("Done", [i for i in t.todo if i["done"]], "✅")):
+            if rows:
+                parts.append(f"**{title}**\n" + "\n".join(f"{mark} {i['text']}" for i in rows))
+        card = discord.Embed(title=f"🧳 Ready for {t.title()}?", description="\n\n".join(parts)[:4000], color=discord.Color.blurple() if done < total else discord.Color.green())
+        card.set_footer(text="/trip ready add: puts something of your own on it. The same list is in the desktop program.")
+        return card
 
     async def on_timeout(self) -> None:
         for item in self.children:
@@ -2364,6 +2443,23 @@ class TravelCompanionBot(commands.Bot):
                 f"*({count} note{'s' if count != 1 else ''} on this trip; `/trip show` lists them.)*"
             )
 
+        @trip_group.command(name="ready", description="What is left to do before a trip: a list to tick off")
+        @app_commands.describe(trip=TRIP_HINT, add="Something of your own for the list, e.g. feed the cat")
+        @app_commands.autocomplete(trip=trip_autocomplete)
+        @guarded("trip ready")
+        async def trip_ready(interaction: discord.Interaction, trip: Optional[str] = None, add: Optional[str] = None) -> None:
+            await interaction.response.defer(thinking=True)
+            t = await pick_trip(interaction, trip)
+            if t is None:
+                return
+            uid, items = interaction.user.id, t.todo or checklist.starter(t.country_code)
+            if add and add.strip():
+                items = checklist.change(items, "add", add) or items        # already there, or full: the card shows it
+            if items != t.todo:
+                trips.update_trip(uid, t.id, todo=items)
+            view = ReadyView(self, uid, t.id)
+            view.message = await self.out(interaction).send(embed=view.embed(), view=view)
+
         @trip_group.command(name="edit", description="Change a trip's place, dates or interests (start: none removes the dates)")
         @app_commands.describe(
             trip=TRIP_HINT,
@@ -2662,7 +2758,7 @@ class TravelCompanionBot(commands.Bot):
             "• \"Plan my Tokyo trip\" or `/trip plan` builds the day-by-day plan with real places there, events "
             "on your dates, the forecast and money tips. Refine it in plain words (\"swap Thursday for "
             "something indoors\")\n"
-            "• As many trips as you like: `/trip list` · `show` · `edit` · `use` · `remove` · `restore`\n"
+            "• As many trips as you like: `/trip list` · `show` · `ready` · `edit` · `use` · `remove` · `restore`\n"
             "• `/itinerary` still works for the trip in focus (`save` keeps a copy in its own thread)\n"
             "• While you're there, my live briefings know today's plan"
         ))

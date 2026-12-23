@@ -17,7 +17,7 @@ import re
 import time
 import unicodedata
 from dataclasses import asdict, dataclass, field, fields
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
 from services import checklist
@@ -1549,7 +1549,9 @@ def trip_heads_up(trip: Trip, days: int, ctx: Any = None, forecast: list[dict[st
     if trip.notes:
         lines.append(f"📝 Your notes: {'; '.join(trip.notes[-6:])[:300]}")
     if things := checklist.left(trip.todo):
-        lines.append(f"✅ {things}")
+        lines.append(f"✅ {things}" + ("" if things.endswith("done.") else " (tick off with `/trip ready`)"))
+    else:
+        lines.append("📋 What to do before you go: `/trip ready` makes a list for this trip.")
     lines.append("🗺️ Day-by-day plan ready: `/trip show`" if trip.itinerary
                  else f"🗺️ No day-by-day plan yet: say **plan my {short} trip**.")
     lines.append("*(`/settings set trip_reminders off` stops these.)*")

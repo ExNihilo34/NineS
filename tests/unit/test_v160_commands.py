@@ -470,7 +470,7 @@ def test_every_slash_command_fits_discords_limits(world):
     for item in payload:
         assert len(json.dumps(item)) <= 8000, item["name"]        # Discord's cap per command, with room to spare
     group = world.bot.tree.get_command("trip")
-    assert sorted(c.name for c in group.commands) == ["add", "edit", "list", "note", "plan", "remove", "restore",
+    assert sorted(c.name for c in group.commands) == ["add", "edit", "list", "note", "plan", "ready", "remove", "restore",
                                                       "show", "use"]
     for name in ("show", "plan", "note", "edit", "use", "remove"):
         assert group.get_command(name)._params["trip"].autocomplete is not None, name

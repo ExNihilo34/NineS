@@ -230,7 +230,9 @@ class Desk:
             out["now"] = asdict(now)
         if isinstance(daily, list):
             out["days"] = daily
-        if isinstance(hours, list):
+        if isinstance(hours, list) and hours:
+            if "now" in out:                          # the first hour is what is measured now, not what was forecast for it
+                hours = [{**hours[0], "temp": round(now.temp_f), "feels": round(now.feels_like_f), "condition": now.condition}, *hours[1:]]
             out["hours"], out["outlook"] = hours, outlook(hours)
         return out
 
