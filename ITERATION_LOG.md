@@ -160,3 +160,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Journal, stops and trail player on the clock of the place.
 - Tests: 854 passed.
 
+## 3.15.1 (2026-12-23)
+- The restart loop no longer waits for the ssh connection NineS leaves behind (a crash or /restart could keep NineS off since 2.11.0).
+- Tests: 856 passed.
+

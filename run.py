@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import faulthandler
 import logging
 import sys
 import warnings
@@ -152,6 +153,7 @@ async def _start_heartbeat_when_ready(bot, start: Callable[[], object], poll_sec
         await asyncio.sleep(poll_seconds)
     try:
         start()
+        faulthandler.cancel_dump_traceback_later()
         logger.info("Discord connected; heartbeat started.")
     except Exception:  # a heartbeat problem must never stop NineS
         logging.getLogger("nines.heartbeat").exception("Heartbeat did not start")
@@ -525,6 +527,9 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
 
 if __name__ == "__main__":
     _exit_code = 0
+    if sys.stderr is not None:
+        # 3.15.1: a start that takes over a minute writes where it is waiting into logs\service.stderr.log.
+        faulthandler.dump_traceback_later(60, file=sys.stderr)
     try:
         asyncio.run(main())
     except KeyboardInterrupt:

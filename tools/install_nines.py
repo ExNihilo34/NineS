@@ -40,7 +40,7 @@ from pathlib import Path
 RELEASE = Path(__file__).resolve().parent.parent          # the folder this installer was unpacked in
 MEMO = "install_last.json"
 OVERLAY_NOTE = "overlay_applied.json"                     # written into the release folder: which files were laid over
-WAIT_SECONDS = 180
+WAIT_SECONDS = 300          # a PC busy with other work can need minutes for a start
 # The launcher scripts that live in the HOME folder (the scheduled task runs them from there). A release brings
 # newer copies along; `apply` swaps them in after saving the old ones in the backup zip.
 HOME_TOOLS = ("windows/service_loop.ps1", "windows/restart_nines.ps1", "windows/ops_status.ps1",

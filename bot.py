@@ -265,6 +265,12 @@ WHATS_NEW = {
         '• **Journal, stops and the trail player** on the desktop now show the time it was at that place. Before, a 9:33 AM coffee in Lisbon read "1:33 AM" on a PC in Seattle.\n'
         '• NineS asks the weather service once per area which time zone it is in, then remembers it.'
     ),
+    "3.15.1": (
+        '🆕 **NineS 3.15.1**: a program of its own on your PC.\n'
+        '• **Open NineS from the NineS shortcut**: today, chat, map, places nearby, trips, journal, toolkit. Its own window, no browser.\n'
+        '• **Always comes back**: after a crash or `/restart`, NineS could stay off since 2.11.0, because its restarter waited for the connection to the Mac to end. Fixed.\n'
+        '• **New here on Discord**: `/trip ready`, a list to tick off before a trip.'
+    ),
 }
 
 

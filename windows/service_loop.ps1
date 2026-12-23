@@ -81,8 +81,12 @@ while ($true) {
     try { Prepare-VersionFolder $CodeRoot }
     catch { Add-Content $Crash "$(Get-Date -Format s) could not prepare $CodeRoot - $($_.Exception.Message)" }
     Add-Content $Crash "$(Get-Date -Format s) starting NineS from $CodeRoot"
+    # 3.15.1: wait for NineS itself. "-Wait" also waits for everything NineS started, and its connection to the
+    # Oracle computer (ssh) outlives it on purpose: after a crash or /restart the loop then waited for hours.
     $p = Start-Process -FilePath $Py -ArgumentList "run.py" -WorkingDirectory $CodeRoot `
-        -NoNewWindow -PassThru -Wait -RedirectStandardError $StdErr
+        -NoNewWindow -PassThru -RedirectStandardError $StdErr
+    $null = $p.Handle          # without this the exit code is lost
+    $p.WaitForExit()
     Add-Content $Crash "$(Get-Date -Format s) NineS exited with code $($p.ExitCode); restarting in 10s"
     Start-Sleep -Seconds 10
 }
