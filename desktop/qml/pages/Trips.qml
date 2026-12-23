@@ -19,6 +19,7 @@ Item {
     function receive(q) { if (q.id) pick(q.id); if (q.add) add.start(null) }
     function shown() { load() }
     Component.onCompleted: load()
+    property var usual: null
     function load(select) {
         Api.call("trips", {}, d => {
             trips = d.trips; loaded = true
@@ -30,9 +31,12 @@ Item {
     function pick(id) {
         const fresh = id !== chosen
         chosen = id
+        if (fresh) usual = null
         Api.call("trip", { id: id }, d => {
             if (chosen !== id) return
             t = d
+            if (!d.forecast && d.start) Api.call("trip_usual", { id: id }, u => { if (chosen === id) usual = u }, () => {})     // looked up apart: it can take a moment
+            else usual = null
             if (fresh) { const today = Qt.formatDate(new Date(), "yyyy-MM-dd"); day = d.days.findIndex(x => x.date === today) + 1; stale = false }
             if (day > d.days.length) day = 0
             pins(); Qt.callLater(frame)
@@ -90,7 +94,7 @@ Item {
                         spacing: 4
                         RowLayout {
                             Txt { text: row.modelData.title; font.pixelSize: 16; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; maximumLineCount: 2 }
-                            Icon { visible: row.modelData.focus && page.trips.length > 1; glyph: "\uE735"; size: 13; color: Theme.warn }
+                            Icon { visible: row.modelData.focus && page.trips.length > 1; glyph: "\uE735"; size: 13; color: Theme.gold }
                             Ring { visible: !!row.modelData.ready && row.modelData.ready[1] > 0 && row.modelData.status !== "past"; done: visible ? row.modelData.ready[0] : 0; all: visible ? row.modelData.ready[1] : 0; size: 32; words: false }
                         }
                         Txt { text: row.modelData.dates; soft: true; font.pixelSize: 12; Layout.fillWidth: true }
@@ -153,6 +157,7 @@ Item {
                         Repeater { model: page.t && page.t.forecast ? page.t.forecast : []; Row { required property var modelData; spacing: 8; Weather { size: 32; condition: modelData.condition } Column { Txt { text: Fmt.weekday(modelData.date, 1); font.pixelSize: 12; soft: true } Txt { text: modelData.high_f + "° / " + modelData.low_f + "°"; font.pixelSize: 13; font.weight: Font.DemiBold } } } }
                     }
                 }
+                Expect { usual: page.usual; Layout.fillWidth: true }
                 GetReady {
                     visible: !!page.t && page.t.status !== "past"
                     Layout.fillWidth: true

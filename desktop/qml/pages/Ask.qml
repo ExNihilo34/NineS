@@ -93,7 +93,7 @@ Item {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 cacheBuffer: 4000
-                ScrollBar.vertical: ScrollBar { width: 10; contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Theme.wash(Theme.muted, 0.4) } background: null }
+                ScrollBar.vertical: Slide {}
                 delegate: Item {
                     id: turn
                     required property string role

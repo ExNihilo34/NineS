@@ -21,6 +21,7 @@ from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
 from services import checklist
+from services import usual as past_weather
 from services.live_config import DATA_DIR, _lock, _write, get_setting
 from services.location import NearbyPlace, build_directions_url, haversine_meters
 from services.websearch import look_up
@@ -1283,14 +1284,15 @@ class TripPlanner:
         trip.places = trip.places[:30]
 
         # Money, weather.
-        country_ctx, forecast = await asyncio.gather(
+        country_ctx, forecast, usual = await asyncio.gather(
             agent.weather_currency.get_country_context(trip.country_code or "US"),
             agent.weather_currency.get_daily_forecast(trip.lat, trip.lon, trip.start_date, trip.end_date)
             if trip.start_date and trip.end_date else _none(),
+            self.usual_weather(trip),
         )
 
         previous = old_itinerary if revise else ""
-        prompt = self._itinerary_prompt(trip, country_ctx, forecast, request, previous)
+        prompt = self._itinerary_prompt(trip, country_ctx, forecast, request, previous, usual)
         try:
             prof = await agent.storage.get_strategy_profile(user_id)
             if prof.learned_preferences:
@@ -1325,7 +1327,7 @@ class TripPlanner:
         return trip.itinerary
 
     def _itinerary_prompt(self, trip: Trip, ctx: Any, forecast: list[dict] | None, request: str,
-                          previous: str) -> str:
+                          previous: str, usual: str = "") -> str:
         days = []
         if trip.start_date and trip.end_date:
             d = trip.start_date
@@ -1347,7 +1349,8 @@ class TripPlanner:
         weather = (
             "\n".join(f"- {f['date']}: {f['condition']}, {f['high_f']}°F/{f['high_c']}°C high, "
                       f"{f['low_f']}°F/{f['low_c']}°C low, rain {f['rain_pct']}%" for f in forecast)
-            if forecast else "No forecast yet (more than ~2 weeks out): describe typical weather for those dates."
+            if forecast else f"No forecast yet. On these dates in past years: {usual}" if usual
+            else "No forecast yet (more than ~2 weeks out): describe typical weather for those dates."
         )
         notes = ("Traveler's notes for this trip (work them into the plan where they fit): "
                  + "; ".join(trip.notes[-MAX_NOTES:]) + "\n") if trip.notes else ""
@@ -1404,7 +1407,19 @@ class TripPlanner:
     async def card(self, user_id: int, trip: Trip, saved: bool = False) -> str:
         """A saved trip in a few lines: where, when, how long until it, the weather when it is close
         enough for a forecast, money facts, the notes, and whether a day-by-day plan exists."""
-        return trip_card(trip, *(await self.trip_facts(trip)), saved=saved)
+        facts, usual = await asyncio.gather(self.trip_facts(trip), self.usual_weather(trip))
+        return trip_card(trip, *facts, saved=saved, usual=usual)
+
+    async def usual_weather(self, trip: Trip) -> str:
+        """What these dates were like in past years, for a trip the forecast doesn't reach yet; "" otherwise."""
+        ask, s = getattr(getattr(self.agent, "weather_currency", None), "get_usual_weather", None), trip.start_date
+        if ask is None or s is None or (s - date.today()).days <= 15 or (trip.lat == 0 and trip.lon == 0):
+            return ""
+        try:
+            return past_weather.line(await asyncio.wait_for(ask(trip.lat, trip.lon, s, trip.end_date), 12))
+        except Exception as exc:
+            logger.warning("Past weather for a trip was not available: %s", type(exc).__name__)
+            return ""
 
     async def trip_facts(self, trip: Trip) -> tuple[Any, list[dict[str, Any]] | None]:
         """(country facts, forecast) for a trip's card or heads-up; each None when it cannot be had."""
@@ -1461,7 +1476,7 @@ def _money_line(ctx: Any) -> str:
 
 
 def trip_card(trip: Trip, ctx: Any = None, forecast: list[dict[str, Any]] | None = None,
-              saved: bool = False, today: date | None = None) -> str:
+              saved: bool = False, today: date | None = None, usual: str = "") -> str:
     """The trip card as text (see TripPlanner.card). Pure: testable without any service."""
     today = today or date.today()
     name = trip.title()
@@ -1474,7 +1489,7 @@ def trip_card(trip: Trip, ctx: Any = None, forecast: list[dict[str, Any]] | None
     if weather:
         lines.append(f"🌦️ {weather}")
     elif trip.status(today) == "upcoming":
-        lines.append("🌦️ The forecast shows up here about two weeks before you go.")
+        lines.append(f"🌦️ {usual}" if usual else "🌦️ The forecast shows up here about two weeks before you go.")
     money = _money_line(ctx)
     if money:
         lines.append(f"💱 {money}")

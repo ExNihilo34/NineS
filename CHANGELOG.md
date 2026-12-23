@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.13.0
+A trip more than two weeks away had no weather at all, and the planner was told to describe "typical weather" from memory. Both now use weather records.
+- Full notes: `docs/CHANGES_3.13.0.md`.
+
 ## 3.12.0
 The window used to open empty and wait for the engine. It now shows the last Today screen at once.
 - Full notes: `docs/CHANGES_3.12.0.md`.

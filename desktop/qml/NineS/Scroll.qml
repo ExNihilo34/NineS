@@ -8,13 +8,7 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     contentWidth: width
     flickableDirection: Flickable.VerticalFlick
-    ScrollBar.vertical: ScrollBar {
-        id: bar
-        policy: flick.contentHeight > flick.height + 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-        width: 10
-        contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Theme.wash(Theme.muted, bar.pressed ? 0.8 : bar.hovered ? 0.6 : 0.35) }
-        background: null
-    }
+    ScrollBar.vertical: Slide {}
     // Going through a page with Tab: the page follows.
     readonly property Item keyed: Window.activeFocusItem
     onKeyedChanged: {

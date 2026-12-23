@@ -215,6 +215,13 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.13.0 (see docs\CHANGES_3.13.0.md)
+==============================================================================
+A trip more than two weeks away had no weather at all, and the planner was
+  told to describe "typical weather" from memory. Both now use weather
+  records.
+
+==============================================================================
 WHAT CHANGED IN 3.12.0 (see docs\CHANGES_3.12.0.md)
 ==============================================================================
 The window used to open empty and wait for the engine. It now shows the last

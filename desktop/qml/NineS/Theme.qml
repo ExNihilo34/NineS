@@ -23,6 +23,7 @@ QtObject {
     readonly property color accentInk: dark ? "#071022" : "#ffffff"
     readonly property color good: dark ? "#41c98a" : "#0b7343"
     readonly property color warn: dark ? "#e3b341" : "#8a5600"
+    readonly property color gold: dark ? "#e3b341" : "#f0a11a"            // for things to look at (stars, the sun), not for text
     readonly property color bad: dark ? "#ff6b6b" : "#c22b2b"
     readonly property color code: dark ? "#1c2740" : "#e8eefa"
     function wash(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }

@@ -39,7 +39,7 @@ Item {
         cellHeight: Math.round(cellWidth * 0.6)
         cacheBuffer: 900
         model: page.moments
-        ScrollBar.vertical: ScrollBar { width: 10; contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Theme.wash(Theme.muted, 0.4) } background: null }
+        ScrollBar.vertical: Slide {}
         footer: Item { width: grid.width; height: page.more ? 70 : 20; Btn { visible: page.more > 0; anchors.centerIn: parent; text: "Show earlier photos"; glyph: "\uE81C"; busy: page.busy; onClicked: page.load(page.more) } }
         delegate: AbstractButton {
             id: cell

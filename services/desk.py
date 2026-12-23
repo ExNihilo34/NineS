@@ -535,6 +535,15 @@ class Desk:
             row["forecast"] = await self.weather.get_daily_forecast(t.lat, t.lon, s, e or s)
         return row
 
+    @action("trip_usual")
+    async def trip_usual(self, params: dict) -> dict:
+        """What the trip's dates were like in past years; {} when the forecast covers it or nobody knows."""
+        t = self._need_trip(params)
+        s = t.start_date
+        if not s or not (t.lat or t.lon) or (s - date.today()).days <= 15:
+            return {}
+        return await self.weather.get_usual_weather(t.lat, t.lon, s, t.end_date) or {}
+
     @staticmethod
     def _dates(params: dict) -> tuple[Optional[date], Optional[date]]:
         first, last = _text(params, "start", 40), _text(params, "end", 40)

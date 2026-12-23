@@ -36,7 +36,7 @@ Popup {
             clip: true; spacing: 8; bottomMargin: 20
             boundsBehavior: Flickable.StopAtBounds
             model: panel.rows || []
-            ScrollBar.vertical: ScrollBar { x: list.width + 4; parent: list.parent; width: 6; visible: size < 1; contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Theme.wash(Theme.muted, 0.4) } background: null }
+            ScrollBar.vertical: Slide { x: list.width + 4; parent: list.parent }
             delegate: AbstractButton {
                 id: row
                 required property var modelData

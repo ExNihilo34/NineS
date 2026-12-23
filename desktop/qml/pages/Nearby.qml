@@ -118,7 +118,7 @@ Item {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     model: page.d ? page.d.places : []
-                    ScrollBar.vertical: ScrollBar { width: 8; contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Theme.wash(Theme.muted, 0.4) } background: null }
+                    ScrollBar.vertical: Slide {}
                     header: ColumnLayout {
                         width: list.width - 12
                         spacing: 10

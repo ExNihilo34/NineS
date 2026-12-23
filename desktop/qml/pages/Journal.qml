@@ -87,7 +87,7 @@ Item {
                 if (y < 10 || y + keyed.height > height - 10) positionViewAtIndex(indexAt(5, up.y + up.height / 2), up.height > height ? ListView.End : ListView.Contain)
             }
             cacheBuffer: 1500
-            ScrollBar.vertical: ScrollBar { width: 10; contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Theme.wash(Theme.muted, 0.4) } background: null }
+            ScrollBar.vertical: Slide {}
             delegate: Item {
                 id: row
                 required property var modelData

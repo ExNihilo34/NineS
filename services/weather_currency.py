@@ -12,7 +12,7 @@ import httpx
 from services.emergency import emergency as emergency_numbers
 from services.power import power
 
-from services import metrics
+from services import metrics, usual
 
 logger = logging.getLogger("nines.weather_currency")
 
@@ -272,6 +272,8 @@ class WeatherAndCurrencyService:
         self._rate_history: dict[tuple[str, str], tuple[float, list[list] | None]] = {}
         self._hours_cache: dict[tuple[float, float], tuple[float, list[dict[str, Any]]]] = {}
         self._currency_lookup_cache: dict[str, tuple[str, str]] = {}
+        self._usual_running: dict[tuple, asyncio.Task] = {}
+        self._usual_cache: dict[tuple, tuple[float, dict[str, Any] | None]] = {}
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -427,6 +429,22 @@ class WeatherAndCurrencyService:
         except Exception as exc:
             logger.warning("Trip forecast lookup failed: %s", _why(exc))
             return None
+
+    async def get_usual_weather(self, lat: float, lon: float, start: date, end: date | None = None) -> dict[str, Any] | None:
+        """The weather on these dates in the last five years, for trips beyond the forecast. A result is kept for
+        two days, a miss for ten minutes."""
+        key = (round(lat, 1), round(lon, 1), start, end)
+        kept = self._usual_cache.get(key)
+        if kept and time.time() - kept[0] < (2 * 86400 if kept[1] else 600):
+            return kept[1]
+        if (running := self._usual_running.get(key)) is None:            # two questions at once share one lookup
+            running = self._usual_running[key] = asyncio.create_task(usual.fetch(self._client, lat, lon, start, end))
+            running.add_done_callback(lambda _: self._usual_running.pop(key, None))
+        found = await asyncio.shield(running)
+        if len(self._usual_cache) > 200:
+            self._usual_cache.clear()
+        self._usual_cache[key] = (time.time(), found)
+        return found
 
     async def get_usd_exchange_rate(self, currency_code: str) -> float | None:
         """Returns how many units of `currency_code` equal $1.00 USD (cached for an hour)."""

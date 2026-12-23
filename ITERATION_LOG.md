@@ -148,3 +148,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - The window opens with the last Today screen, an entrance animation; sound, pasting and saving tried for real.
 - Tests: 834 passed.
 
+## 3.13.0 (2026-12-23)
+- "What to expect" from five years of weather records, on the desktop, in `/trip show` and for the planner; new scroll bars; gold in the light look.
+- Tests: 844 passed.
+

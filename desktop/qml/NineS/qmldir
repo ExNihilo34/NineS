@@ -22,7 +22,9 @@ DateField 1.0 DateField.qml
 Empty 1.0 Empty.qml
 TileMap 1.0 TileMap.qml
 Stars 1.0 Stars.qml
+Expect 1.0 Expect.qml
 Scroll 1.0 Scroll.qml
+Slide 1.0 Slide.qml
 Weather 1.0 Weather.qml
 Dot 1.0 Dot.qml
 Bars 1.0 Bars.qml

@@ -248,6 +248,12 @@ WHATS_NEW = {
         '• **A calmer entrance**: everything settles into place once, or not at all if you turned animations off.\n'
         '• **Tried for real**: phrases spoken aloud, pasted pictures and saved files.'
     ),
+    "3.13.0": (
+        '🆕 **NineS 3.13.0**: what the weather will probably be like on a trip.\n'
+        '• **What to expect**: for a trip further away than the forecast, NineS now shows how warm, cold and wet those dates really were in the last five years, and what to pack. On the desktop, in `/trip show`, and for writing the plan.\n'
+        '• **Fewer guesses**: the day-by-day plan used to describe "typical weather" from memory. Now it gets the records.\n'
+        '• **Looks**: slim scroll bars that hide when not needed; golden stars and sun in the light look.'
+    ),
 }
 
 
