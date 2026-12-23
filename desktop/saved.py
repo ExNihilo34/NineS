@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from typing import Any, Optional
 
 from services import notices
-from services import checklist
+from services import checklist, zones
 from services.emergency import emergency
 from services.shapes import entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
 
@@ -128,10 +128,11 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
     if name == "overview":
         since = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
     stops = _rows(db, "SELECT * FROM trip_stops WHERE user_id=? AND last_seen_at>=? ORDER BY arrived_at", (uid, since))
+    zoned = zones.read(data_dir / "zones.json")
     if name == "journal":
         rows = _rows(db, "SELECT * FROM travel_journal WHERE user_id=? AND created_at>=? ORDER BY created_at DESC "
                          "LIMIT 500", (uid, since))
-        return {"entries": [entry_dict(e) for e in rows], "stops": [stop_dict(s) for s in stops][::-1], "days": 90}
+        return {"entries": zones.mark([entry_dict(e) for e in rows], zoned), "stops": zones.mark([stop_dict(s) for s in stops][::-1], zoned), "days": 90}
     points = [vars(p) for p in _rows(db, "SELECT latitude, longitude, recorded_at FROM location_history "
                                          "WHERE user_id=? AND recorded_at>=? ORDER BY recorded_at", (uid, since))]
     if name == "lookback":
@@ -139,7 +140,7 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
         return lookback(points, stops, written[0].n, int(params.get("days") or 90), time.time())
     lines = thin_trail(without_jumps(points))
     if name == "map":
-        return {"days": params.get("days") or 30, "lines": lines, "stops": [stop_dict(s) for s in stops],
+        return {"days": params.get("days") or 30, "lines": lines, "stops": zones.mark([stop_dict(s) for s in stops], zoned),
                 "points": len(points), "miles": trail_miles(lines), "cities": visited(stops),
                 "here": [me.latitude, me.longitude] if fix else None,
                 "hotel": [me.hotel_lat, me.hotel_lon] if me.hotel_lat else None}
@@ -159,5 +160,5 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
                       "sun": sun_times(me.latitude, me.longitude, time.time())} if fix else None,
             "check": {"title": "NineS is not running", "level": "problem", "lines": []},
             "stops": [stop_dict(s) for s in stops], "miles_today": trail_miles(lines), "pings_today": len(points),
-            "journal": entry_dict(last[0]) if last else None, "trip": focus, "briefing": briefing,
+            "journal": zones.mark([entry_dict(last[0])], zoned)[0] if last else None, "trip": focus, "briefing": briefing,
             "news": {"count": sum(n["new"] for n in notices.latest(data_dir / "notices.json")), "title": "", "at": 0}}

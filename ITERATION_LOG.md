@@ -156,3 +156,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - The emergency number and address at once, also while NineS is off; hints beside their icons in a narrow window.
 - Tests: 847 passed.
 
+## 3.15.0 (2026-12-23)
+- Journal, stops and trail player on the clock of the place.
+- Tests: 854 passed.
+

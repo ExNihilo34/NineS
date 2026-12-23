@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.15.0 (see docs\CHANGES_3.15.0.md)
+==============================================================================
+The desktop's journal told every time by this PC's clock. A travel journal has
+  to go by the clock of the place.
+
+==============================================================================
 WHAT CHANGED IN 3.14.0 (see docs\CHANGES_3.14.0.md)
 ==============================================================================
 In an emergency the page used to wait for the hospital search (five seconds

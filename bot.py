@@ -260,6 +260,11 @@ WHATS_NEW = {
         '• **Small window**: the hint for an icon no longer covers the icon above it.\n'
         '• **Looking back** no longer says the farthest place twice.'
     ),
+    "3.15.0": (
+        '🆕 **NineS 3.15.0**: the right time in your journal.\n'
+        '• **Journal, stops and the trail player** on the desktop now show the time it was at that place. Before, a 9:33 AM coffee in Lisbon read "1:33 AM" on a PC in Seattle.\n'
+        '• NineS asks the weather service once per area which time zone it is in, then remembers it.'
+    ),
 }
 
 

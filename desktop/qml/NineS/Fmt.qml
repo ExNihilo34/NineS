@@ -7,7 +7,9 @@ QtObject {
     property Timer clock: Timer { interval: 30000; running: true; repeat: true; onTriggered: parent.tick++ }
 
     function when(ts) { return new Date(ts * 1000) }
-    function time(ts) { return Qt.formatTime(when(ts), "h:mm AP") }
+    // `zone` is the place's own ("Europe/Lisbon"): what happened there is told by the clock there.
+    function stamp(ts, zone, form) { return zone ? Shell.stamp(zone, ts, form) : Qt.formatDateTime(when(ts), form) }
+    function time(ts, zone) { return stamp(ts, zone, "h:mm AP") }
     function day(ts) {
         const d = when(ts), now = new Date()
         const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -17,7 +19,7 @@ QtObject {
         if (days > 1 && days < 7) return Qt.formatDate(d, "dddd")
         return Qt.formatDate(d, d.getFullYear() === now.getFullYear() ? "MMMM d" : "MMMM d, yyyy")
     }
-    function month(ts) { return Qt.formatDate(when(ts), "MMMM yyyy") }
+    function month(ts, zone) { return stamp(ts, zone, "MMMM yyyy") }
     function ago(ts, tick) {
         const s = Date.now() / 1000 - ts
         if (s < 90) return "just now"

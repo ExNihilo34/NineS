@@ -14,6 +14,8 @@ Item {
     property bool autoplay: false
     function receive(what) { if (what.days) days = what.days; if (what.stop) wanted = what.stop; if (what.play) autoplay = true }
     property int wanted: 0
+    // The clock where the trail was at that moment: the one of the stop reached last.
+    function zoneAt(ts) { let zone = ""; for (const s of d ? d.stops : []) { if (s.arrived > ts && zone) break; zone = s.zone || zone } return zone }
     function shown() { load() }
     Component.onCompleted: load()
     onDaysChanged: { player.running = false; player.at = -1; load() }
@@ -119,7 +121,7 @@ Item {
             ColumnLayout {
                 visible: player.at >= 0
                 spacing: 4
-                Txt { text: player.spot.at ? Qt.formatDateTime(Fmt.when(player.spot.at), "dddd, MMMM d   h:mm AP") : ""; font.weight: Font.DemiBold; font.pixelSize: 13; wrapMode: Text.NoWrap }
+                Txt { text: player.spot.at ? Fmt.stamp(player.spot.at, page.zoneAt(player.spot.at), "dddd, MMMM d   h:mm AP") : ""; font.weight: Font.DemiBold; font.pixelSize: 13; wrapMode: Text.NoWrap }
                 Slider {
                     id: slide
                     Layout.fillWidth: true
@@ -143,7 +145,7 @@ Item {
         width: 430
         Heading { icon: "\uE707"; title: page.stop ? page.stop.place : ""; sub: page.stop ? page.stop.address : ""; IconBtn { glyph: "\uE711"; tip: "Close"; onClicked: page.pickStop(-1) } }
         RowLayout {
-            Stat { size: 18; value: page.stop ? Fmt.day(page.stop.arrived) : ""; label: page.stop ? "from " + Fmt.time(page.stop.arrived) : "" }
+            Stat { size: 18; value: page.stop ? Fmt.day(page.stop.arrived) : ""; label: page.stop ? "from " + Fmt.time(page.stop.arrived, page.stop.zone) : "" }
             Stat { size: 18; value: page.stop ? Fmt.lasted(page.stop.minutes) : ""; label: "stayed" }
         }
         RowLayout {

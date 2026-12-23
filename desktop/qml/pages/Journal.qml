@@ -18,10 +18,10 @@ Item {
     readonly property var rows: {
         if (!d) return []
         const q = find.trim().toLowerCase()
-        const items = show === "stops" ? d.stops.map(s => ({ kind: "stop", at: s.arrived, s: s })) : d.entries.map(e => ({ kind: "entry", at: e.at, e: e }))
-        const hit = items.filter(i => !q || JSON.stringify(i.s || [i.e.title, i.e.body, i.e.place, i.e.country]).toLowerCase().includes(q))
+        const items = show === "stops" ? d.stops.map(s => ({ kind: "stop", at: s.arrived, zone: s.zone, s: s })) : d.entries.map(e => ({ kind: "entry", at: e.at, zone: e.zone, e: e }))
+        const hit = items.filter(i => !q || JSON.stringify(i.s ? [i.s.place, i.s.country, i.s.address] : [i.e.title, i.e.body, i.e.place, i.e.country]).toLowerCase().includes(q))
         let last = ""
-        return hit.map(i => { const m = Fmt.month(i.at); const head = m !== last ? m : ""; last = m; return Object.assign({ head: head }, i) })
+        return hit.map(i => { const m = Fmt.month(i.at, i.zone); const head = m !== last ? m : ""; last = m; return Object.assign({ head: head }, i) })
     }
     function receive(q) { if (q.write) compose.open(); if (q.show) show = q.show }
     function shown() { load() }
@@ -102,8 +102,8 @@ Item {
                 Item {
                     y: row.modelData.head ? 50 : 0
                     width: parent.width
-                    Txt { y: 14; width: 74; horizontalAlignment: Text.AlignRight; text: Qt.formatDate(Fmt.when(row.modelData.at), "ddd d"); font.weight: Font.DemiBold; font.pixelSize: 13 }
-                    Txt { y: 33; width: 74; horizontalAlignment: Text.AlignRight; text: Fmt.time(row.modelData.at); soft: true; font.pixelSize: 12 }
+                    Txt { y: 14; width: 74; horizontalAlignment: Text.AlignRight; text: Fmt.stamp(row.modelData.at, row.modelData.zone, "ddd d"); font.weight: Font.DemiBold; font.pixelSize: 13 }
+                    Txt { y: 33; width: 74; horizontalAlignment: Text.AlignRight; text: Fmt.time(row.modelData.at, row.modelData.zone); soft: true; font.pixelSize: 12 }
                     Rectangle { x: 83; y: 18; width: 12; height: 12; radius: 6; color: Theme.bg; border.width: 3; border.color: row.s ? Theme.accent2 : Theme.accent }
                     Card {
                         id: card

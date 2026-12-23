@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.15.0
+The desktop's journal told every time by this PC's clock. A travel journal has to go by the clock of the place.
+- Full notes: `docs/CHANGES_3.15.0.md`.
+
 ## 3.14.0
 In an emergency the page used to wait for the hospital search (five seconds and more) before it showed the number to call. NineS knew the number all along.
 - Full notes: `docs/CHANGES_3.14.0.md`.

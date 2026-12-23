@@ -39,6 +39,7 @@ from services.hours import now_at
 from services.llm import live_text
 from services.outlook import outlook
 from services.phone_photos import why_not
+from services.zones import Zones
 from services.shapes import (draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
                              thin_trail, trail_miles, turn_dict, visited, without_jumps)
 from services.websearch import look_up
@@ -134,6 +135,11 @@ class Desk:
         self.started_at = time.time()
         self._forecasts: dict[tuple, tuple[float, Any]] = {}
         self._briefing_file = Path(cfg.db_path).parent / "desk_briefing.json"
+        self.zones = Zones(Path(cfg.db_path).parent / "zones.json", self._zone_of)
+
+    async def _zone_of(self, lat: float, lon: float) -> Optional[str]:
+        snap = await self.weather.get_local_weather(lat, lon)
+        return snap.timezone if snap else None
 
     @property
     def uid(self) -> int:
@@ -336,7 +342,7 @@ class Desk:
 
     async def _latest_entries(self, count: int, days: int = 3650) -> list[dict]:
         rows = await self.storage.get_journal_entries(self.uid, since_ts=time.time() - days * 86400, limit=2000)
-        return [entry_dict(e) for e in rows[::-1][:count]]
+        return await self.zones.fill([entry_dict(e) for e in rows[::-1][:count]])
 
     @action("checkin")
     async def checkin(self, params: dict) -> dict:
@@ -476,7 +482,7 @@ class Desk:
             self.storage.get_history_since(self.uid, since), self.storage.get_stops_since(self.uid, since),
             self._state())
         lines = await asyncio.to_thread(lambda: thin_trail(without_jumps(history)))
-        return {"days": days, "lines": lines, "stops": [stop_dict(s) for s in stops], "points": len(history),
+        return {"days": days, "lines": lines, "stops": await self.zones.fill([stop_dict(s) for s in stops]), "points": len(history),
                 "miles": trail_miles(lines), "cities": visited(stops),
                 "here": ([state.latitude, state.longitude] if self._has_fix(state) else None),
                 "hotel": ([state.hotel_lat, state.hotel_lon] if state and state.hotel_lat else None)}
@@ -689,7 +695,7 @@ class Desk:
     async def journal(self, params: dict) -> dict:
         days = _int(params, "days", 90, 1, 3650)
         stops = await self.storage.get_stops_since(self.uid, time.time() - days * 86400)
-        return {"entries": await self._latest_entries(500, days), "stops": [stop_dict(s) for s in stops][::-1],
+        return {"entries": await self._latest_entries(500, days), "stops": await self.zones.fill([stop_dict(s) for s in stops][::-1]),
                 "days": days}
 
     # - the phone's pictures (3.6.0) -

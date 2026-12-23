@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-from PySide6.QtCore import (Property, QBuffer, QByteArray, QDateTime, QIODevice, QObject, QPoint, QRect, QRunnable,
+from PySide6.QtCore import (Property, QBuffer, QByteArray, QDateTime, QIODevice, QLocale, QObject, QPoint, QRect, QRunnable,
                             QStandardPaths, Qt, QThreadPool, QTimeZone, QUrl, Signal, Slot, qInstallMessageHandler)
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon, QImage, QImageReader
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
@@ -93,6 +93,13 @@ class Shell(QObject):
         there = QTimeZone(zone.encode("ascii", "ignore")) if zone else QTimeZone.systemTimeZone()
         moment = QDateTime.fromSecsSinceEpoch(int(seconds))
         return (moment.toTimeZone(there) if there.isValid() else moment).toString("h:mm AP")
+
+    @Slot(str, float, str, result=str)
+    def stamp(self, zone: str, seconds: float, form: str) -> str:
+        """A moment written in Qt's date format, on the clock of another place ("" = this PC's)."""
+        there = QTimeZone(zone.encode("ascii", "ignore")) if zone else QTimeZone.systemTimeZone()
+        moment = QDateTime.fromSecsSinceEpoch(int(seconds))
+        return QLocale(QLocale.Language.English).toString(moment.toTimeZone(there) if there.isValid() else moment, form)
 
     @Slot(str, result=str)
     def code(self, text: str) -> str:
