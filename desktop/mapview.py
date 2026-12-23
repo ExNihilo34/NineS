@@ -6,6 +6,7 @@ the credit line always visible on the map. NINES_TILE_URL can point at another t
 """
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import os
@@ -132,6 +133,7 @@ class MapView(QQuickPaintedItem):
     viewChanged = Signal()
     lookChanged = Signal()
     dataChanged = Signal()
+    replayChanged = Signal()
 
     def __init__(self, parent: Any = None) -> None:
         super().__init__(parent)
@@ -140,6 +142,9 @@ class MapView(QQuickPaintedItem):
         self._paths: list[tuple[QPainterPath, float]] = []
         self._markers: list[dict] = []
         self._selected = -1
+        self._lines: list[list[list[float]]] = []
+        self._pace: list[tuple[float, int, int]] = []           # playback: (weight so far, line, point)
+        self._replay = -1.0
         self._accent, self._accent2 = QColor("#6ea8ff"), QColor("#9b7bff")
         self._radius = 0.0
         self.setAntialiasing(True)
@@ -195,6 +200,8 @@ class MapView(QQuickPaintedItem):
             lines = json.loads(value) if value else []
         except ValueError:
             lines = []
+        self._lines = [line for line in lines if len(line) > 1]
+        self._pace = self._paced()
         newest = max((line[-1][2] for line in lines if line), default=0.0)
         for line in lines:
             if len(line) < 2:
@@ -213,6 +220,49 @@ class MapView(QQuickPaintedItem):
         self.dataChanged.emit()
         self.update()
     trail = Property(str, lambda s: s._trail_json, _set_trail, notify=dataChanged)
+
+    # - playing it back -
+    def _paced(self) -> list[tuple[float, int, int]]:
+        """Playback runs by distance, with a little time for the pauses: a night at home takes a blink, not a minute."""
+        out: list[tuple[float, int, int]] = []
+        total = 0.0
+        for i, line in enumerate(self._lines):
+            for j, (lat, lon, at) in enumerate(line):
+                if j:
+                    before = line[j - 1]
+                    step = math.hypot((lat - before[0]) * 111_320, (lon - before[1]) * 111_320 * math.cos(math.radians(lat)))
+                    total += math.sqrt(step) * 6 + min(900.0, at - before[2]) * 0.02
+                elif i:
+                    total += 60.0
+                out.append((total, i, j))
+        return out
+
+    def _set_replay(self, value: float) -> None:
+        value = -1.0 if value < 0 else min(1.0, value)
+        if value != self._replay:
+            self._replay = value
+            self.replayChanged.emit()
+            self.update()
+    replay = Property(float, lambda s: s._replay, _set_replay, notify=replayChanged)
+
+    def _head(self) -> Optional[tuple[int, int, float, float, float]]:
+        """Where the playback is: (line, point behind, lat, lon, time)."""
+        if self._replay < 0 or not self._pace:
+            return None
+        goal = self._replay * self._pace[-1][0]
+        k = bisect.bisect_left(self._pace, goal, key=lambda x: x[0])
+        weight, i, j = self._pace[min(k, len(self._pace) - 1)]
+        b = self._lines[i][j]
+        if j == 0:
+            return i, 0, *b
+        a, start = self._lines[i][j - 1], self._pace[k - 1][0]
+        f = (goal - start) / (weight - start) if weight > start else 1.0
+        return i, j - 1, *(x + (y - x) * f for x, y in zip(a, b))
+
+    @Slot(result="QVariantMap")
+    def head(self) -> dict:
+        spot = self._head()
+        return {"lat": spot[2], "lon": spot[3], "at": spot[4]} if spot else {}
 
     def _set_markers(self, value: str) -> None:
         self._markers_json = value
@@ -314,7 +364,18 @@ class MapView(QQuickPaintedItem):
             painter.save()
             painter.translate(wrap * s - ox, -oy)
             painter.scale(s, s)
-            for path, strength in self._paths:
+            head = self._head()
+            paths = self._paths
+            if head is not None:
+                paths = [(p, 0.16) for p, _ in self._paths] + [(p, 1.0) for p, _ in self._paths[:head[0]]]
+                done = QPainterPath()
+                line = self._lines[head[0]]
+                done.moveTo(world_x(line[0][1]), world_y(line[0][0]))
+                for lat, lon, _ in line[1:head[1] + 1]:
+                    done.lineTo(world_x(lon), world_y(lat))
+                done.lineTo(world_x(head[3]), world_y(head[2]))
+                paths.append((done, 1.0))
+            for path, strength in paths:
                 for width, alpha in ((9.0, 0.10), (5.0, 0.22), (2.2, 0.95)):
                     color = QColor(self._accent)
                     color.setAlphaF(alpha * strength)
@@ -324,11 +385,14 @@ class MapView(QQuickPaintedItem):
                     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
                     painter.strokePath(path, pen)
             painter.restore()
+        now = self._head()
         for i, m in enumerate(self._markers):
-            if i != self._selected:
+            if i != self._selected and (now is None or m.get("at", 0) <= now[4]):
                 self._paint_marker(painter, m, False)
         if 0 <= self._selected < len(self._markers):
             self._paint_marker(painter, self._markers[self._selected], True)
+        if now is not None:
+            self._paint_marker(painter, {"lat": now[2], "lon": now[3], "size": 8.0, "color": self._accent}, True)
 
     def _paint_tiles(self, painter: QPainter, w: float, h: float, ox: float, oy: float) -> None:
         z = max(1, min(19, round(self._zoom + 0.15)))

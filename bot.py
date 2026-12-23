@@ -174,6 +174,13 @@ WHATS_NEW = {
         "• The calendar for a trip's last day opens at the first day.\n"
         '• Places you stayed are listed by street address, so you can tell them apart.'
     ),
+    "3.2.0": (
+        '🆕 **NineS 3.2.0**: look back, and play your trail.\n'
+        '• **Looking back** (Journal): miles for every day, the hours you move, the addresses that got most of your time, your biggest day and your farthest stop. Click a place to see it on the map.\n'
+        '• **Play the trail** (Map): watch your days run across the map, with the date and time. Pause it, drag it, or speed it up.\n'
+        '• Flights are counted apart from the ground, and false GPS jumps no longer draw lines across the ocean.\n'
+        '• While NineS is off, saved trips show plain dates and a countdown.'
+    ),
 }
 
 

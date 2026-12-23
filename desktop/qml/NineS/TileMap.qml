@@ -14,6 +14,7 @@ Item {
     property real radius: 0
     property bool creditTop: false
     signal markerPicked(int index)
+    readonly property bool flying: fly.running
     clip: true
     layer.enabled: radius > 0
     layer.effect: MultiEffect { maskEnabled: true; maskSource: shape; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }

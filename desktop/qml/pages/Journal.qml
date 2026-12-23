@@ -22,7 +22,7 @@ Item {
         let last = ""
         return hit.map(i => { const m = Fmt.month(i.at); const head = m !== last ? m : ""; last = m; return Object.assign({ head: head }, i) })
     }
-    function receive(q) { if (q.write) compose.open() }
+    function receive(q) { if (q.write) compose.open(); if (q.show) show = q.show }
     function shown() { load() }
     Component.onCompleted: load()
     function load() { Api.call("journal", { days: 3650 }, got => d = got) }
@@ -61,12 +61,15 @@ Item {
         }
         RowLayout {
             spacing: 12
-            Segmented { options: [{ key: "words", label: "Entries" }, { key: "stops", label: "Places you stayed" }]; value: page.show; onPicked: k => page.show = k }
+            Segmented { options: [{ key: "words", label: "Entries" }, { key: "stops", label: "Places you stayed" }, { key: "look", label: "Looking back" }]; value: page.show; onPicked: k => page.show = k }
             Item { Layout.fillWidth: true }
-            Field { glyph: "\uE721"; placeholderText: "Find a place or a word"; Layout.preferredWidth: 280; onTextChanged: page.find = text }
+            Segmented { visible: page.show === "look"; options: [{ key: 30, label: "Month" }, { key: 90, label: "3 months" }, { key: 365, label: "Year" }, { key: 3650, label: "All" }]; value: back.days; onPicked: k => back.days = k }
+            Field { visible: page.show !== "look"; glyph: "\uE721"; placeholderText: "Find a place or a word"; Layout.preferredWidth: 280; onTextChanged: page.find = text }
         }
+        LookBack { id: back; app: page.app; visible: page.show === "look"; Layout.fillWidth: true; Layout.fillHeight: true }
         ListView {
             id: list
+            visible: page.show !== "look"
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true

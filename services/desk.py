@@ -35,7 +35,7 @@ from services import checkup, live_config, metrics
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
 from services.hours import now_at
-from services.shapes import entry_dict, known, place_label, stop_dict, thin_trail, trail_miles, turn_dict, visited
+from services.shapes import entry_dict, known, lookback, place_label, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps
 
 logger = logging.getLogger(__name__)
 
@@ -393,11 +393,20 @@ class Desk:
         history, stops, state = await asyncio.gather(
             self.storage.get_history_since(self.uid, since), self.storage.get_stops_since(self.uid, since),
             self._state())
-        lines = await asyncio.to_thread(thin_trail, history)
+        lines = await asyncio.to_thread(lambda: thin_trail(without_jumps(history)))
         return {"days": days, "lines": lines, "stops": [stop_dict(s) for s in stops], "points": len(history),
                 "miles": trail_miles(lines), "cities": visited(stops),
                 "here": ([state.latitude, state.longitude] if self._has_fix(state) else None),
                 "hotel": ([state.hotel_lat, state.hotel_lon] if state and state.hotel_lat else None)}
+
+    @action("lookback")
+    async def lookback(self, params: dict) -> dict:
+        days = _int(params, "days", 90, 7, 3650)
+        since = time.time() - days * 86400
+        history, stops, entries = await asyncio.gather(
+            self.storage.get_history_since(self.uid, since), self.storage.get_stops_since(self.uid, since),
+            self._latest_entries(500, days))
+        return await asyncio.to_thread(lookback, history, stops, len(entries), days, time.time())
 
     # - trips -
     def _trip_row(self, t: Any, focus: Any) -> dict:

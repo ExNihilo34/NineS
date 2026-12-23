@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls.Basic
 import NineS
 
 Item {
@@ -10,24 +11,28 @@ Item {
     property int chosen: -1
     readonly property var stop: d && chosen >= 0 && chosen < d.stops.length ? d.stops[chosen] : null
 
-    function receive(what) { if (what.days) days = what.days; if (what.stop) wanted = what.stop }
+    property bool autoplay: false
+    function receive(what) { if (what.days) days = what.days; if (what.stop) wanted = what.stop; if (what.play) autoplay = true }
     property int wanted: 0
     function shown() { load() }
     Component.onCompleted: load()
-    onDaysChanged: load()
+    onDaysChanged: { player.running = false; player.at = -1; load() }
     function load() {
         const asked = days
         Api.call("map", { days: days }, got => {
             if (asked !== days) return
+            const kept = wanted || (stop ? stop.id : 0)
             const first = !d || d.days !== got.days
             d = got
             tm.map.trail = JSON.stringify(got.lines)
-            tm.map.markers = JSON.stringify(got.stops.map(s => ({ lat: s.lat, lon: s.lon, size: Math.min(11, 5 + Math.sqrt(s.minutes / 60)) })))
+            tm.map.markers = JSON.stringify(got.stops.map(s => ({ lat: s.lat, lon: s.lon, at: s.arrived, size: Math.min(11, 5 + Math.sqrt(s.minutes / 60)) })))
             chosen = -1
-            if (wanted) { const i = got.stops.findIndex(s => s.id === wanted); wanted = 0; if (i >= 0) { pickStop(i); return } }
+            if (kept) { const i = got.stops.findIndex(s => s.id === kept), fresh = wanted > 0; wanted = 0; if (i >= 0) { if (fresh) pickStop(i); else { chosen = i; tm.map.selected = i }; return } }
             if (first) frame(false)
+            if (autoplay) { autoplay = false; player.start() }
         })
     }
+    onChosenChanged: if (chosen >= 0) player.leave()
     function pickStop(i) { chosen = i; tm.map.selected = i; if (i >= 0) tm.go(d.stops[i].lat, d.stops[i].lon, Math.max(14.5, tm.map.zoom)) }
     function frame(animate) {
         if (!d) return
@@ -36,7 +41,28 @@ Item {
         if (d.here) spots.push(d.here)
         if (spots.length) tm.show(spots, 90, animate)
     }
-    TileMap { id: tm; anchors.fill: parent; here: page.d ? page.d.here : null; onMarkerPicked: i => page.chosen = i; onWidthChanged: if (page.d && page.chosen < 0) settle.restart() }
+    TileMap { id: tm; anchors.fill: parent; here: page.d && player.at < 0 ? page.d.here : null; onMarkerPicked: i => page.chosen = i; onWidthChanged: if (page.d && page.chosen < 0) settle.restart() }
+    // Play the trail back: by distance, so nights take a blink. The map follows when the dot nears the edge.
+    QtObject {
+        id: player
+        property real at: -1                             // -1 off, else 0 to 1
+        property bool running: false
+        property real speed: 1
+        property var spot: ({})
+        readonly property real seconds: page.d ? Math.max(12, Math.min(60, page.d.points / 14)) : 20
+        onAtChanged: { tm.map.replay = at; spot = at >= 0 ? tm.map.head() : {}; if (at >= 0) follow() }
+        function start() { if (!page.d || !page.d.lines.some(l => l.length > 1)) { page.app.toast("There is no movement to play in this time.", "bad"); return } page.pickStop(-1); if (at < 0 || at >= 1) { at = 0; tm.go(spot.lat, spot.lon, Math.max(12.5, Math.min(14, tm.map.zoom))) } running = true }
+        function leave() { running = false; if (at >= 0) { at = -1; page.frame(true) } }
+        function follow() {
+            if (spot.lat === undefined || tm.flying) return
+            const p = tm.map.project(spot.lat, spot.lon), w = tm.width, h = tm.height
+            const dx = p.x < w * 0.34 ? p.x - w * 0.34 : p.x > w * 0.72 ? p.x - w * 0.72 : 0
+            const dy = p.y < h * 0.25 ? p.y - h * 0.25 : p.y > h * 0.68 ? p.y - h * 0.68 : 0
+            const far = p.x < 40 || p.x > w - 40 || p.y < 40 || p.y > h - 110
+            if (dx || dy) tm.map.pan(-dx * (far ? 1 : 0.2), -dy * (far ? 1 : 0.2))
+        }
+    }
+    FrameAnimation { running: player.running && page.visible; onTriggered: { if (tm.flying) return; const n = player.at + Math.min(0.1, frameTime) * player.speed / player.seconds; if (n >= 1) { player.at = 1; player.running = false } else player.at = n } }
     Timer { id: settle; interval: 60; onTriggered: page.frame(false) }
 
     Card {
@@ -75,6 +101,39 @@ Item {
                 Txt { x: 10; y: 27; width: parent.width - 20; text: modelData.country + "  ·  " + Fmt.day(modelData.last); soft: true; font.pixelSize: 12; elide: Text.ElideRight; wrapMode: Text.NoWrap }
                 Rectangle { x: 10; y: 48; height: 3; radius: 2; width: Math.max(4, (parent.width - 20) * Math.sqrt(modelData.minutes / parent.most)); gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Theme.accent } GradientStop { position: 1; color: Theme.accent2 } } }
             }
+        }
+    }
+    Card {
+        id: bar
+        visible: !page.stop && !!page.d && page.d.lines.some(l => l.length > 1)
+        glass: true; backdrop: tm
+        pad: 12
+        anchors { bottom: parent.bottom; bottomMargin: 24 }
+        x: Math.max(20, (parent.width - width) / 2)
+        width: Math.min(player.at < 0 ? 188 : 620, parent.width - 110)
+        Behavior on width { NumberAnimation { duration: Theme.medium; easing.type: Easing.OutCubic } }
+        RowLayout {
+            spacing: 12
+            Btn { visible: player.at < 0; text: "Play the trail"; glyph: "\uE768"; kind: "ghost"; Layout.fillWidth: true; onClicked: player.start() }
+            IconBtn { visible: player.at >= 0; size: 40; solid: true; glyph: player.running ? "\uE769" : "\uE768"; tip: player.running ? "Pause" : "Play"; onClicked: { if (player.running) player.running = false; else player.start() } }
+            ColumnLayout {
+                visible: player.at >= 0
+                spacing: 4
+                Txt { text: player.spot.at ? Qt.formatDateTime(Fmt.when(player.spot.at), "dddd, MMMM d   h:mm AP") : ""; font.weight: Font.DemiBold; font.pixelSize: 13; wrapMode: Text.NoWrap }
+                Slider {
+                    id: slide
+                    Layout.fillWidth: true
+                    implicitHeight: 18
+                    from: 0; to: 1; value: Math.max(0, player.at)
+                    onMoved: { player.running = false; player.at = value }
+                    Accessible.name: "Time"
+                    background: Rectangle { x: 0; y: 7; width: slide.width; height: 4; radius: 2; color: Theme.wash(Theme.muted, 0.35)
+                        Rectangle { width: slide.visualPosition * parent.width; height: 4; radius: 2; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Theme.accent } GradientStop { position: 1; color: Theme.accent2 } } } }
+                    handle: Rectangle { x: slide.visualPosition * (slide.width - width); y: 1; width: 16; height: 16; radius: 8; color: "white"; border.width: slide.visualFocus || slide.pressed ? 4 : 3; border.color: Theme.accent2 }
+                }
+            }
+            Btn { visible: player.at >= 0; small: true; text: player.speed + "×"; onClicked: player.speed = player.speed >= 4 ? 1 : player.speed * 2; Accessible.name: "Speed" }
+            IconBtn { visible: player.at >= 0; glyph: "\uE711"; tip: "Back to the whole trail"; onClicked: player.leave() }
         }
     }
     Card {

@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
-from services.shapes import entry_dict, known, place_label, stop_dict, thin_trail, trail_miles, turn_dict, visited
+from services.shapes import entry_dict, known, lookback, place_label, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps
 
 
 def _rows(db: Path, sql: str, args: tuple = ()) -> list[SimpleNamespace]:
@@ -30,6 +30,23 @@ def _days(params: dict, default: int) -> float:
     return time.time() - days * 86400
 
 
+def _when(start: str, end: str, status: str) -> tuple[str, str]:
+    """The same words the engine uses: "Thu Jan 14 – Sun Jan 17, 2027" and "in 22 days"."""
+    try:
+        s, e = date.fromisoformat(start), date.fromisoformat(end or start)
+    except ValueError:
+        return "dates not set", "dates not set"
+    label = f"{s:%a %b} {s.day} – {e:%a %b} {e.day}, {e.year}" if end else f"from {s:%a %b} {s.day}, {s.year}"
+    today = date.today()
+    if status == "upcoming":
+        left = (s - today).days
+        return label, "tomorrow" if left == 1 else f"in {left} days"
+    if status == "now":
+        return label, "starts today" if s == today else f"day {(today - s).days + 1} of {(e - s).days + 1}" if end else "under way"
+    ago = (today - e).days
+    return label, "ended yesterday" if ago == 1 else f"ended {ago} days ago"
+
+
 def _trip(raw: dict, focus: str) -> dict:
     start, end = raw.get("start") or "", raw.get("end") or ""
     today = date.today().isoformat()
@@ -38,7 +55,7 @@ def _trip(raw: dict, focus: str) -> dict:
     return {"id": raw.get("id") or "", "title": title, "city": known(raw.get("city")),
             "country": known(raw.get("country")), "destination": raw.get("destination") or "",
             "lat": raw.get("lat") or 0.0, "lon": raw.get("lon") or 0.0, "start": start, "end": end,
-            "dates": f"{start} – {end}" if start and end else start or "dates not set", "countdown": "",
+            "dates": _when(start, end, status)[0], "countdown": _when(start, end, status)[1],
             "status": status, "days_until": None, "focus": raw.get("id") == focus,
             "interests": raw.get("interests") or "", "notes": raw.get("notes") or [],
             "planned": bool(raw.get("itinerary")), "can_undo": False}
@@ -56,7 +73,7 @@ def _trips(data_dir: Path, uid: int) -> list[tuple[dict, dict]]:
 def answer(data_dir: Path, name: str, params: dict) -> Optional[dict]:
     """The saved version of an answer, or None when it needs a running NineS."""
     db = Path(data_dir) / "nines_companion.db"
-    if name not in ("overview", "map", "journal", "conversation", "trips", "trip") or not db.is_file():
+    if name not in ("overview", "map", "journal", "conversation", "trips", "trip", "lookback") or not db.is_file():
         return None
     try:
         data = _answer(Path(data_dir), db, name, params)
@@ -94,7 +111,10 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
         return {"entries": [entry_dict(e) for e in rows], "stops": [stop_dict(s) for s in stops][::-1], "days": 90}
     points = [vars(p) for p in _rows(db, "SELECT latitude, longitude, recorded_at FROM location_history "
                                          "WHERE user_id=? AND recorded_at>=? ORDER BY recorded_at", (uid, since))]
-    lines = thin_trail(points)
+    if name == "lookback":
+        written = _rows(db, "SELECT COUNT(*) AS n FROM travel_journal WHERE user_id=? AND created_at>=?", (uid, since))
+        return lookback(points, stops, written[0].n, int(params.get("days") or 90), time.time())
+    lines = thin_trail(without_jumps(points))
     if name == "map":
         return {"days": params.get("days") or 30, "lines": lines, "stops": [stop_dict(s) for s in stops],
                 "points": len(points), "miles": trail_miles(lines), "cities": visited(stops),

@@ -6,6 +6,8 @@ One step per line:  click Save | type hello | key Return | key Ctrl+K | wait 2 |
                     | shot name | page trips | click Save #2 (the second one) | into City and country (clicks a field by its placeholder) | scroll -5 | print
 `until` waits up to 40 s for a text. Stops with exit code 1 at the first step that can't be done, and prints Qt's complaints."""
 import argparse
+import faulthandler
+import os
 import sys
 import time
 from pathlib import Path
@@ -17,6 +19,9 @@ from PySide6.QtGui import QGuiApplication, QKeyEvent, QKeySequence, QMouseEvent,
 from PySide6.QtQml import QQmlExpression  # noqa: E402
 
 from desktop import app as desk  # noqa: E402
+
+# Pictures are taken while the map may be painting. Drawing on one thread keeps grabWindow from waiting on Python's lock.
+os.environ.setdefault("QSG_RENDER_LOOP", "basic")
 
 
 class Driver:
@@ -150,6 +155,7 @@ def main() -> int:
     parser.add_argument("--light", action="store_true")
     args = parser.parse_args()
     qInstallMessageHandler(desk._qt_message)
+    faulthandler.dump_traceback_later(100, exit=True)          # says where it hangs instead of hanging
     driver, bad = Driver(args.home, args.size, args.light), 0
     for line in Path(args.script).read_text(encoding="utf-8").splitlines():
         line = line.strip()

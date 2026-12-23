@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.2.0
+The saved trail was only a picture. Now it can be played back, and a new "Looking back" view in the Journal says where the time went.
+- Full notes: `docs/CHANGES_3.2.0.md`.
+
 ## 3.1.0
 - **Look:** cards over maps are real frosted glass (the map shows through, blurred), and the page goes out of focus behind dialogs and the command palette.
 - **Opening hours in plain words:** "Open until 7 PM", "Opens at 7 AM", "Closed, opens Monday 10 AM", in the time zone of the place. Anything unusual is shown as it is, never guessed.

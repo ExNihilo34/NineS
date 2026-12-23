@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.2.0 (see docs\CHANGES_3.2.0.md)
+==============================================================================
+The saved trail was only a picture. Now it can be played back, and a new
+  "Looking back" view in the Journal says where the time went.
+
+==============================================================================
 WHAT CHANGED IN 3.1.0 (see docs\CHANGES_3.1.0.md)
 ==============================================================================
 - Look: cards over maps are real frosted glass (the map shows through,

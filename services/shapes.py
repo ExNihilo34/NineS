@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from datetime import datetime, timedelta
 from typing import Any, Optional
 
 MAX_TRAIL_POINTS = 4000
@@ -28,6 +29,50 @@ def place_label(neighborhood: Any, city: Any, country: Any = "") -> str:
     if town and town != hood:
         parts.append(town)
     return ", ".join(parts) or known(country) or "Unnamed place"
+
+
+FLIGHT_MPH, FLIGHT_MILES = 160.0, 60.0
+IMPOSSIBLE_MPH = 900.0
+
+
+def _mph(a: dict, b: dict) -> float:
+    miles = meters(a["latitude"], a["longitude"], b["latitude"], b["longitude"]) / 1609.344
+    return miles / (max(60.0, b["recorded_at"] - a["recorded_at"]) / 3600) if miles > 3 else 0.0
+
+
+def without_jumps(points: list[dict]) -> list[dict]:
+    """The points without impossible ones: a phone that is an ocean away for a moment was not there. (Phones guess
+    their place from Wi-Fi names now and then.) A spot goes only when leaving it out makes the way possible, and only
+    when it lasted under two hours; anything else stays as it was recorded."""
+    out: list[dict] = []
+    skip_until = -1
+    for i, p in enumerate(points):
+        if i < skip_until:
+            continue
+        if out and _mph(out[-1], p) > IMPOSSIBLE_MPH:
+            # Is the new spot the false one? Then the trail soon goes on from where it was.
+            k = i + 1
+            while k < len(points) and points[k]["recorded_at"] - p["recorded_at"] < 7200 and _mph(out[-1], points[k]) > IMPOSSIBLE_MPH:
+                k += 1
+            if k < len(points) and points[k]["recorded_at"] - p["recorded_at"] < 7200:
+                skip_until = k
+                continue
+            # Or was the spot before it false? Then the way from the one before that is possible.
+            b = len(out) - 1
+            while b >= 0 and out[-1]["recorded_at"] - out[b]["recorded_at"] < 7200 and _mph(out[b], p) > IMPOSSIBLE_MPH:
+                b -= 1
+            if b >= 0 and out[-1]["recorded_at"] - out[b + 1]["recorded_at"] < 7200 and _mph(out[b], p) <= IMPOSSIBLE_MPH:
+                del out[b + 1:]
+        out.append(p)
+    return out
+
+
+def clock_there(ts: float, lon: float) -> datetime:
+    """The time of day where the point was: this computer's clock near home, else the hour its longitude says."""
+    here = datetime.fromtimestamp(ts)
+    home = datetime.fromtimestamp(ts).astimezone().utcoffset() or timedelta()
+    there = timedelta(hours=round(lon / 15))
+    return here if abs(there - home) <= timedelta(hours=1.5) else here - home + there
 
 
 def thin_trail(points: list[dict], min_m: float = 25.0, limit: int = MAX_TRAIL_POINTS) -> list[list[list[float]]]:
@@ -89,6 +134,55 @@ def visited(stops: list[Any]) -> list[dict]:
         row["minutes"] += round(max(0.0, (s.last_seen_at - s.arrived_at) / 60))
         row["first"], row["last"] = min(row["first"], s.arrived_at), max(row["last"], s.last_seen_at)
     return sorted(by.values(), key=lambda r: -r["last"])
+
+
+def lookback(points: list[dict], stops: list[Any], notes: int, days: int, now: float) -> dict:
+    """Where the time went: miles on the ground per day and per hour, miles flown, the addresses with the most time,
+    and a few records. All of it is counted from saved points and stops, on the clock of the place."""
+    clean = without_jumps(points)
+    lines = thin_trail(clean, limit=10 ** 9)
+    # Flights get their own number: one of them would dwarf every walk. The phone is off for hours up there, so they
+    # are counted between saved points, not along the drawn trail (which breaks at long gaps).
+    hops = [(meters(a["latitude"], a["longitude"], b["latitude"], b["longitude"]) / 1609.344, _mph(a, b)) for a, b in zip(clean, clean[1:])]
+    flown = sum(miles for miles, mph in hops if miles > FLIGHT_MILES and mph > FLIGHT_MPH)
+    per_day: dict[str, float] = {}
+    per_hour = [0.0] * 24
+    for line in lines:
+        for a, b in zip(line, line[1:]):
+            miles, at = meters(a[0], a[1], b[0], b[1]) / 1609.344, clock_there(b[2], b[1])
+            if miles > FLIGHT_MILES and miles / max(1e-6, (b[2] - a[2]) / 3600) > FLIGHT_MPH:
+                continue
+            per_day[f"{at:%Y-%m-%d}"] = per_day.get(f"{at:%Y-%m-%d}", 0.0) + miles
+            per_hour[at.hour] += miles
+    seen = {f"{clock_there(p['recorded_at'], p['longitude']):%Y-%m-%d}" for p in points}
+    by: dict[str, dict] = {}
+    for s in stops:
+        row = stop_dict(s)
+        name = row["address"].split(",")[0] or row["place"]
+        spot = by.setdefault(f"{name}|{row['city']}", {"name": name, "place": row["place"], "minutes": 0, "visits": 0,
+                                                       "lat": row["lat"], "lon": row["lon"], "id": row["id"], "last": 0})
+        spot["minutes"] += row["minutes"]
+        spot["visits"] += 1
+        if row["left"] > spot["last"]:
+            spot["last"], spot["id"] = row["left"], row["id"]
+    top = sorted(by.values(), key=lambda r: -r["minutes"])
+    far = None
+    if len(top) > 1:
+        base = top[0]
+        spot = max(top[1:], key=lambda r: meters(base["lat"], base["lon"], r["lat"], r["lon"]))
+        far = {**spot, "miles": round(meters(base["lat"], base["lon"], spot["lat"], spot["lon"]) / 1609.344, 1), "from": base["name"]}
+    best = max(per_day.items(), key=lambda kv: kv[1], default=None)
+    today = datetime.fromtimestamp(now).date()
+    first = min(seen, default="")
+    span = min(days, (today - datetime.fromisoformat(first).date()).days + 1) if first else 0
+    calendar = [f"{today - timedelta(days=i):%Y-%m-%d}" for i in range(min(371, days) - 1, -1, -1)]
+    return {"days": days, "first": first, "span": span, "tracked": len(seen), "miles": round(sum(per_day.values()), 1),
+            "flown": round(flown),
+            "stops": len(stops), "notes": notes, "cities": len({(r["city"], r["country"]) for r in visited(stops)}),
+            "countries": len({r["country"] for r in visited(stops) if r["country"]}),
+            "calendar": [{"d": d, "miles": round(per_day.get(d, 0.0), 1), "seen": d in seen} for d in calendar],
+            "hours": [round(x, 1) for x in per_hour], "top": top[:6],
+            "best": {"d": best[0], "miles": round(best[1], 1)} if best and best[1] >= 0.1 else None, "far": far}
 
 
 # NineS writes some requests itself (/phrase, /nearby, /prep) and they are remembered like chat. On screen they read as

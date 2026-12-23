@@ -21,8 +21,8 @@ Item {
         Api.call(action, params, d => { done(); results = Object.assign({}, results, { [slot]: d }); if (then) then(d) }, m => { done(); app.toast(m, "bad") })
     }
     function convert() { if (Api.on && +amount.text > 0) run("money", "convert", { amount: +amount.text, from: from.text, to: to.text }) }
-    Connections { target: page.app; function onOverviewChanged() { if (page.home && !from.text) { from.text = page.home.currency_code === "USD" ? "EUR" : page.home.currency_code; if (page.tool === "money") page.convert() } } }
-    Component.onCompleted: { if (home) from.text = home.currency_code === "USD" ? "EUR" : home.currency_code; shown() }
+    Connections { target: page.app; function onOverviewChanged() { if (page.home && page.home.currency_code && !from.text) { from.text = page.home.currency_code === "USD" ? "EUR" : page.home.currency_code; if (page.tool === "money") page.convert() } } }
+    Component.onCompleted: { if (home && home.currency_code) from.text = home.currency_code === "USD" ? "EUR" : home.currency_code; shown() }
 
     component Answer: Card {
         property string slot
@@ -77,7 +77,7 @@ Item {
                     Repeater { model: [5, 20, 50, 100]; Rectangle { required property int modelData; Layout.fillWidth: true; height: 62; radius: 13; color: Theme.inset; border.color: Theme.line; ColumnLayout { anchors.centerIn: parent; spacing: 0; Txt { text: modelData + " " + (page.results.money ? page.results.money.to : ""); soft: true; font.pixelSize: 12; Layout.alignment: Qt.AlignHCenter } Txt { text: page.results.money && page.results.money.rate ? "≈ " + Fmt.money(modelData / page.results.money.rate, modelData / page.results.money.rate > 100 ? 0 : 2) + " " + page.results.money.from : ""; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter } } } }
                 }
             }
-            Card { visible: page.tool === "money" && !!page.home && !!page.home.tipping_norm; Layout.fillWidth: true; Heading { icon: "\uE946"; title: "Paying where you are" } Txt { text: page.home ? page.home.tipping_norm : ""; color: Theme.text2; Layout.fillWidth: true } Txt { text: page.home ? page.home.payment_norm : ""; color: Theme.text2; Layout.fillWidth: true } }
+            Card { visible: page.tool === "money" && !!page.home && !!page.home.tipping_norm; Layout.fillWidth: true; Heading { icon: "\uE946"; title: "Paying where you are" } Txt { text: page.home && page.home.tipping_norm || ""; color: Theme.text2; Layout.fillWidth: true } Txt { text: page.home && page.home.payment_norm || ""; color: Theme.text2; Layout.fillWidth: true } }
 
             // phrase
             Card {

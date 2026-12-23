@@ -104,3 +104,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: "Open until 7 PM"; calendars that open where they should.
 - Tests: 758 passed.
 
+## 3.2.0 (2026-12-23)
+- Looking back, trail playback, false GPS jumps removed, better offline trips.
+- Tests: 771 passed.
+

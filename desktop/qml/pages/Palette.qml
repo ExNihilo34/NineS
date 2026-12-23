@@ -21,6 +21,8 @@ Popup {
         { label: "Brief me on where I am", hint: "A fresh neighborhood report", glyph: "\uE7C3", run: () => app.open("today", { brief: true }) },
         { label: "Check in somewhere", hint: "Tell NineS where you are", glyph: "\uE707", run: () => app.open("today", { checkin: true }) },
         { label: "Write in the journal", hint: "A note, a review, a memory", glyph: "\uE70F", run: () => app.open("journal", { write: true }) },
+        { label: "Looking back", hint: "Miles, places and records", glyph: "\uE81C", run: () => app.open("journal", { show: "look" }) },
+        { label: "Play my trail", hint: "Watch your days on the map", glyph: "\uE768", run: () => app.open("map", { play: true }) },
         { label: "New trip", hint: "Save a trip and plan it later", glyph: "\uE709", run: () => app.open("trips", { add: true }) },
         { label: "Convert money", hint: "At today's rate", glyph: "\uE8C7", run: () => app.open("toolkit", "money") },
         { label: "Say it in the local language", hint: "Phrase, pronunciation and sound", glyph: "\uE775", run: () => app.open("toolkit", "phrase") },
