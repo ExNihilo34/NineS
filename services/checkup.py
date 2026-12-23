@@ -8,6 +8,7 @@ Levels: "ok" (green), "watch" (amber: works, but something deserves a look), "pr
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -109,7 +110,9 @@ def build(facts: dict[str, Any], public: bool = False) -> Checkup:
     phone = facts.get("phone")
     if isinstance(phone, dict) and not public:
         age = phone.get("age_s")
-        who = f" from {phone['device']}" if phone.get("device") else ""
+        device = str(phone.get("device") or "")
+        # Some apps send a serial number instead of a name; that tells a person nothing.
+        who = f" from {device}" if device and not re.fullmatch(r"[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", device) else ""
         if age is None:
             lines.append(Line(WATCH, "Phone", "no location received yet. `/tracker` shows how to connect it"))
         elif age > PHONE_QUIET_HOURS * 3600:

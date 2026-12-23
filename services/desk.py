@@ -1,0 +1,961 @@
+"""The desk link (3.0.0): how the native desktop program talks to the running NineS.
+
+Two halves live here:
+
+  * `Desk`      what the desktop can ask for, one small method per action. Answers are plain data (numbers,
+                dates, names, text), never ready-made chat messages, so the desktop can draw them properly.
+  * `DeskLink`  a second, tiny web server that carries those actions.
+
+The link is deliberately NOT part of web/server.py. That server is reachable from the internet (the phone needs
+it); this one listens on 127.0.0.1 only, on its own port, and answers nobody without the key that NineS writes
+to `data/desk_link.json` at every start. It refuses requests that come from a web page (an Origin header) or
+that were addressed to any other host name, so a web site open in a browser on this PC cannot use it either.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import hmac
+import json
+import logging
+import os
+import secrets
+import socket
+import time
+from dataclasses import asdict
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any, Awaitable, Callable, Optional
+
+import uvicorn
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from services import checkup, live_config, metrics
+from services import trip as trips
+from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
+from services.shapes import entry_dict, known, place_label, stop_dict, thin_trail, trail_miles, visited
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_PORT = 8767
+LINK_FILE = "desk_link.json"
+MAX_BODY = 24 * 1024 * 1024            # photos are sent inside the request
+MAX_IMAGES = 4
+IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+
+
+class DeskError(Exception):
+    """A plain-word reason the desktop shows as it is."""
+
+
+ACTIONS: dict[str, Callable[..., Awaitable[Any]]] = {}
+
+
+def action(name: str) -> Callable[[Callable[..., Awaitable[Any]]], Callable[..., Awaitable[Any]]]:
+    def keep(fn: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+        ACTIONS[name] = fn
+        return fn
+    return keep
+
+
+# --- small helpers ------------------------------------------------------------------------------------
+def _text(params: dict, key: str, limit: int = 500, need: str = "") -> str:
+    value = " ".join(str(params.get(key) or "").split())[:limit]
+    if need and not value:
+        raise DeskError(need)
+    return value
+
+
+def _long_text(params: dict, key: str, limit: int, need: str = "") -> str:
+    value = str(params.get(key) or "").strip()[:limit]
+    if need and not value:
+        raise DeskError(need)
+    return value
+
+
+def _int(params: dict, key: str, default: int, lo: int, hi: int) -> int:
+    try:
+        value = int(float(params.get(key, default)))
+    except (TypeError, ValueError, OverflowError):
+        value = default
+    return max(lo, min(hi, value))
+
+
+def nearby_dict(p: Any) -> dict:
+    return {"name": p.name, "category": p.category, "miles": round(p.distance_miles, 2), "walk": p.walk_minutes,
+            "address": p.address or "", "rating": p.rating or 0, "ratings": p.user_ratings_total or 0,
+            "open": p.open_now, "price": p.price_level or "", "hours": p.hours or "", "lat": p.latitude,
+            "lon": p.longitude, "maps": p.maps_url, "directions": p.directions_url,
+            "wheelchair": p.wheelchair, "dogs": p.dogs_allowed}
+
+
+# --- the actions --------------------------------------------------------------------------------------
+class Desk:
+    def __init__(self, *, cfg: Any, storage: Any, agent: Any, location: Any, weather: Any, updates: Any = None,
+                 proposals: Any = None, bot: Any = None, status_report: Any = None, version: str = "",
+                 notes: Optional[dict] = None, restart: Optional[Callable[[], None]] = None) -> None:
+        self.cfg, self.storage, self.agent = cfg, storage, agent
+        self.location, self.weather = location, weather
+        self.updates, self.proposals, self.bot = updates, proposals, bot
+        self.status_report, self.version, self.notes = status_report, version, notes or {}
+        self.restart = restart
+        self.started_at = time.time()
+        self._forecasts: dict[tuple, tuple[float, Any]] = {}
+        self._briefing_file = Path(cfg.db_path).parent / "desk_briefing.json"
+
+    @property
+    def uid(self) -> int:
+        uid = self.cfg.discord_default_user_id
+        if not uid:
+            raise DeskError("NineS doesn't know whose companion it is: DISCORD_DEFAULT_USER_ID is not set.")
+        return int(uid)
+
+    async def handle(self, name: str, params: dict) -> dict:
+        fn = ACTIONS.get(name)
+        if fn is None:
+            return {"ok": False, "error": "This NineS doesn't know that request. Its two halves may be different "
+                                          "versions: restart NineS and open the program again."}
+        started = time.time()
+        try:
+            data = await fn(self, params)
+            metrics.count("desk", name)
+            return {"ok": True, "data": data, "took": round(time.time() - started, 2)}
+        except DeskError as exc:
+            return {"ok": False, "error": str(exc)}
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Desk action %s failed", name)
+            metrics.count("failed", f"desk {name}")
+            return {"ok": False, "error": "Something went wrong inside NineS. The details are in its log. "
+                                          "Trying again often helps."}
+
+    # - where, weather, money -
+    async def _state(self) -> Any:
+        return await self.storage.get_user_state(self.uid)
+
+    @staticmethod
+    def _has_fix(state: Any) -> bool:
+        return bool(state and (state.latitude or state.longitude))
+
+    async def _need_fix(self) -> Any:
+        state = await self._state()
+        if not self._has_fix(state):
+            raise DeskError("I don't know where you are yet. Check in with a place name, or connect your phone "
+                            "under Settings.")
+        return state
+
+    async def _weather(self, lat: float, lon: float, days: int = 6) -> dict:
+        """Now and the coming days; {} when the weather service is quiet. The forecast is kept 30 minutes."""
+        key = (round(lat, 2), round(lon, 2), days)
+        hit = self._forecasts.get(key)
+
+        async def forecast() -> Any:
+            if hit and time.time() - hit[0] < 1800:
+                return hit[1]
+            today = date.today()
+            got = await self.weather.get_daily_forecast(lat, lon, today, today + timedelta(days=days - 1))
+            if got:
+                if len(self._forecasts) > 100:
+                    self._forecasts.clear()
+                self._forecasts[key] = (time.time(), got)
+            return got or (hit[1] if hit else None)
+        now, daily = await asyncio.gather(self.weather.get_local_weather(lat, lon), forecast(),
+                                          return_exceptions=True)
+        out: dict = {}
+        if now and not isinstance(now, BaseException):
+            out["now"] = asdict(now)
+        if isinstance(daily, list):
+            out["days"] = daily
+        return out
+
+    async def _country(self, code: str) -> dict:
+        try:
+            ctx = await self.weather.get_country_context(code or "US")
+            return asdict(ctx)
+        except Exception:
+            logger.warning("Desk: country facts unavailable")
+            return {}
+
+    def _saved_briefing(self) -> Optional[dict]:
+        try:
+            got = json.loads(self._briefing_file.read_text(encoding="utf-8"))
+            return got if isinstance(got, dict) and got.get("text") else None
+        except (OSError, ValueError):
+            return None
+
+    def _keep_briefing(self, place: str, text: str) -> dict:
+        kept = {"place": place, "text": text, "at": time.time()}
+        try:
+            tmp = self._briefing_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(kept, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(self._briefing_file)
+        except OSError:
+            logger.warning("Desk: the briefing could not be kept")
+        return kept
+
+    async def _check(self) -> dict:
+        if self.bot is not None:
+            facts = await self.bot.health_facts()
+        else:
+            facts = {"version": self.version, "uptime_s": time.time() - self.started_at}
+            if self.status_report is not None:
+                report = await self.status_report()
+                facts.update({k: report[k] for k in ("discord", "ai", "updates", "last_backup") if k in report})
+            point = await self.storage.last_point_info(self.uid)
+            facts["phone"] = ({"age_s": time.time() - float(point["recorded_at"]), "device": point.get("device"),
+                               "source": point.get("source")} if point else {"age_s": None})
+            facts["budget"] = await asyncio.to_thread(self.agent.chat_budget.snapshot)
+        built = checkup.build(facts)
+        names = {checkup.PROBLEM: "problem", checkup.WATCH: "watch"}
+        return {"title": checkup.TITLES[built.level], "level": names.get(built.level, "ok"),
+                "lines": [{"level": names.get(x.level, "ok"), "name": x.label, "text": x.text} for x in built.lines]}
+
+    @action("ping")
+    async def ping(self, params: dict) -> dict:
+        return {"version": self.version, "up": time.time() - self.started_at}
+
+    @action("overview")
+    async def overview(self, params: dict) -> dict:
+        state = await self._state()
+        midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        out: dict = {"version": self.version, "owner": getattr(self.cfg, "owner_name", "") or "", "place": None,
+                     "weather": {}, "money": {}, "hotel": None, "proactive": True}
+        jobs: dict[str, Any] = {"check": self._check(),
+                                "stops": self.storage.get_stops_since(self.uid, midnight),
+                                "trail": self.storage.get_history_since(self.uid, midnight),
+                                "entries": self._latest_entries(1)}
+        if state is not None:
+            out["proactive"] = bool(state.proactive_enabled)
+            if state.hotel_name:
+                out["hotel"] = {"name": state.hotel_name, "address": state.hotel_address or "",
+                                "lat": state.hotel_lat, "lon": state.hotel_lon}
+        if self._has_fix(state):
+            out["place"] = {"name": place_label(state.neighborhood, state.city, state.country),
+                            "neighborhood": known(state.neighborhood), "city": known(state.city),
+                            "country": known(state.country), "code": state.country_code or "",
+                            "address": state.formatted_address or "", "lat": state.latitude, "lon": state.longitude,
+                            "accuracy": state.accuracy_m, "updated": state.updated_at,
+                            "since": state.dwell_started_at}
+            jobs["weather"] = self._weather(state.latitude, state.longitude)
+            jobs["money"] = self._country(state.country_code)
+        done = dict(zip(jobs, await asyncio.gather(*jobs.values(), return_exceptions=True)))
+        for key, value in done.items():
+            if isinstance(value, BaseException):
+                logger.warning("Desk overview: %s is missing (%s)", key, type(value).__name__)
+                done[key] = None
+        out["weather"], out["money"] = done.get("weather") or {}, done.get("money") or {}
+        out["check"] = done["check"] or {"title": "NineS is running", "level": "watch", "lines": []}
+        out["stops"] = [stop_dict(s) for s in done["stops"] or []]
+        out["miles_today"] = trail_miles(thin_trail(done["trail"] or []))
+        out["pings_today"] = len(done["trail"] or [])
+        out["journal"] = (done["entries"] or [None])[0]
+        focus = trips.get_trip(self.uid)
+        out["trip"] = self._trip_row(focus, focus) if focus else None
+        out["briefing"] = self._saved_briefing()
+        return out
+
+    async def _latest_entries(self, count: int, days: int = 3650) -> list[dict]:
+        rows = await self.storage.get_journal_entries(self.uid, since_ts=time.time() - days * 86400, limit=2000)
+        return [entry_dict(e) for e in rows[::-1][:count]]
+
+    @action("checkin")
+    async def checkin(self, params: dict) -> dict:
+        where = _text(params, "place", 200, "Type a place, an address or a landmark.")
+        geo = await self.location.geocode(where)
+        if not geo:
+            raise DeskError(f"I couldn't find “{where}” on the map. Try adding the city or country.")
+        await self.storage.upsert_location(
+            user_id=self.uid, latitude=geo.latitude, longitude=geo.longitude, neighborhood=geo.neighborhood,
+            city=geo.city, region=geo.region, country=geo.country, country_code=geo.country_code,
+            formatted_address=geo.formatted_address, source="desktop_checkin",
+            dwell_minutes_threshold=self.cfg.dwell_minutes, dwell_radius_meters=self.cfg.dwell_radius_meters)
+        return {"place": place_label(geo.neighborhood, geo.city, geo.country), "lat": geo.latitude,
+                "lon": geo.longitude}
+
+    @action("briefing")
+    async def briefing(self, params: dict) -> dict:
+        where = _text(params, "place", 200)
+        if where:
+            focus = await self._find(where)
+            return {"place": focus.label, "text": await self.agent.generate_place_briefing(self.uid, focus),
+                    "at": time.time()}
+        state = await self._need_fix()
+        text = await self.agent.generate_proactive_neighborhood_briefing(self.uid)
+        await self.storage.mark_proactive_notified(self.uid, state.latitude, state.longitude, state.neighborhood,
+                                                   state.city)
+        return self._keep_briefing(place_label(state.neighborhood, state.city, state.country), text)
+
+    async def _find(self, where: str) -> Any:
+        state = await self._state()
+        near = (state.latitude, state.longitude) if self._has_fix(state) else None
+        focus = await self.agent.places.resolve(where, near=near)
+        if focus is None:
+            raise DeskError(f"I couldn't find “{where}” on the map. Try adding the city or country.")
+        return focus
+
+    # - talking -
+    @action("ask")
+    async def ask(self, params: dict) -> dict:
+        text = _long_text(params, "text", 6000)
+        images: list[tuple[bytes, str]] = []
+        for item in (params.get("images") or [])[:MAX_IMAGES]:
+            kind = str((item or {}).get("type") or "")
+            if kind not in IMAGE_TYPES:
+                raise DeskError("I can look at JPEG, PNG, WebP and GIF pictures.")
+            try:
+                images.append((base64.b64decode(item.get("data") or "", validate=True), kind))
+            except ValueError:
+                raise DeskError("That picture could not be read.") from None
+        if not text and not images:
+            raise DeskError("Type a question first.")
+        started = time.time()
+        reply = await self.agent.ask(self.uid, text or "What is this, and what should I know about it?",
+                                     images=images or None)
+        metrics.timed("chats", time.time() - started)
+        return {"text": reply, "at": time.time()}
+
+    @action("conversation")
+    async def conversation(self, params: dict) -> dict:
+        turns = await self.storage.get_conversation_turns(self.uid, limit=_int(params, "limit", 60, 1, 200))
+        info = await self.agent.memory.describe(self.uid)
+        return {"turns": [{"role": t["role"], "text": t["content"], "at": t["created_at"]} for t in turns],
+                "summary": info.get("summary") or ""}
+
+    @action("forget")
+    async def forget(self, params: dict) -> dict:
+        await self.agent.clear_history(self.uid)
+        return {}
+
+    # - places -
+    @action("categories")
+    async def categories(self, params: dict) -> list:
+        return [{"key": c.key, "label": c.label} for c in CATEGORIES]
+
+    @action("nearby")
+    async def nearby(self, params: dict) -> dict:
+        """The verified places themselves, straight from the map services: no AI, so it is quick and free."""
+        what = _text(params, "what", 80, "What are you looking for?")
+        where = _text(params, "place", 200)
+        filters = parse_filters(what)
+        if params.get("open_now"):
+            filters.open_now = True
+        found = match_category(what)
+        category = found.key if found else what
+        limit = _int(params, "limit", 12, 3, 20)
+        radius = int(float(live_config.get_setting("search_radius_miles", 0.75)) * 1609.344)
+        if params.get("miles"):
+            radius = int(max(0.1, min(5.0, float(params["miles"]))) * 1609.344)
+        if where:
+            from services.places import search_places
+            focus = await self._find(where)
+            rows = await search_places(self.location, focus, [category], limit, filters)
+            center, label = (focus.lat, focus.lon), focus.label
+        else:
+            state = await self._need_fix()
+            try:
+                rows = await self.location.find_nearby_places(state.latitude, state.longitude, category=category,
+                                                              radius_m=radius, limit=limit, filters=filters)
+            except RuntimeError as exc:
+                logger.warning("Desk: place search failed (%s)", exc)
+                raise DeskError("The map services are busy right now. Try again in a minute.") from None
+            center, label = (state.latitude, state.longitude), place_label(state.neighborhood, state.city)
+        return {"what": found.label if found else what, "where": label, "lat": center[0], "lon": center[1],
+                "places": [nearby_dict(p) for p in rows], "elsewhere": bool(where)}
+
+    @action("nearby_advice")
+    async def nearby_advice(self, params: dict) -> dict:
+        what = _text(params, "what", 80, "What are you looking for?")
+        where = _text(params, "place", 200)
+        if where:
+            text = await self.agent.ask(
+                self.uid, f"The user is looking for **{what}** in or near **{where}**, which is NOT where their phone "
+                "is. Recommend the best options from the verified places list for that place, with clickable Google "
+                "Maps links and one line on why each is worth it.", include_nearby_category=what, place=where)
+        else:
+            state = await self._need_fix()
+            text = await self.agent.ask(
+                self.uid, f"The user is looking for **{what}** near their current phone GPS location "
+                f"({state.neighborhood}, {state.city}). Recommend the best options from the verified nearby places "
+                "list, include walking distance in miles/minutes, clickable Google Maps links, and any "
+                "American-specific payment/tipping/ordering tips.", include_nearby_category=what)
+        return {"text": text, "at": time.time()}
+
+    @action("map")
+    async def map(self, params: dict) -> dict:
+        days = _int(params, "days", 30, 1, 3650)
+        since = time.time() - days * 86400
+        history, stops, state = await asyncio.gather(
+            self.storage.get_history_since(self.uid, since), self.storage.get_stops_since(self.uid, since),
+            self._state())
+        lines = await asyncio.to_thread(thin_trail, history)
+        return {"days": days, "lines": lines, "stops": [stop_dict(s) for s in stops], "points": len(history),
+                "miles": trail_miles(lines), "cities": visited(stops),
+                "here": ([state.latitude, state.longitude] if self._has_fix(state) else None),
+                "hotel": ([state.hotel_lat, state.hotel_lon] if state and state.hotel_lat else None)}
+
+    # - trips -
+    def _trip_row(self, t: Any, focus: Any) -> dict:
+        return {"id": t.id, "title": t.title(), "city": known(t.city), "country": known(t.country),
+                "destination": t.destination, "lat": t.lat, "lon": t.lon, "start": t.start or "", "end": t.end or "",
+                "dates": t.date_label(), "countdown": t.countdown(), "status": t.status(),
+                "days_until": t.days_until(), "focus": bool(focus is not None and focus.id == t.id),
+                "interests": t.interests, "notes": t.notes, "planned": bool(t.itinerary.strip()),
+                "can_undo": bool(t.previous_itinerary)}
+
+    def _need_trip(self, params: dict) -> Any:
+        wanted = str(params.get("id") or "")
+        found = next((t for t in trips.list_trips(self.uid) if t.id == wanted), None)
+        if found is None:
+            raise DeskError("That trip isn't saved any more.")
+        return found
+
+    @action("trips")
+    async def trips(self, params: dict) -> dict:
+        focus = trips.get_trip(self.uid)
+        return {"trips": [self._trip_row(t, focus) for t in trips.list_trips(self.uid, include_past=True)]}
+
+    @action("trip")
+    async def trip(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        row = self._trip_row(t, trips.get_trip(self.uid))
+        try:
+            row["days"] = [{"date": d.isoformat(), "label": f"{d:%a %b} {d.day}", "text": text}
+                           for d, text in trips.itinerary_days(t)]
+        except Exception:
+            logger.warning("Desk: the day-by-day plan could not be cut into days")
+            row["days"] = []
+        row["itinerary"] = t.itinerary
+        row["places"] = [{"name": str(p.get("name") or ""), "lat": p.get("lat") or p.get("latitude") or 0.0,
+                          "lon": p.get("lon") or p.get("longitude") or 0.0, "maps": p.get("maps_url") or ""}
+                         for p in t.places]
+        row["money"] = await self._country(t.country_code) if t.country_code else {}
+        s, e = t.start_date, t.end_date
+        row["forecast"] = None
+        if s and (t.lat or t.lon):
+            row["forecast"] = await self.weather.get_daily_forecast(t.lat, t.lon, s, e or s)
+        return row
+
+    @staticmethod
+    def _dates(params: dict) -> tuple[Optional[date], Optional[date]]:
+        first, last = _text(params, "start", 40), _text(params, "end", 40)
+        s, e = trips.parse_date(first) if first else None, trips.parse_date(last) if last else None
+        if (first and s is None) or (last and e is None):
+            raise DeskError("I couldn't read those dates. Pick them from the calendar, or type them like 3/14.")
+        if e and not s:
+            raise DeskError("A trip with a last day needs a first day too.")
+        if s and e and (e < s or (e - s).days >= trips.MAX_TRIP_DAYS):
+            raise DeskError(f"The trip has to end after it starts and last at most {trips.MAX_TRIP_DAYS} days.")
+        return s, e
+
+    @action("trip_add")
+    async def trip_add(self, params: dict) -> dict:
+        where = _text(params, "destination", 120, "Where is the trip going?")
+        s, e = self._dates(params)
+        planner = self.agent.trips
+        planner.last_saved.pop(self.uid, None)
+        text = await planner.plan(self.uid, where, s, e, _text(params, "interests", 300) or None,
+                                  f"Save a trip to {where}.", build=False)
+        saved = planner.last_saved.get(self.uid)
+        if not saved:
+            raise DeskError(text.replace("*", "").replace("❌", "").strip())
+        note = _text(params, "note", 300)
+        if note:
+            trips.add_note(self.uid, saved, note)
+        return {"id": saved}
+
+    @action("trip_edit")
+    async def trip_edit(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        changes: dict[str, Any] = {}
+        where = _text(params, "destination", 120)
+        if where and where.lower() not in (t.destination.lower(), t.city.lower(), t.title().lower()):
+            geo = await self.location.geocode(where)
+            if geo is None:
+                raise DeskError(f"I couldn't find “{where}” on the map. Nothing was changed.")
+            changes.update(destination=where, city=geo.city, country=geo.country, country_code=geo.country_code,
+                           lat=geo.latitude, lon=geo.longitude, searched=[], places=[])
+        if "start" in params or "end" in params:
+            s, e = self._dates(params)
+            new = (s.isoformat() if s else None, e.isoformat() if e else None)
+            if new != (t.start, t.end):
+                changes.update(start=new[0], end=new[1])
+        if "interests" in params:
+            changes["interests"] = _text(params, "interests", 300)
+        if not changes:
+            return {"id": t.id, "stale_plan": False}
+        if trips.update_trip(self.uid, t.id, select=True, **changes) is None:
+            raise DeskError("That change could not be saved. Try again in a moment.")
+        return {"id": t.id, "stale_plan": bool(t.itinerary and ({"start", "end", "city"} & set(changes)))}
+
+    @action("trip_plan")
+    async def trip_plan(self, params: dict) -> dict:
+        """Write the day-by-day plan, or change it. Takes about a minute."""
+        t = self._need_trip(params)
+        request = _text(params, "request", 500)
+        before = t.itinerary
+        text = await self.agent.trips.plan(self.uid, None, None, None, None,
+                                           request or f"Plan my trip to {t.destination}.",
+                                           revise=bool(request and t.itinerary), trip_id=t.id)
+        now = trips.find_trip(self.uid, t.id)
+        changed = bool(now and now.itinerary and now.itinerary != before)
+        return {"id": t.id, "changed": changed, "message": "" if changed else text}
+
+    @action("trip_undo")
+    async def trip_undo(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        if trips.restore_itinerary(self.uid, t.id) is None:
+            raise DeskError("There is no earlier plan to go back to.")
+        return {"id": t.id}
+
+    @action("trip_note")
+    async def trip_note(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        if trips.add_note(self.uid, t.id, _text(params, "text", 300, "The note is empty.")) is None:
+            raise DeskError("That note could not be saved.")
+        return {"id": t.id}
+
+    @action("trip_note_remove")
+    async def trip_note_remove(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        text = str(params.get("text") or "")
+        if text not in t.notes:
+            raise DeskError("That note is already gone.")
+        notes = list(t.notes)
+        notes.remove(text)
+        trips.update_trip(self.uid, t.id, notes=notes)
+        return {"id": t.id}
+
+    @action("trip_use")
+    async def trip_use(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        trips.select_trip(self.uid, t.id)
+        return {"id": t.id}
+
+    @action("trip_remove")
+    async def trip_remove(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        trips.remove_trip(self.uid, t.id)
+        return {"title": t.title()}
+
+    @action("trip_restore")
+    async def trip_restore(self, params: dict) -> dict:
+        back = trips.restore_trip(self.uid)
+        if back is None:
+            raise DeskError("There is no removed trip to bring back.")
+        return {"id": back.id, "title": back.title()}
+
+    # - journal -
+    @action("journal")
+    async def journal(self, params: dict) -> dict:
+        days = _int(params, "days", 90, 1, 3650)
+        stops = await self.storage.get_stops_since(self.uid, time.time() - days * 86400)
+        return {"entries": await self._latest_entries(500, days), "stops": [stop_dict(s) for s in stops][::-1],
+                "days": days}
+
+    @action("journal_add")
+    async def journal_add(self, params: dict) -> dict:
+        note = _long_text(params, "note", 4000, "Write something first.")
+        rating = _int(params, "rating", 0, 0, 5) or None
+        extra: dict[str, Any] = {}
+        where, when = _text(params, "place", 200), _text(params, "when", 40)
+        focus = None
+        if where:
+            focus = extra["place"] = await self._find(where)
+        if when:
+            day = trips.parse_date(when)
+            if day is None or day > date.today():
+                raise DeskError("I couldn't read that day, or it lies in the future.")
+            if day != date.today():
+                extra["when"] = await self._noon(day, focus)
+        entry = await self.agent.log_user_moment(user_id=self.uid, note=note, rating=rating, entry_type="note", **extra)
+        return entry_dict(entry)
+
+    async def _noon(self, day: date, focus: Any) -> float:
+        """Noon there, never later than now, so a note for a day shows up on that day."""
+        from zoneinfo import ZoneInfo
+        spot = (focus.lat, focus.lon) if focus is not None else await self.agent._phone_position(self.uid)
+        zone = None
+        if spot:
+            try:
+                snap = await self.weather.get_local_weather(spot[0], spot[1])
+                zone = ZoneInfo(snap.timezone) if snap and snap.timezone else None
+            except Exception:
+                zone = None
+        return min(datetime(day.year, day.month, day.day, 12, tzinfo=zone).timestamp(), time.time())
+
+    @action("digest")
+    async def digest(self, params: dict) -> dict:
+        if self.updates is None:
+            raise DeskError("Digests need an AI model, and none is set up.")
+        where = _text(params, "place", 200)
+        if where:
+            days = _int(params, "days", 0, 0, 14) or None
+            return {"text": await self.updates.place_digest(self.uid, await self._find(where), days=days)}
+        days = _int(params, "days", 1, 1, 14)
+        now = time.time()
+        text = await self.updates.build_digest(self.uid, now - days * 86400, now, kind="day" if days == 1 else "trip")
+        if not text:
+            raise DeskError("Nothing to write about: no stops, notes or movement in that time.")
+        return {"text": text}
+
+    @action("story")
+    async def story(self, params: dict) -> dict:
+        return {"text": await self.agent.generate_journal_story(self.uid, days=_int(params, "days", 7, 1, 90))}
+
+    @action("recap")
+    async def recap(self, params: dict) -> dict:
+        return {"text": await self.agent.generate_trip_journal_recap(self.uid, hours=_int(params, "hours", 18, 1, 168))}
+
+    @action("export")
+    async def export(self, params: dict) -> dict:
+        md, html, stem = await self.agent.export_travel_journal_files(self.uid, days=_int(params, "days", 30, 1, 3650))
+        return {"files": [{"name": f"{stem}.html", "text": html}, {"name": f"{stem}.md", "text": md}]}
+
+    # - the traveler's toolkit -
+    @action("convert")
+    async def convert(self, params: dict) -> dict:
+        state = await self._state()
+        ctx = await self._country(state.country_code if state and state.country_code else "US")
+        source = (_text(params, "from", 3) or ctx.get("currency_code") or "USD").upper()
+        target = (_text(params, "to", 3) or "USD").upper()
+        try:
+            amount = float(params.get("amount") or 0)
+        except (TypeError, ValueError):
+            raise DeskError("Type a number to convert.") from None
+        try:
+            res = await self.weather.convert_amount(amount, source, target)
+        except ValueError:
+            raise DeskError(f"I couldn't get today's rate for {source} and {target}. Check the three-letter codes.") \
+                from None
+        return {"amount": amount, "from": source, "to": target, "result": res["converted_amount"],
+                "rate": res["effective_rate"], "tipping": ctx.get("tipping_norm", ""),
+                "payment": ctx.get("payment_norm", "")}
+
+    @action("phrase")
+    async def phrase(self, params: dict) -> dict:
+        text, mp3, lang = await self.agent.generate_phrase_with_audio(
+            self.uid, _text(params, "text", 300, "What do you need to say?"))
+        return {"text": text, "audio": base64.b64encode(mp3).decode("ascii") if mp3 else "", "lang": lang}
+
+    @action("emergency")
+    async def emergency(self, params: dict) -> dict:
+        """What can be known at once (numbers, hospitals, pharmacies), with no AI in the way."""
+        state = await self._need_fix()
+
+        async def look(kind: str) -> list[dict]:
+            try:
+                rows = await self.location.find_nearby_places(state.latitude, state.longitude, category=kind,
+                                                              radius_m=5000, limit=4)
+                return [nearby_dict(p) for p in rows]
+            except Exception:
+                return []
+        ctx, hospitals, pharmacies = await asyncio.gather(self._country(state.country_code), look("hospital"),
+                                                          look("pharmacy"))
+        return {"number": ctx.get("emergency_number", ""), "country": known(state.country),
+                "place": place_label(state.neighborhood, state.city, state.country),
+                "address": state.formatted_address or "", "hospitals": hospitals, "pharmacies": pharmacies}
+
+    @action("emergency_advice")
+    async def emergency_advice(self, params: dict) -> dict:
+        text = await self.agent.ask(
+            self.uid, "URGENT SAFETY & MEDICAL BRIEFING: Provide the user's immediate local emergency numbers "
+            "(police/ambulance vs US 911), the closest verified hospitals/clinics/pharmacies from the nearby list with "
+            "Google Maps links, and how an American citizen can contact the nearest US Embassy/Consulate.",
+            include_nearby_category=["hospital", "pharmacy"], use_web_search=True, remember=False)
+        return {"text": text}
+
+    @action("hotel")
+    async def hotel(self, params: dict) -> dict:
+        text = await self.agent.generate_hotel_card(self.uid, _text(params, "place", 200, "Type the hotel's name and "
+                                                                    "city, or its address."))
+        if text.startswith("❌"):
+            raise DeskError("I couldn't find that hotel. Try its name and city, or the full street address.")
+        return {"text": text}
+
+    @action("prep")
+    async def prep(self, params: dict) -> dict:
+        where = _text(params, "destination", 120, "Where are you going?")
+        when, notes = _text(params, "date", 40) or None, _text(params, "notes", 300) or None
+        await self.storage.set_trip_details(self.uid, where, when, notes)
+        return {"text": await self.agent.generate_pre_trip_briefing(self.uid, where, when, notes)}
+
+    @action("offline")
+    async def offline(self, params: dict) -> dict:
+        await self._need_fix()
+        html, name = await self.agent.generate_offline_pack_html(self.uid)
+        return {"files": [{"name": name, "text": html}]}
+
+    # - how NineS works -
+    @action("health")
+    async def health(self, params: dict) -> dict:
+        extra = []
+        if self.bot is not None:
+            extra = self.bot.oracle_lines()
+        s = metrics.summary(7)
+        return {"check": await self._check(), "extra": extra, "numbers": s, "lines": metrics.lines(s),
+                "version": self.version, "up": time.time() - self.started_at,
+                "can_restart": self.restart is not None}
+
+    @action("whatsnew")
+    async def whatsnew(self, params: dict) -> dict:
+        from services import whatsnew
+        rows = whatsnew.recent(self.notes, self.version, count=40)
+        return {"version": self.version,
+                "notes": [{"version": v, "headline": whatsnew.headline(self.notes[v]),
+                           "text": "\n".join(self.notes[v].strip().splitlines()[1:]).strip()} for v in rows]}
+
+    def _defaults(self) -> dict:
+        cfg = self.cfg
+        return {"search_radius_miles": 0.75, "result_count": 6,
+                "briefing_distance_miles": round(cfg.proactive_distance_meters / 1609.34, 2),
+                "briefing_dwell_minutes": cfg.dwell_minutes, "briefing_cooldown_minutes": cfg.proactive_cooldown_minutes,
+                "briefing_repeat_hours": 20, "chat_model": cfg.claude_model, "long_model": cfg.claude_long_model,
+                "event_web_search": True, "self_tuning": True, "proactive_updates": True, "auto_proposals": True,
+                "trip_reminders": True, "place_lookup": True,
+                "phone_quiet_hours": live_config.PHONE_QUIET_HOURS_DEFAULT}
+
+    @action("settings")
+    async def settings(self, params: dict) -> dict:
+        saved, defaults = live_config.all_settings(), self._defaults()
+        state = await self._state()
+        rows = []
+        for title, keys in live_config.sections():
+            for key in keys:
+                s = live_config.SETTINGS[key]
+                value = saved.get(key, defaults.get(key))
+                short = next((k for k, v in live_config.MODEL_CHOICES.items() if v == value), str(value))
+                rows.append({"section": title.split(" ", 1)[-1], "key": key, "label": s.label, "kind": s.kind,
+                             "help": s.help.replace(" (on/off)", ""), "lo": s.lo, "hi": s.hi,
+                             "value": short if s.kind == "model" else value, "changed": key in saved,
+                             "shown": live_config.describe(key, value)})
+        client = self.agent._client
+        return {"settings": rows, "models": list(live_config.MODEL_CHOICES), "writer": getattr(client, "name", ""),
+                "proactive": bool(state is None or state.proactive_enabled)}
+
+    @action("setting_set")
+    async def setting_set(self, params: dict) -> dict:
+        key = str(params.get("key") or "")
+        value = params.get("value")
+        try:
+            parsed = live_config.parse_value(key, ("on" if value else "off") if isinstance(value, bool) else str(value))
+        except ValueError as exc:
+            raise DeskError(str(exc).replace("`", "")) from None
+        live_config.set_setting(key, parsed)
+        return {"key": key, "shown": live_config.describe(key, parsed)}
+
+    @action("setting_reset")
+    async def setting_reset(self, params: dict) -> dict:
+        key = str(params.get("key") or "")
+        if key and key not in live_config.SETTINGS:
+            raise DeskError("There is no such setting.")
+        live_config.reset_setting(key or None)
+        return {}
+
+    @action("proactive")
+    async def proactive(self, params: dict) -> dict:
+        await self.storage.set_proactive_enabled(self.uid, bool(params.get("on")))
+        return {"on": bool(params.get("on"))}
+
+    @action("learned")
+    async def learned(self, params: dict) -> dict:
+        prof = await self.storage.get_strategy_profile(self.uid)
+        rules, words = live_config.load_rules(), live_config.load_keywords()
+        return {"likes": prof.learned_preferences, "manner": prof.communication_rules,
+                "walk_miles": prof.preferred_walk_miles, "reflection": prof.reflection_summary or "",
+                "rules": [{"id": r["id"], "text": r["text"], "reason": r.get("reason") or ""} for r in rules["rules"]],
+                "blocked_rules": len(rules["rejected"]),
+                "words": [{"word": w, "label": (resolve_key(k).label if resolve_key(k) else k),
+                           "learned": w in words["learned"]} for w, k in sorted(words["added"].items())],
+                "off": sorted(words["removed"]), "blocked_words": sorted(words["blocked"])}
+
+    @action("reflect")
+    async def reflect(self, params: dict) -> dict:
+        await self.agent.evolve_strategy(self.uid)
+        return {"words": self.agent.last_learned_keywords.get(self.uid) or [],
+                "rules": self.agent.last_learned_rules.get(self.uid) or []}
+
+    @action("learned_reset")
+    async def learned_reset(self, params: dict) -> dict:
+        what = params.get("what")
+        if what == "profile":
+            await self.storage.reset_strategy_profile(self.uid)
+        elif what == "rules":
+            live_config.reset_rules()
+        elif what == "words":
+            live_config.save_keywords({"added": {}, "removed": [], "learned": [], "blocked": []})
+        else:
+            raise DeskError("There is nothing by that name to reset.")
+        return {}
+
+    @action("rule_remove")
+    async def rule_remove(self, params: dict) -> dict:
+        if live_config.remove_rule(str(params.get("id") or "")) is None:
+            raise DeskError("That rule is already gone.")
+        return {}
+
+    @action("word_add")
+    async def word_add(self, params: dict) -> dict:
+        word = _text(params, "word", 60, "Type a word first.").lower()
+        if len(word) > 40:
+            raise DeskError("Use a word or short phrase (up to 40 letters).")
+        key = _text(params, "category", 60)
+        if key and resolve_key(key) is None:
+            raise DeskError("I don't know that kind of place.")
+        data = live_config.load_keywords()
+        data["added"][word] = resolve_key(key).key if key else f"custom:{word}"
+        if word in data["removed"]:
+            data["removed"].remove(word)
+        live_config.save_keywords(data)
+        return {"word": word}
+
+    @action("word_remove")
+    async def word_remove(self, params: dict) -> dict:
+        word = _text(params, "word", 60, "Type a word first.").lower()
+        data = live_config.load_keywords()
+        if word in data["added"]:
+            del data["added"][word]
+            if word in data["learned"]:
+                data["learned"].remove(word)
+                data["blocked"].append(word)
+        elif any(word in c.words for c in CATEGORIES):
+            if word not in data["removed"]:
+                data["removed"].append(word)
+        else:
+            raise DeskError(f"“{word}” isn't one of my words.")
+        live_config.save_keywords(data)
+        return {"word": word}
+
+    @action("word_test")
+    async def word_test(self, params: dict) -> dict:
+        sentence = _text(params, "text", 300, "Type a sentence to try.")
+        found, filters = match_category(sentence), parse_filters(sentence)
+        return {"label": found.label if found else "", "filters": filters.describe() if filters.any() else ""}
+
+    @action("propose")
+    async def propose(self, params: dict) -> dict:
+        if self.proposals is None:
+            raise DeskError("Proposals need an AI model, and none is set up.")
+        result = await self.proposals.write(focus=_text(params, "focus", 200))
+        if not result:
+            raise DeskError("I couldn't draft a proposal just now. The log says why.")
+        return {"file": result[0].name, "text": result[1]}
+
+    @action("meeting")
+    async def meeting(self, params: dict) -> dict:
+        from services import meeting as meeting_room
+        what = str(params.get("show") or "status")
+        if what not in ("status", "plans", "memory"):
+            what = "status"
+        folder = getattr(getattr(self.bot, "meeting", None), "folder", None)
+        return {"text": await asyncio.to_thread(meeting_room.overview, folder, what)}
+
+    @action("phone")
+    async def phone(self, params: dict) -> dict:
+        """How to connect the phone. The address holds the private key of the phone link, so the desktop shows it
+        only after a click and never keeps it."""
+        base = self.cfg.public_tracker_url
+        tail = f"?user_id={self.uid}&token={self.cfg.tracker_secret_token}"
+        point = await self.storage.last_point_info(self.uid)
+        return {"page": f"{base}/tracker{tail}", "app": f"{base}/app{tail}", "status": f"{base}/status{tail}",
+                "owntracks": f"{base}/api/location{tail}", "https": base.startswith("https://"),
+                "last": point}
+
+    @action("restart")
+    async def do_restart(self, params: dict) -> dict:
+        if self.restart is None:
+            raise DeskError("NineS was started by hand, so restarting it from here would only stop it.")
+        self.restart()
+        return {}
+
+
+# --- the link -----------------------------------------------------------------------------------------
+def create_desk_app(desk: Desk, token: str, port: int) -> FastAPI:
+    app = FastAPI(title="NineS desk link", docs_url=None, redoc_url=None, openapi_url=None)
+    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    @app.post("/desk/{name}")
+    async def run(name: str, request: Request) -> JSONResponse:
+        if request.headers.get("origin") or request.headers.get("host", "") not in hosts:
+            return JSONResponse({"ok": False, "error": "refused"}, status_code=403)
+        given = request.headers.get("x-desk-key", "")
+        if not hmac.compare_digest(given.encode("utf-8", "replace"), token.encode("utf-8")):
+            return JSONResponse({"ok": False, "error": "refused"}, status_code=401)
+        raw = b""
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > MAX_BODY:
+                return JSONResponse({"ok": False, "error": "That is too big to send. Use smaller pictures."})
+        try:
+            params = json.loads(raw) if raw else {}
+        except (ValueError, UnicodeDecodeError):
+            params = None
+        if not isinstance(params, dict):
+            return JSONResponse({"ok": False, "error": "refused"}, status_code=400)
+        return JSONResponse(await desk.handle(name, params))
+
+    return app
+
+
+def _free_port(wanted: int) -> Optional[int]:
+    """`wanted`, or one of the next few when another program has it."""
+    for port in range(wanted, wanted + 8):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            try:
+                s.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    return None
+
+
+class DeskLink:
+    """Runs the link beside the phone server. A problem here never stops NineS: the desktop is a window onto it."""
+
+    def __init__(self, desk: Desk, data_dir: Path, port: int = DEFAULT_PORT) -> None:
+        self.desk, self.file, self.wanted = desk, Path(data_dir) / LINK_FILE, port
+        self.server: Optional[uvicorn.Server] = None
+        self._token = secrets.token_urlsafe(32)
+
+    async def run(self) -> None:
+        try:
+            port = _free_port(self.wanted)
+            if port is None:
+                logger.error("The desktop program can't connect: no free port from %s on", self.wanted)
+                return
+            app = create_desk_app(self.desk, self._token, port)
+            self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_config=None,
+                                                        access_log=False, server_header=False))
+            self.server.install_signal_handlers = lambda: None      # type: ignore[attr-defined]
+            serving = asyncio.create_task(self.server.serve(), name="desk-link")
+            while not self.server.started and not serving.done():
+                await asyncio.sleep(0.05)
+            if self.server.started:
+                self._announce(port)
+                logger.info("Desktop link ready on 127.0.0.1:%s", port)
+            await serving
+        except asyncio.CancelledError:
+            if self.server is not None:
+                self.server.should_exit = True
+            raise
+        except (Exception, SystemExit):
+            logger.exception("The desktop link stopped (NineS keeps working)")
+        finally:
+            self._withdraw()
+
+    def _announce(self, port: int) -> None:
+        note = {"port": port, "key": self._token, "pid": os.getpid(), "version": self.desk.version,
+                "started": time.time()}
+        tmp = self.file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(note), encoding="utf-8")
+        tmp.replace(self.file)
+
+    def _withdraw(self) -> None:
+        try:
+            if json.loads(self.file.read_text(encoding="utf-8")).get("pid") == os.getpid():
+                self.file.unlink()
+        except (OSError, ValueError):
+            pass

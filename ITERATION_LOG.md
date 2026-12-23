@@ -90,3 +90,10 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Tests: see the release run.
 - Next ideas: a `/photos` command (the moments of a day on request); photo moments on the app's Here tab; let Oracle look at a short video clip, not only its first frame.
 
+## 3.0.0 (2026-12-23)
+- Goal: a front door. 40 abilities, no use in a week, because everything had to be typed on Discord.
+- Did: native desktop program on Qt Quick; desk link (local only, keyed); own map; offline view; Photon fallback for places.
+- Look upgrade: a whole visual system, dark and light, from the app icon to the title bar.
+- Ease-of-use upgrade: Ctrl+K, one-click everything, Start button when NineS is off.
+- Tests: 736 passed.
+

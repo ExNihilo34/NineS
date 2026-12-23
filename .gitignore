@@ -20,6 +20,7 @@ backups/
 
 # Python and tools
 .venv/
+.venv-desk/
 __pycache__/
 *.pyc
 .pytest_cache/

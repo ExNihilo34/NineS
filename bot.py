@@ -156,6 +156,16 @@ WHATS_NEW = {
         '• Journal digests now include the **photos and videos you take**, matched to where and when you took them. Oracle looks at the best shot of each moment, and a few of them come with the digest.\n'
         '• If the Mac mini is off, Claude stands in. `/health` shows who wrote last and how the photos are doing.'
     ),
+    "3.0.0": (
+        '🆕 **NineS 3.0.0**: I have my own window on your PC now.\n'
+        '• A real Windows program, not a web page: nine screens for today, chat, map, places nearby, trips, journal, toolkit, my health and settings.\n'
+        '• **Your trail on a real map**, day by day or all of it, with every stop and city.\n'
+        '• **Ctrl+K** finds anything: a page, a tool, or just a question for me.\n'
+        '• Everything I do on Discord works there too: briefings, check-in, digests, phrases with sound, the taxi card, the offline pack.\n'
+        "• It opens even when I'm not running, shows what I saved, and has a Start button.\n"
+        '• Place searches no longer fail when the free map servers are down.\n'
+        'Open it with the **NineS** shortcut in my folder.'
+    ),
 }
 
 

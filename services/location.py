@@ -31,6 +31,8 @@ FOOD_DRINK_KEYS = {
     "sports_bar", "nightclub",
 }
 OVERPASS_SERVER_TIMEOUT = 8.0      # seconds to wait on one server before trying the next
+PHOTON_REVERSE_URL = "https://photon.komoot.io/reverse"
+OVERPASS_HEAD_START = 2.5         # seconds before a slow server gets company
 OVERPASS_SERVER_COOLDOWN = 5 * 60  # skip a server for 5 minutes after it fails
 NEARBY_CACHE_SECONDS = 10 * 60     # reuse nearby results for the same spot and category
 logger = logging.getLogger("nines.location")
@@ -817,21 +819,43 @@ class LocationService:
         now = time.time()
         healthy = [u for u in OVERPASS_URLS if self._overpass_down_until.get(u, 0) <= now]
         resting = [u for u in OVERPASS_URLS if u not in healthy]
-        for url in healthy + resting:
+
+        async def ask(url: str) -> Any:
             try:
                 resp = await self._client.post(
                     url, data={"data": overpass_query}, timeout=OVERPASS_SERVER_TIMEOUT
                 )
                 resp.raise_for_status()
-                data = resp.json()
+                got = resp.json()
                 self._overpass_down_until.pop(url, None)
-                break
+                return got
             except Exception as exc:
                 self._overpass_down_until[url] = time.time() + OVERPASS_SERVER_COOLDOWN
                 host = url.split("/")[2]
                 errors.append(f"{host}: {type(exc).__name__}{(' ' + str(exc)[:60]) if str(exc) else ''}")
+                return None
+
+        # A server that hangs must not hold up the answer: after OVERPASS_HEAD_START seconds the next one is
+        # asked as well, and the first good answer wins.
+        waiting = healthy + resting
+        running: set[asyncio.Task] = set()
+        try:
+            while data is None and (waiting or running):
+                if waiting:
+                    running.add(asyncio.create_task(ask(waiting.pop(0))))
+                done, running = await asyncio.wait(
+                    running, timeout=OVERPASS_HEAD_START if waiting else None, return_when=asyncio.FIRST_COMPLETED
+                )
+                for task in done:
+                    data = task.result() if data is None else data
+        finally:
+            for task in running:
+                task.cancel()
         if data is None:
-            raise RuntimeError("All OpenStreetMap place servers failed (" + "; ".join(errors) + ")")
+            logger.warning("All OpenStreetMap place servers failed (%s); asking Photon", "; ".join(errors))
+            data = await self._photon_nearby(lat, lon, cat, radius_m, filters)
+            if data is None:
+                raise RuntimeError("All OpenStreetMap place servers failed (" + "; ".join(errors) + ")")
 
         places: list[NearbyPlace] = []
         seen_names: set[str] = set()
@@ -891,6 +915,31 @@ class LocationService:
             self._nearby_cache.clear()
         self._nearby_cache[cache_key] = (time.time(), result)
         return result
+
+    async def _photon_nearby(self, lat: float, lon: float, cat: Any, radius_m: int,
+                             filters: SearchFilters) -> Any:
+        """The same OpenStreetMap places from another free service, in Overpass's shape. It knows names, kinds and
+        addresses but no hours, diets or wheelchair tags, so a filtered search is not answered from here."""
+        if not cat.osm or filters.wheelchair or filters.dog_friendly or filters.diets or filters.cuisine or filters.open_now:
+            return None
+        params: list[tuple[str, Any]] = [("lat", lat), ("lon", lon), ("limit", 30), ("radius", max(0.2, radius_m / 1000))]
+        params += [("osm_tag", f"{key}:{value}") for key, values in cat.osm.items() for value in values]
+        try:
+            resp = await self._client.get(PHOTON_REVERSE_URL, params=params, timeout=OVERPASS_SERVER_TIMEOUT)
+            resp.raise_for_status()
+            elements = []
+            for spot in resp.json().get("features", []):
+                p = spot["properties"]
+                if not p.get("name") and not cat.unnamed_ok:
+                    continue
+                elements.append({"lon": spot["geometry"]["coordinates"][0], "lat": spot["geometry"]["coordinates"][1],
+                                 "tags": {k: v for k, v in {
+                                     "name": p.get("name"), p.get("osm_key") or "kind": p.get("osm_value"),
+                                     "addr:housenumber": p.get("housenumber"), "addr:street": p.get("street")}.items() if v}})
+            return {"elements": elements}
+        except Exception as exc:
+            logger.warning("Photon place search failed too (%s)", type(exc).__name__)
+            return None
 
     @staticmethod
     def _map_category_to_osm_tags(cat: str) -> dict[str, list[str]]:

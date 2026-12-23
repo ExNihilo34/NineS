@@ -215,6 +215,29 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 3.0.0 (see docs\CHANGES_3.0.0.md)
+==============================================================================
+- New: a native desktop program (Qt Quick, no browser engine): Today, Ask,
+  Map, Nearby, Trips, Journal, Toolkit, How NineS is, Settings. Everything the
+  Discord commands do for the traveler can be done there with a click.
+- New: a map of your trail, drawn by NineS from OpenStreetMap tiles in its own
+  dark and light colors, with stops, cities, miles and a fly-to.
+- New: the desk link, a second small server inside NineS that only this
+  computer can reach, with a new key at every start. The public phone server
+  is unchanged and has none of it.
+- Works while NineS is off: the window shows the saved places, journal, trips
+  and chat (read only) and can start NineS.
+- Look: one theme for everything (deep navy or clean light, blue to violet
+  accents, the compass mark), following Windows, with a title bar in the same
+  color, own weather pictures, a command palette (Ctrl+K), and motion that can
+  be turned off.
+- Fixed: place searches when the free map servers are down. A slow server gets
+  company after 2.5 seconds instead of blocking for 8, and when all Overpass
+  servers fail, Photon answers from the same OpenStreetMap data.
+- Fixed: a setting change that logged a table no longer prints an error in the
+  log; the check-up no longer shows a phone's serial number as its name.
+
+==============================================================================
 WHAT CHANGED IN 2.11.0 (see docs\CHANGES_2.11.0.md)
 ==============================================================================
 - New writer: LLM_PROVIDER=oracle sends every model call (chat, briefs,

@@ -107,6 +107,14 @@ overlay whenever the fleet's shared files get a new revision). `ITERATION_LOG.md
 Before planning a version, run `tools\iteration_brief.py <home>` (2.5.0): NineS's own counters from `data\metrics.json`
 (`services\metrics.py`: counts only, never text or places) and the log's warnings grouped by cause.
 
+## The desktop program (3.0.0)
+`desktop\` is a native Qt Quick window in its own process and environment (`.venv-desk`, PySide6-Essentials; never add Qt to
+`.venv`). It talks to the engine through `services\desk.py` (127.0.0.1 only, key in `data\desk_link.json`, never on the public
+phone server). Read `docs\DESKTOP.md` before changing it. After any change: `tools\desk_shots.py` and look at the pictures,
+and `.venv-desk\Scripts\python.exe -m pytest tests\unit\test_v300_desktop.py`. No browser engine and no web page in a window, ever
+(the owner's rule). A new ability for the traveler gets an `@action` and a place in the window, not only a slash command.
+`PROGRESS.md` holds the plan, open problems and next ideas.
+
 ## Changing code
 1. Back up every file you'll touch to `_backup_before_claude\<short-reason>\` first.
 2. Make the change. Python lives in `.venv\Scripts\python.exe`.

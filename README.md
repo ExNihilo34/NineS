@@ -17,6 +17,12 @@ Your keys and your stored GPS history, journal and chats live on your own comput
 
 ---
 
+## 🖥️ The desktop program (3.0.0)
+
+NineS has its own native window on Windows: today at a glance, chat with pictures, a map of your trail, places nearby, trips, journal, a travel toolkit, health and settings, dark or light. Set it up once with `.venv\Scripts\python.exe tools\install_nines.py desktop <NineS folder>`, then double-click **NineS**. It is a real desktop program (Qt), not a browser. How it works: [docs/DESKTOP.md](docs/DESKTOP.md).
+
+---
+
 ## ✨ Key Capabilities for an American Abroad
 
 - **Live Phone GPS -> Discord Bridge (`/tracker` & Webhook):**

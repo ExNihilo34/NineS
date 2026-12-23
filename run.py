@@ -94,7 +94,10 @@ class _RedactSecrets(logging.Filter):
     _pattern = __import__("re").compile(r"(token=)[^&\s\"']+")
 
     def filter(self, record: logging.LogRecord) -> bool:
-        if record.args:
+        if isinstance(record.args, dict):          # logger.info("...%s", {...}) hands the dict itself over
+            record.args = {k: self._pattern.sub(r"\1<hidden>", a) if isinstance(a, str) else a
+                           for k, a in record.args.items()}
+        elif record.args:
             record.args = tuple(
                 self._pattern.sub(r"\1<hidden>", a) if isinstance(a, str) else a
                 for a in record.args
@@ -421,6 +424,29 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
     )
     server = uvicorn.Server(uv_config)
 
+    # 3.0.0: the desktop program's own link, on this PC only (never on the phone server above).
+    desk_link = None
+    if getattr(cfg, "desk_port", 0):
+        try:                                # a problem with the desktop's link must never stop NineS itself
+            from bot import NINES_VERSION, WHATS_NEW
+            from services.desk import Desk, DeskLink
+
+            def restart_soon() -> None:
+                logger.warning("Restart requested from the desktop program")
+                loop = asyncio.get_running_loop()
+                if bot is not None:
+                    loop.call_later(0.5, lambda: loop.create_task(bot.close()))
+                else:
+                    loop.call_later(0.5, lambda: setattr(server, "should_exit", True))
+
+            desk = Desk(cfg=cfg, storage=storage, agent=agent, location=location_service, weather=weather_currency,
+                        updates=updates, proposals=proposals, bot=bot, status_report=status_report,
+                        version=NINES_VERSION, notes=WHATS_NEW,
+                        restart=restart_soon if RUNNING_AS_SERVICE else None)
+            desk_link = DeskLink(desk, cfg.db_path.parent, cfg.desk_port)
+        except Exception:
+            logger.exception("The desktop link could not be set up (NineS keeps working)")
+
     logger.info(
         "NineS GPS Tracker & Webhook Server listening on http://%s:%s/tracker (public URL: %s/tracker)",
         cfg.tracker_host,
@@ -437,6 +463,7 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
     # Not part of `tasks`: a backup or proactive-update problem should never stop NineS.
     backup_task = asyncio.create_task(backup_loop(cfg.db_path), name="backup")
     updates_task = asyncio.create_task(updates.run(), name="updates")
+    desk_task = asyncio.create_task(desk_link.run(), name="desk") if desk_link is not None else None
     heartbeat_task: asyncio.Task | None = None
     if bot is not None:
         tasks.add(asyncio.create_task(bot.start(cfg.discord_bot_token), name="discord"))
@@ -466,6 +493,9 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
         server.should_exit = True
         backup_task.cancel()
         updates_task.cancel()
+        if desk_task is not None:
+            desk_task.cancel()
+            await asyncio.gather(desk_task, return_exceptions=True)
         if heartbeat_task is not None:
             heartbeat_task.cancel()
         if bot is not None and not bot.is_closed():

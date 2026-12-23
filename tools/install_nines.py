@@ -14,6 +14,8 @@ version's folder is never touched, and .env, data, logs and proposals are never 
     python tools/install_nines.py rollback <home>   CURRENT (and the launcher scripts) back to what they were
     python tools/install_nines.py upgrade  <home>   all of it: ready, apply, restart, wait; goes back by itself
                                                     when the new version does not report in
+    python tools/install_nines.py desktop  <home>   3.0.0: sets up the desktop program (its own environment
+                                                    .venv-desk, about 250 MB, and the shortcut NineS.lnk)
     python tools/install_nines.py status   <home>   what runs now and what the last install did (read-only)
 
 Two things are specific to the PC and are never part of a release:
@@ -41,8 +43,9 @@ OVERLAY_NOTE = "overlay_applied.json"                     # written into the rel
 WAIT_SECONDS = 180
 # The launcher scripts that live in the HOME folder (the scheduled task runs them from there). A release brings
 # newer copies along; `apply` swaps them in after saving the old ones in the backup zip.
-HOME_TOOLS = ("windows/service_loop.ps1", "windows/restart_nines.ps1", "windows/ops_status.ps1")
-PRIVATE_TOP = ("data", "logs", "proposals", ".venv", "_to_delete", "_backup_before_claude", "overlay", "backups")
+HOME_TOOLS = ("windows/service_loop.ps1", "windows/restart_nines.ps1", "windows/ops_status.ps1",
+              "windows/open_nines.pyw")
+PRIVATE_TOP = ("data", "logs", "proposals", ".venv", ".venv-desk", "_to_delete", "_backup_before_claude", "overlay", "backups")
 VERSION_FOLDER = re.compile(r"^NineS_v(\d+)\.(\d+)\.(\d+)$")
 
 
@@ -342,6 +345,35 @@ def upgrade(home: Path, rel: Path = RELEASE) -> str:
     return "\n".join(out)
 
 
+def desktop(home: Path, rel: Path = RELEASE) -> str:
+    """The desktop program's own environment and a shortcut in the home folder. Safe to run again. NineS itself does
+    not need it, and it never touches NineS's environment (.venv)."""
+    if sys.platform != "win32":
+        raise Stop("The desktop program's set-up is for Windows. Elsewhere: pip install -r requirements-desktop.txt, "
+                   "then python -m desktop --home <home>.")
+    if not (rel / "desktop" / "__main__.py").is_file():
+        raise Stop(f"This release ({rel.name}) has no desktop program.")
+    folder = home / ".venv-desk"
+    python = folder / "Scripts" / "python.exe"
+    if not python.is_file():
+        subprocess.run([sys.executable, "-m", "venv", str(folder)], check=True, timeout=300)
+    if subprocess.run([str(python), "-c", "import PySide6.QtQuick"], capture_output=True, timeout=120).returncode != 0:
+        done = subprocess.run([str(python), "-m", "pip", "install", "--disable-pip-version-check", "-q", "-r",
+                               str(rel / "requirements-desktop.txt")], capture_output=True, text=True, timeout=1200)
+        if done.returncode != 0:
+            raise Stop("Qt could not be installed: " + ((done.stderr or "").strip().splitlines() or ["no reason given"])[-1])
+    launcher = home / "windows" / "open_nines.pyw"
+    if not launcher.is_file():
+        shutil.copyfile(rel / "windows" / "open_nines.pyw", launcher)
+    icon = home / "windows" / "nines.ico"           # a copy in the home folder: version folders come and go
+    shutil.copyfile(rel / "desktop" / "assets" / "nines.ico", icon)
+    sys.path.insert(0, str(rel))
+    from desktop import native
+    if not native.make_shortcut(home / "NineS.lnk", folder / "Scripts" / "pythonw.exe", f'"{launcher}"', home, icon):
+        raise Stop("Everything is installed, but Windows did not make the shortcut.")
+    return f"The desktop program is ready. Open it with {home / 'NineS.lnk'}"
+
+
 def env_names(home: Path) -> set:
     """The NAMES of the settings in the home folder's .env that have a value. Values are never kept."""
     names = set()
@@ -414,7 +446,7 @@ def status(home: Path, rel: Path = RELEASE) -> str:
 
 
 COMMANDS = {"ready": ready, "apply": apply, "wait": wait, "rollback": rollback, "upgrade": upgrade,
-            "status": status}
+            "status": status, "desktop": desktop}
 
 
 def main(argv: list) -> int:

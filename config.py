@@ -70,6 +70,8 @@ class Config:
     photos_ssh: str = ""
     photos_library: str = ""
     away_distance_miles: float = 5.0
+    # 3.0.0: the local link for the desktop program (services/desk.py). 0 switches it off.
+    desk_port: int = 0
 
 
 def _env(name: str, default: str = "") -> str:
@@ -185,6 +187,7 @@ def load_config() -> Config:
         phone_photos=_photos_on(),
         photos_ssh=_env("PHOTOS_SSH") or _env("ORACLE_SSH"),
         photos_library=_env("PHOTOS_LIBRARY"),
+        desk_port=_env_number("DESK_PORT", "8767"),
     )
 
 

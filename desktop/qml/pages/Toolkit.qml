@@ -1,0 +1,167 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Dialogs
+import NineS
+
+Item {
+    id: page
+    property var app
+    property string tool: "money"
+    readonly property var tools: [{ key: "money", label: "Money", glyph: "\uE8C7" }, { key: "phrase", label: "Say it", glyph: "\uE775" }, { key: "emergency", label: "Emergency", glyph: "\uE7BA" }, { key: "hotel", label: "Taxi card", glyph: "\uE804" }, { key: "prep", label: "Before a trip", glyph: "\uE8FD" }, { key: "report", label: "Report on a place", glyph: "\uE7C3" }, { key: "offline", label: "Offline pack", glyph: "\uE896" }]
+    readonly property var home: app.overview ? app.overview.money : null
+    property var results: ({})
+    property var waiting: ({})
+    function receive(q) { if (typeof q === "string") tool = q; else { tool = q.tool; if (q.tool === "prep") { prepWhere.text = q.place; prepDay.value = q.date || "" } } shown() }
+    function shown() { if (tool === "emergency" && !results.emergency) run("emergency", "emergency", {}); if (tool === "money" && !results.money) convert() }
+    onToolChanged: shown()
+    function run(slot, action, params, then) {
+        if (waiting[slot]) return
+        waiting = Object.assign({}, waiting, { [slot]: true })
+        const done = () => waiting = Object.assign({}, waiting, { [slot]: false })
+        Api.call(action, params, d => { done(); results = Object.assign({}, results, { [slot]: d }); if (then) then(d) }, m => { done(); app.toast(m, "bad") })
+    }
+    function convert() { if (Api.on && +amount.text > 0) run("money", "convert", { amount: +amount.text, from: from.text, to: to.text }) }
+    Connections { target: page.app; function onOverviewChanged() { if (page.home && !from.text) { from.text = page.home.currency_code === "USD" ? "EUR" : page.home.currency_code; if (page.tool === "money") page.convert() } } }
+    Component.onCompleted: { if (home) from.text = home.currency_code === "USD" ? "EUR" : home.currency_code; shown() }
+
+    component Answer: Card {
+        property string slot
+        property string what
+        visible: !!page.waiting[slot] || !!(page.results[slot] && page.results[slot].text)
+        Layout.fillWidth: true
+        Thinking { visible: !!page.waiting[parent.parent.slot]; what: parent.parent.what; lines: 4; Layout.fillWidth: true }
+        RowLayout {
+            visible: !page.waiting[parent.parent.slot]
+            Rich { source: page.results[parent.parent.parent.slot] && page.results[parent.parent.parent.slot].text || ""; Layout.fillWidth: true }
+            IconBtn { glyph: "\uE8C8"; tip: "Copy"; Layout.alignment: Qt.AlignTop; onClicked: Shell.copy(Shell.plain(page.results[parent.parent.parent.slot].text), "Copied") }
+        }
+    }
+
+    Scroll {
+        anchors.fill: parent
+        contentHeight: col.implicitHeight + 60
+        ColumnLayout {
+            id: col
+            x: 28; y: 24
+            width: Math.min(parent.width - 56, 1080)
+            spacing: 18
+            Heading { big: true; title: "Toolkit"; sub: "Small things that matter a lot when you're far from home." }
+            Flow { Layout.fillWidth: true; spacing: 9; Repeater { model: page.tools; Chip { required property var modelData; implicitHeight: 38; text: modelData.label; glyph: modelData.glyph; on: page.tool === modelData.key; onClicked: page.tool = modelData.key } } }
+
+            // money
+            Card {
+                visible: page.tool === "money"
+                Layout.fillWidth: true
+                pad: 28
+                RowLayout {
+                    spacing: 14
+                    Field { id: amount; text: "100"; Layout.fillWidth: true; implicitHeight: 62; font.pixelSize: 28; font.family: Theme.display; font.weight: Font.DemiBold; placeholderText: "Amount"; validator: DoubleValidator { bottom: 0; notation: DoubleValidator.StandardNotation; locale: "en_US" } onTextChanged: slow.restart(); onAccepted: page.convert() }
+                    Field { id: from; Layout.preferredWidth: 104; implicitHeight: 62; clearable: false; maximumLength: 3; font.pixelSize: 21; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; horizontalAlignment: Text.AlignHCenter; placeholderText: "From"; onTextChanged: if (text.length === 3) slow.restart(); onAccepted: page.convert() }
+                    IconBtn { size: 44; glyph: "\uE8AB"; tip: "Swap"; onClicked: { const a = from.text; from.text = to.text; to.text = a } }
+                    Field { id: to; text: "USD"; Layout.preferredWidth: 104; implicitHeight: 62; clearable: false; maximumLength: 3; font.pixelSize: 21; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; horizontalAlignment: Text.AlignHCenter; placeholderText: "To"; onTextChanged: if (text.length === 3) slow.restart(); onAccepted: page.convert() }
+                    Timer { id: slow; interval: 450; onTriggered: page.convert() }
+                }
+                Flow { Layout.fillWidth: true; spacing: 8; Repeater { model: ["EUR", "GBP", "JPY", "MXN", "CAD", "THB", "KRW", "CHF", "AUD"]; Chip { required property string modelData; text: modelData; on: from.text.toUpperCase() === modelData; onClicked: from.text = modelData } } }
+                ColumnLayout {
+                    readonly property var r: page.results.money || null
+                    visible: !!r
+                    spacing: 4
+                    Layout.topMargin: 8
+                    Txt { text: parent.r ? Fmt.money(parent.r.result) + " " + parent.r.to : ""; font.family: Theme.display; font.pixelSize: 50; font.weight: Font.Bold; font.letterSpacing: -1.5; color: Theme.accent; Layout.fillWidth: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 24; wrapMode: Text.NoWrap }
+                    Txt { text: parent.r ? "1 " + parent.r.from + " = " + Fmt.money(parent.r.rate, parent.r.rate < 0.1 ? 5 : 4) + " " + parent.r.to + ", today's rate" : ""; soft: true }
+                }
+                RowLayout {
+                    visible: !!page.results.money
+                    Layout.topMargin: 8
+                    spacing: 10
+                    Repeater { model: [5, 20, 50, 100]; Rectangle { required property int modelData; Layout.fillWidth: true; height: 62; radius: 13; color: Theme.inset; border.color: Theme.line; ColumnLayout { anchors.centerIn: parent; spacing: 0; Txt { text: modelData + " " + (page.results.money ? page.results.money.to : ""); soft: true; font.pixelSize: 12; Layout.alignment: Qt.AlignHCenter } Txt { text: page.results.money && page.results.money.rate ? "≈ " + Fmt.money(modelData / page.results.money.rate, modelData / page.results.money.rate > 100 ? 0 : 2) + " " + page.results.money.from : ""; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter } } } }
+                }
+            }
+            Card { visible: page.tool === "money" && !!page.home && !!page.home.tipping_norm; Layout.fillWidth: true; Heading { icon: "\uE946"; title: "Paying where you are" } Txt { text: page.home ? page.home.tipping_norm : ""; color: Theme.text2; Layout.fillWidth: true } Txt { text: page.home ? page.home.payment_norm : ""; color: Theme.text2; Layout.fillWidth: true } }
+
+            // phrase
+            Card {
+                visible: page.tool === "phrase"
+                Layout.fillWidth: true
+                Heading { icon: "\uE775"; title: "What do you need to say?"; sub: "In the language of where you are, or of your next trip, with sound." }
+                RowLayout { spacing: 10; Field { id: say; Layout.fillWidth: true; placeholderText: "Ask for the check, no peanuts, where is the restroom"; onAccepted: go() ; function go() { if (text.trim()) page.run("phrase", "phrase", { text: text }) } } Btn { kind: "primary"; text: "Translate"; busy: !!page.waiting.phrase; enabled: Api.on && !busy && say.text.trim() !== ""; onClicked: say.go() } }
+                Flow { Layout.fillWidth: true; spacing: 8; Repeater { model: ["The check, please", "I'm allergic to nuts", "Where is the restroom?", "Do you take cards?", "Thank you, it was delicious"]; Chip { required property string modelData; text: modelData; onClicked: { say.text = modelData; say.go() } } } }
+            }
+            Btn { visible: page.tool === "phrase" && !!page.results.phrase && !!page.results.phrase.audio && !page.waiting.phrase; kind: "primary"; text: "Hear it"; glyph: "\uE768"; onClicked: Shell.play(page.results.phrase.audio) }
+            Answer { slot: "phrase"; what: "Finding the right words"; visible: page.tool === "phrase" && (!!page.waiting.phrase || !!page.results.phrase) }
+
+            // emergency
+            Card {
+                id: sos
+                visible: page.tool === "emergency"
+                readonly property var r: page.results.emergency || null
+                Layout.fillWidth: true
+                tint: Theme.wash(Theme.bad, 0.07)
+                pad: 28
+                Thinking { visible: !!page.waiting.emergency; what: "Looking up the numbers and hospitals around you"; Layout.fillWidth: true }
+                Txt { visible: !!sos.r; text: "Call"; soft: true }
+                Txt { visible: !!sos.r; text: sos.r ? (sos.r.number || "112") : ""; font.family: Theme.display; font.pixelSize: 54; font.weight: Font.Bold; color: Theme.bad; Layout.fillWidth: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 20; wrapMode: Text.NoWrap }
+                Txt { visible: !!sos.r; text: "You are at"; soft: true; Layout.topMargin: 6 }
+                RowLayout { visible: !!sos.r; Txt { text: sos.r ? (sos.r.address || sos.r.place) : ""; font.pixelSize: 18; font.weight: Font.DemiBold; Layout.fillWidth: true } IconBtn { glyph: "\uE8C8"; tip: "Copy the address"; onClicked: Shell.copy(sos.r.address || sos.r.place, "Address copied") } }
+            }
+            GridLayout {
+                visible: page.tool === "emergency" && !!page.results.emergency && !page.waiting.emergency
+                Layout.fillWidth: true
+                columns: page.width > 860 ? 2 : 1
+                columnSpacing: 16; rowSpacing: 16
+                Repeater {
+                    model: page.results.emergency ? [["Hospitals", page.results.emergency.hospitals, "\uE95E"], ["Pharmacies", page.results.emergency.pharmacies, "\uE8C9"]] : []
+                    Card {
+                        id: kinds
+                        required property var modelData
+                        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
+                        Heading { icon: kinds.modelData[2]; title: kinds.modelData[0] }
+                        Txt { visible: kinds.modelData[1].length === 0; text: "The map services gave none just now."; soft: true; Layout.fillWidth: true }
+                        Repeater { model: kinds.modelData[1]; RowLayout { required property var modelData; spacing: 10; ColumnLayout { spacing: 0; Txt { text: modelData.name; font.weight: Font.DemiBold; Layout.fillWidth: true } Txt { text: modelData.miles.toFixed(1) + " mi" + (modelData.address ? ", " + modelData.address : ""); soft: true; font.pixelSize: 13; Layout.fillWidth: true } } IconBtn { glyph: "\uE8F0"; tip: "Directions"; onClicked: Shell.openLink(modelData.directions) } } }
+                        Item { Layout.fillHeight: true }
+                    }
+                }
+            }
+            RowLayout { visible: page.tool === "emergency"; spacing: 10; Btn { text: "Full advice and the embassy"; glyph: "\uE8BD"; busy: !!page.waiting.sosText; enabled: Api.on && !busy; onClicked: page.run("sosText", "emergency_advice", {}) } Btn { kind: "ghost"; text: "Look again"; onClicked: page.run("emergency", "emergency", {}) } }
+            Answer { slot: "sosText"; what: "Checking hospitals, numbers and the embassy"; visible: page.tool === "emergency" && (!!page.waiting.sosText || !!page.results.sosText) }
+
+            // hotel
+            Card {
+                visible: page.tool === "hotel"
+                Layout.fillWidth: true
+                Heading { icon: "\uE804"; title: "A card to show the taxi driver"; sub: page.app.overview && page.app.overview.hotel ? "Your base now: " + page.app.overview.hotel.name : "Saves your hotel as home base and writes its address in the local script." }
+                RowLayout { spacing: 10; Field { id: hotel; Layout.fillWidth: true; glyph: "\uE80F"; placeholderText: "Hotel name and city, or its address"; onAccepted: go(); function go() { if (text.trim()) page.run("hotel", "hotel", { place: text }, () => page.app.refresh()) } } Btn { kind: "primary"; text: "Make the card"; busy: !!page.waiting.hotel; enabled: Api.on && !busy && hotel.text.trim() !== ""; onClicked: hotel.go() } }
+            }
+            Answer { slot: "hotel"; what: "Finding the hotel and writing the card"; visible: page.tool === "hotel" && (!!page.waiting.hotel || !!page.results.hotel) }
+
+            // prep
+            Card {
+                visible: page.tool === "prep"
+                Layout.fillWidth: true
+                Heading { icon: "\uE8FD"; title: "Before you leave the country"; sub: "Visas, plugs, money, customs and packing." }
+                RowLayout { spacing: 10; Field { id: prepWhere; Layout.fillWidth: true; glyph: "\uE707"; placeholderText: "City or country" } DateField { id: prepDay; Layout.preferredWidth: 220; placeholder: "Leaving on"; onPicked: d => value = d } }
+                Field { id: prepNotes; Layout.fillWidth: true; glyph: "\uE70B"; placeholderText: "Anything special: 10 days, prescription meds, remote work" }
+                Btn { kind: "primary"; text: "Get me ready"; busy: !!page.waiting.prep; enabled: Api.on && !busy && prepWhere.text.trim() !== ""; onClicked: page.run("prep", "prep", { destination: prepWhere.text, date: prepDay.value, notes: prepNotes.text }) }
+            }
+            Answer { slot: "prep"; what: "Checking the rules and packing for you"; visible: page.tool === "prep" && (!!page.waiting.prep || !!page.results.prep) }
+
+            // report
+            Card {
+                visible: page.tool === "report"
+                Layout.fillWidth: true
+                Heading { icon: "\uE7C3"; title: "What is it like there?"; sub: "The full report on a place you are not at: character, weather, spots, what's on." }
+                RowLayout { spacing: 10; Field { id: there; Layout.fillWidth: true; glyph: "\uE707"; placeholderText: "Shibuya, Tokyo"; onAccepted: go(); function go() { if (text.trim()) page.run("report", "briefing", { place: text }) } } Btn { kind: "primary"; text: "Write it"; busy: !!page.waiting.report; enabled: Api.on && !busy && there.text.trim() !== ""; onClicked: there.go() } }
+            }
+            Answer { slot: "report"; what: "Reading up on it"; visible: page.tool === "report" && (!!page.waiting.report || !!page.results.report) }
+
+            // offline
+            Card {
+                visible: page.tool === "offline"
+                Layout.fillWidth: true
+                Empty { Layout.fillWidth: true; Layout.margins: 20; glyph: "\uE896"; title: "For when there is no signal"; text: "One page with the rate chart, emergency numbers, your hotel's taxi card and places nearby. Save it, then send it to your phone."
+                    Btn { kind: "primary"; text: "Make the pack"; glyph: "\uE896"; busy: !!page.waiting.offline; enabled: Api.on && !busy; onClicked: page.run("offline", "offline", {}, d => { saver.currentFile = Shell.suggestFile(d.files[0].name); saver.open() }) } }
+            }
+        }
+    }
+    FileDialog { id: saver; title: "Save the offline pack"; fileMode: FileDialog.SaveFile; nameFilters: ["A page to read offline (*.html)"]; onAccepted: Shell.saveText(page.results.offline.files[0].text, selectedFile) }
+}

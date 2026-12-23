@@ -2,6 +2,16 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 3.0.0
+- **New: a native desktop program** (Qt Quick, no browser engine): Today, Ask, Map, Nearby, Trips, Journal, Toolkit, How NineS is, Settings. Everything the Discord commands do for the traveler can be done there with a click.
+- **New: a map of your trail**, drawn by NineS from OpenStreetMap tiles in its own dark and light colors, with stops, cities, miles and a fly-to.
+- **New: the desk link**, a second small server inside NineS that only this computer can reach, with a new key at every start. The public phone server is unchanged and has none of it.
+- **Works while NineS is off:** the window shows the saved places, journal, trips and chat (read only) and can start NineS.
+- **Look:** one theme for everything (deep navy or clean light, blue to violet accents, the compass mark), following Windows, with a title bar in the same color, own weather pictures, a command palette (Ctrl+K), and motion that can be turned off.
+- **Fixed: place searches when the free map servers are down.** A slow server gets company after 2.5 seconds instead of blocking for 8, and when all Overpass servers fail, Photon answers from the same OpenStreetMap data.
+- **Fixed:** a setting change that logged a table no longer prints an error in the log; the check-up no longer shows a phone's serial number as its name.
+- Full notes: `docs/CHANGES_3.0.0.md`.
+
 ## 2.11.0
 - New writer: `LLM_PROVIDER=oracle` sends every model call (chat, briefs, digests, reflections, proposals, #break_room, the meeting room) to Oracle, the owner's AI app on another computer at home. NineS opens and watches an SSH tunnel to Oracle's model server, uses the model Oracle already has loaded (so it never throws out the owner's model), keeps requests inside Oracle's 16K window, and turns thinking off.
 - Web questions: Oracle has no web search here, so NineS looks the question up (key-free DuckDuckGo results page, `services/websearch.py`) and hands the results to Oracle; the answer lists what was looked up.
