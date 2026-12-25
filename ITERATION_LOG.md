@@ -228,3 +228,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: one line instead of a form.
 - Tests: 973 passed.
 
+## 5.0.0 (2026-12-24)
+- Goal: find anything again without knowing where it is.
+- Look upgrade: a search list with headings, two lines per hit and the day at the right.
+- Ease-of-use upgrade: one box instead of three pages.
+- Tests: 991 passed.
+

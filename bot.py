@@ -349,6 +349,13 @@ WHATS_NEW = {
         '• One bar shows where it went, and the list can be saved for a spreadsheet.\n'
         '• The dollars stay as they were on the day you wrote it down.'
     ),
+    "5.0.0": (
+        '🆕 **5.0.0**: one search for everything that is yours.\n'
+        '• Press **Ctrl K** and type a few letters: a booking code, a journal note, a kept place, a cost, a phrase, a stop or something you once asked.\n'
+        '• Enter opens it in the right place: the day of the trip, the day in the journal, the spot on the map.\n'
+        "• Accents don't matter: `sao miguel` finds São Miguel.\n"
+        '• It works without internet and while the background part of the program is off.'
+    ),
 }
 
 

@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import NineS
 
-// Ctrl+K: jump to a page, do a thing, or hand the words to NineS.
+// Ctrl+K: jump to a page, do a thing, find anything of yours again, or hand the words to NineS.
 Popup {
     id: pal
     property var app
@@ -39,11 +39,28 @@ Popup {
     readonly property var found: {
         const q = box.text.trim().toLowerCase()
         const hits = !q ? actions : actions.filter(a => q.split(/\s+/).every(w => (a.label + " " + a.hint).toLowerCase().includes(w)))
-        return q ? hits.concat([{ label: "Ask NineS: " + box.text.trim(), hint: "Send it as a question", glyph: "\uE8BD", run: () => app.open("ask", { text: box.text.trim() }) },
+        return q ? hits.slice(0, mine.length ? 3 : 20).map(a => Object.assign({ part: "Do" }, a)).concat(mine).concat([{ part: "Or", label: "Ask NineS: " + box.text.trim(), hint: "Send it as a question", glyph: "\uE8BD", run: () => app.open("ask", { text: box.text.trim() }) },
                                 { label: "Find nearby: " + box.text.trim(), hint: "Search places around you", glyph: "\uE721", run: () => app.open("nearby", { what: box.text.trim() }) }]) : hits
     }
+    // What is yours: places, journal, stops, trips, bookings, costs, phrases and answers.
+    readonly property var kinds: ({ kept: ["Kept place", "\uE735"], trip: ["Trip", "\uE709"], booking: ["Booking", "\uE8EC"], cost: ["Cost", "\uE8C7"], plan: ["Trip plan", "\uE787"], journal: ["Journal", "\uE82D"],
+                                    stop: ["You were here", "\uE81D"], phrase: ["Phrase", "\uE775"], chat: ["You asked", "\uE8BD"] })
+    property var mine: []
+    property int asked: 0
+    Timer {
+        id: look; interval: 140
+        onTriggered: {
+            const q = box.text.trim(), turn = ++pal.asked
+            if (q.length < 2) { pal.mine = []; return }
+            Api.call("recall", { q: q }, d => {
+                if (turn !== pal.asked) return
+                pal.mine = d.hits.map(h => ({ part: "Yours", label: h.title, under: h.detail, glyph: pal.kinds[h.kind][1], hint: pal.kinds[h.kind][0],
+                                              when: h.more || (h.day ? Fmt.fullDay(h.day) : h.at ? Fmt.day(h.at, h.zone) : ""), run: () => pal.app.open(h.go[0], h.go[1]) }))
+            }, () => { if (turn === pal.asked) pal.mine = [] })
+        }
+    }
     function choose(i) { const a = found[i]; if (!a) return; const job = a.run; pal.close(); job() }
-    onOpened: { box.clear(); at = 0; box.forceActiveFocus() }
+    onOpened: { box.clear(); mine = []; at = 0; box.forceActiveFocus() }
     enter: Transition { ParallelAnimation { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.fast } NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: Theme.medium; easing.type: Easing.OutCubic } } }
     exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Theme.fast } }
     Overlay.modal: Rectangle { color: Theme.dark ? "#a0050912" : "#55203050" }
@@ -56,8 +73,8 @@ Popup {
             implicitHeight: 50
             font.pixelSize: 16
             glyph: "\uE721"
-            placeholderText: "Go somewhere, do something, or just ask"
-            onTextChanged: pal.at = 0
+            placeholderText: "Go somewhere, find something of yours, or just ask"
+            onTextChanged: { pal.at = 0; look.restart() }
             Keys.onDownPressed: pal.at = Math.min(pal.found.length - 1, pal.at + 1)
             Keys.onUpPressed: pal.at = Math.max(0, pal.at - 1)
             onAccepted: pal.choose(pal.at)
@@ -66,7 +83,7 @@ Popup {
             id: listing
             Layout.fillWidth: true
             Layout.fillHeight: true
-            implicitHeight: Math.min(430, contentHeight)
+            implicitHeight: Math.min(500, contentHeight)
             clip: true
             model: pal.found
             currentIndex: pal.at
@@ -75,11 +92,31 @@ Popup {
             delegate: Rectangle {
                 required property var modelData
                 required property int index
-                width: listing.width; height: 50; radius: 13
-                color: index === pal.at ? Theme.wash(Theme.accent, 0.17) : "transparent"
-                Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; glyph: modelData.glyph; size: 16; color: parent.index === pal.at ? Theme.accent : Theme.muted }
-                Txt { x: 48; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.label; font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight; width: Math.min(implicitWidth, parent.width * 0.55) }
-                Txt { anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } text: modelData.key || modelData.hint; soft: true; font.pixelSize: 12; wrapMode: Text.NoWrap }
+                readonly property bool heads: !!modelData.part && (index === 0 || pal.found[index - 1].part !== modelData.part)
+                readonly property real lead: heads ? 28 : 0
+                width: listing.width; height: lead + (modelData.under ? 58 : 50); color: "transparent"
+                Txt { visible: parent.heads; x: 16; y: 9; text: parent.modelData.part || ""; color: Theme.accent; font.pixelSize: 12; font.weight: Font.DemiBold }
+                Rectangle { y: parent.lead; width: parent.width; height: parent.height - y; radius: 13; color: parent.index === pal.at ? Theme.wash(Theme.accent, 0.17) : "transparent" }
+                Item {
+                    id: row
+                    readonly property var it: parent.modelData
+                    y: parent.lead; width: parent.width; height: parent.height - y
+                    Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; glyph: row.it.glyph; size: 16; color: row.parent.index === pal.at ? Theme.accent : Theme.muted }
+                    Column {
+                        x: 48; anchors.verticalCenter: parent.verticalCenter
+                        width: side.x - x - 14
+                        spacing: 1
+                        Txt { text: row.it.label; font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight; width: parent.width }
+                        Txt { visible: !!row.it.under; text: row.it.under || ""; soft: true; font.pixelSize: 12; wrapMode: Text.NoWrap; elide: Text.ElideRight; width: parent.width }
+                    }
+                    Column {
+                        id: side
+                        anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                        spacing: 1
+                        Txt { anchors.right: parent.right; text: row.it.key || row.it.hint; soft: true; font.pixelSize: 12; wrapMode: Text.NoWrap }
+                        Txt { visible: !!row.it.when; anchors.right: parent.right; text: row.it.when || ""; soft: true; font.pixelSize: 12; wrapMode: Text.NoWrap }
+                    }
+                }
                 HoverHandler { cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) pal.at = parent.index }
                 TapHandler { onTapped: pal.choose(parent.index) }
             }

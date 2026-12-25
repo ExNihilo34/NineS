@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.0.0
+Ctrl+K finds anything the traveler has saved, not only pages and actions.
+- Full notes: `docs/CHANGES_5.0.0.md`.
+
 ## 4.9.0
 A trip keeps what it costs: one typed line per cost, a budget, and what is left for each day.
 - Full notes: `docs/CHANGES_4.9.0.md`.

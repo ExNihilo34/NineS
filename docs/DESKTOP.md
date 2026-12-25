@@ -5,7 +5,7 @@
 
 | Keys | |
 | --- | --- |
-| Ctrl+K | find a page or an action, or ask |
+| Ctrl+K | find a page, an action or anything of yours, or ask |
 | Ctrl+1 … Ctrl+5 | the pages |
 | Ctrl+F or Ctrl+L | the box: find a place, or ask |
 | Enter / Ctrl+Enter in the box | what NineS guessed / always ask |
@@ -35,6 +35,8 @@ Places in an answer (`services/mentions.py`): the agent gives the places it look
 `Here.qml` `names` holds the pins while a conversation owns the map; any other view takes the map back.
 Costs live in the trip too (`services/spending.py`, `pages/Spending.qml`). A typed line is read here, without a model. The dollars are fixed when
 a cost is written down; only a new amount or currency asks for a new rate.
+The search in Ctrl+K (`services/recall.py`) reads what the pages show anyway, with or without the engine. It never asks a model or the internet,
+because it runs while someone types. A new kind of saved thing gets a line in `_rows` there and a name in `kinds` in `pages/Palette.qml`.
 Why map first: `docs/CHANGES_4.0.0.md`.
 
 `Journal.qml` has a map of its own: it shows the day being read (`day`, which follows scrolling unless a line was chosen by hand, `held`).

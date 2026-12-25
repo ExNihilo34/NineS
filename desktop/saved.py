@@ -7,12 +7,12 @@ import json
 import re
 import sqlite3
 import time
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
-from services import finds, keeps, mentions, notices, phrases
+from services import finds, keeps, mentions, notices, phrases, recall
 from services import bookings, checklist, spending, today, zones
 from services.emergency import emergency
 from services.shapes import day_span, entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
@@ -75,7 +75,18 @@ def _spent(raw: dict, row: dict) -> dict:
     return spending.shown(spending.clean(raw.get("spent")), spending.number(raw.get("budget")) or 0.0, *ends, date.today())
 
 
-def _plan_days(text: str) -> list[dict]:
+def _date_of(label: str, start: str) -> str:
+    """The date behind "Thu Jan 14" or "Day 2" in a trip that starts on `start`; "" when the two don't fit."""
+    if not start:
+        return ""
+    first = date.fromisoformat(start)
+    if label.lower().startswith("day"):
+        return (first + timedelta(days=int(label.split()[-1]) - 1)).isoformat()
+    month, number = label.replace(",", " ").split()[-2:]
+    return next((d.isoformat() for d in (first + timedelta(days=n) for n in range(120)) if d.day == int(number) and f"{d:%b}" == month[:3]), "")
+
+
+def _plan_days(text: str, start: str = "") -> list[dict]:
     """The saved plan cut at its day headings ("## Thu Jan 14: ..."), for reading it without the engine."""
     days: list[list[str]] = []
     for line in text.splitlines():
@@ -85,7 +96,7 @@ def _plan_days(text: str) -> list[dict]:
             days.append(["", line])
         elif days:
             days[-1].append(line)
-    return [{"date": "", "label": label, "text": "\n".join(rest).strip(), **plan_parts("\n".join(rest))}
+    return [{"date": _date_of(label, start), "label": label, "text": "\n".join(rest).strip(), **plan_parts("\n".join(rest))}
             for label, *rest in days if label]
 
 
@@ -112,7 +123,7 @@ def answer(data_dir: Path, name: str, params: dict) -> Optional[dict]:
     if name == "phrase_sound":
         mp3 = phrases.sound(str(params.get("id") or ""), data_dir)
         return {"ok": True, "saved": True, "data": {"audio": base64.b64encode(mp3).decode("ascii")}} if mp3 else None
-    if name not in ("overview", "map", "journal", "conversation", "trips", "trip", "lookback", "day_trail", "nearby", "nearby_last", "finds") or not db.is_file():
+    if name not in ("overview", "map", "journal", "conversation", "trips", "trip", "lookback", "day_trail", "nearby", "nearby_last", "finds", "recall") or not db.is_file():
         return None
     try:
         data = _answer(Path(data_dir), db, name, params)
@@ -128,6 +139,10 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
     me = states[0]
     uid = me.user_id
     fix = bool(me.latitude or me.longitude)
+    if name == "recall":
+        journal, talk = _answer(data_dir, db, "journal", {"days": 3650}), _answer(data_dir, db, "conversation", {})
+        going = [{**row, "days": _plan_days(raw.get("itinerary") or "", row["start"]), "costs": spending.clean(raw.get("spent"))} for row, raw in _trips(data_dir, uid)]
+        return {"hits": recall.search(str(params.get("q") or ""), {**journal, **talk, "kept": keeps.grouped(None, [], data_dir / "keeps.json"), "trips": going, "phrases": phrases.book(data_dir)})}
     if name == "finds":
         return {"recent": finds.recent(data_dir / "finds.json")}
     if name in ("nearby", "nearby_last"):
@@ -144,7 +159,7 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
         for row, raw in _trips(data_dir, uid):
             if row["id"] == params.get("id"):
                 text = raw.get("itinerary") or ""
-                return {**row, "days": _plan_days(text), "itinerary": text, "places": [],
+                return {**row, "days": _plan_days(text, row["start"]), "itinerary": text, "places": [],
                         "kept": keeps.near(row["lat"], row["lon"], keeps.TRIP_MILES, data_dir / "keeps.json") if row["lat"] or row["lon"] else [],
                         "money": {}, "forecast": None, "spent": _spent(raw, row)}
         return None
@@ -177,7 +192,7 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
     plan = None
     for row, raw in sorted(_trips(data_dir, uid), key=lambda t: not t[0]["focus"]):
         if row["start"] and row["start"] <= day.isoformat() <= (row["end"] or day.isoformat()):
-            plan = today.plan_of(day, _plan_days(raw.get("itinerary") or ""), raw.get("been"), stops, row["bookings"])
+            plan = today.plan_of(day, _plan_days(raw.get("itinerary") or "", row["start"]), raw.get("been"), stops, row["bookings"])
         if plan:
             money = _spent(raw, row) if raw.get("spent") or raw.get("budget") else None
             plan = {**plan, "id": row["id"], "trip": row["title"], "spent": money and {k: money[k] for k in ("today", "each", "total", "budget")}}

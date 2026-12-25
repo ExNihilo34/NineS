@@ -32,7 +32,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from services import bookings, checklist, checkup, finds, keeps, mentions, live_config, metrics, notices, phrases, spending
+from services import bookings, checklist, checkup, finds, keeps, mentions, live_config, metrics, notices, phrases, recall, spending
 from services import today as today_plan
 from services.finds import nearby_dict
 from services import trip as trips
@@ -40,7 +40,7 @@ from services.categories import CATEGORIES, match_category, parse_filters, resol
 from services.llm import live_text
 from services.outlook import outlook
 from services.phone_photos import why_not
-from services.zones import Zones, spot
+from services.zones import Zones, mark, spot
 from services.shapes import (day_span, draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
                              thin_trail, trail_miles, turn_dict, visited, without_jumps)
 from services.tts import resolve_tts_lang, synthesize_pronunciation_mp3
@@ -421,6 +421,16 @@ class Desk:
     async def forget(self, params: dict) -> dict:
         await self.agent.clear_history(self.uid)
         return {}
+
+    @action("recall")
+    async def recall(self, params: dict) -> dict:
+        """One search over everything the traveler has. Stays on this PC; no model is asked."""
+        words = _text(params, "q", 120)
+        talk, kept = await self.conversation({"limit": 200}), await self._kept()
+        entries, stops = await self.storage.get_journal_entries(self.uid, since_ts=0, limit=2000), await self.storage.get_stops_since(self.uid, 0)
+        journal = {"entries": mark([entry_dict(e) for e in entries], self.zones.known), "stops": mark([stop_dict(s) for s in stops], self.zones.known)}   # known zones only: nothing is asked while typing
+        going = [{**self._trip_row(t, None), "days": self._plan_days(t), "costs": t.spent} for t in trips.list_trips(self.uid, include_past=True)]
+        return {"hits": await asyncio.to_thread(recall.search, words, {**journal, **talk, "kept": kept["places"], "trips": going, "phrases": phrases.book()})}
 
     # - places -
     @action("categories")

@@ -44,7 +44,7 @@ Item {
     property string drawn: ""
     onOpenChanged: { const other = !open || open.date !== drawn; drawn = open ? open.date : ""; if (other && !(open && open.rows.some(i => i.key === lit))) lit = ""; draw(other) }
 
-    function receive(q) { if (q.write) compose.start(null); if (q.show) show = ({ words: "days", stops: "days" })[q.show] || q.show; if (q.day) { show = "days"; wanted = q.day; go() } }
+    function receive(q) { if (q.at) q.day = Fmt.stamp(q.at, q.zone, "yyyy-MM-dd"); if (q.write) compose.start(null); if (q.show) show = ({ words: "days", stops: "days" })[q.show] || q.show; if (q.day) { show = "days"; wanted = q.day; go() } }
     property string wanted: ""
     function go() { if (!wanted || !d) return; const i = days.findIndex(x => x.date === wanted); if (i >= 0) { held = true; list.positionViewAtIndex(i, ListView.Beginning); day = wanted } else app.toast("Nothing is on record for that day.", ""); wanted = "" }
     function shown() { load() }

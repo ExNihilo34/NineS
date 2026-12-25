@@ -429,6 +429,7 @@ Every `.bat` file starts with a safety guard: inside a version folder named `Nin
 | `bookings.py` | Flights, stays and tables of a trip, read from a pasted confirmation or typed in. |
 | `finds.py` | The last answers to place searches, shown at once and without internet. |
 | `mentions.py` | The places an answer names, for the numbered pins beside the conversation. |
+| `recall.py` | One search over kept places, journal, stops, trips, bookings, costs, phrases and past answers. |
 | `spending.py` | What a trip costs: one typed line becomes an amount, a currency and a kind; budget and table. |
 | `today.py` | The day you are on during a trip, and the trip as a calendar file. |
 | `keeps.py`, `phrases.py` | The places you kept and your phrasebook (`data/`, on your computer only). |
