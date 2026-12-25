@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 5.1.0 (run 28). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 5.2.0 (run 29). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -57,6 +57,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 26 | 4.9.0 | costs of a trip: one typed line, dollars fixed that day, budget, what is left for each day, table | 973 passed |
 | 27 | 5.0.0 | one search over everything the traveler has, in Ctrl+K, with and without the engine | 991 passed |
 | 28 | 5.1.0 | journal notes saved at once, drafts kept, a note filed at one of the last stops with one click | 995 passed |
+| 29 | 5.2.0 | text and buttons in four sizes for the whole window, smallest height 580 | 1006 passed |
 
 ## Open problems
 - Phone photos (digests since 2.11.0, the Photos page since 3.6.0) stay empty until the owner allows it on the Mac: System

@@ -39,6 +39,8 @@ The search in Ctrl+K (`services/recall.py`) reads what the pages show anyway, wi
 because it runs while someone types. A new kind of saved thing gets a line in `_rows` there and a name in `kinds` in `pages/Palette.qml`.
 A journal note is written before anything is looked up (`services/journal.py`); its weather follows. What is being typed is kept as `draft` in the
 window's own settings file until it is saved.
+Text size: Qt takes its scale once, before the first window (`use_size` in `desktop/app.py`). Changing it ends the event loop with `AGAIN` and starts the
+program again. The smallest window is written in `Main.qml` and in `SMALLEST`; a test compares them.
 Why map first: `docs/CHANGES_4.0.0.md`.
 
 `Journal.qml` has a map of its own: it shows the day being read (`day`, which follows scrolling unless a line was chosen by hand, `held`).

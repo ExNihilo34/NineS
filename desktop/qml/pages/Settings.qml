@@ -43,6 +43,14 @@ Item {
                 Layout.fillWidth: true
                 Heading { icon: "\uE790"; title: "This window" }
                 Line { name: "Look"; hint: "Follow Windows, or always one or the other"; Segmented { options: [{ key: "system", label: "Windows" }, { key: "dark", label: "Dark" }, { key: "light", label: "Light" }]; value: Theme.look; onPicked: k => { Theme.look = k; Shell.setPref("look", k) } } }
+                Line {
+                    id: sizing
+                    readonly property var sizes: Shell.textSizes()
+                    visible: sizes.length > 0
+                    name: "Text and buttons"
+                    hint: sizes.length > 1 ? "The window closes for a moment and comes back in the new size" : "This screen has no room for a larger size"
+                    Segmented { options: sizing.sizes.map(s => ({ key: s, label: s + "%" })); value: Shell.textSize(); onPicked: k => Shell.setTextSize(k, "settings") }
+                }
                 Line { name: "Windows notifications"; hint: "A small message from Windows when NineS has news and this window is open but not in front"; Toggle { name: "Windows notifications"; on: Shell.pref("notify") !== false; onFlipped: to => { on = to; Shell.setPref("notify", to) } } }
                 Line { name: "Calm motion"; hint: "Turns off sliding, pulsing and fading"; Toggle { name: "Calm motion"; on: Theme.calm; onFlipped: to => { Theme.calm = to; Shell.setPref("calm", to) } } }
                 Line { name: "On your desktop"; hint: "Puts a NineS shortcut there"; Btn { small: true; text: "Add shortcut"; glyph: "\uE718"; onClicked: Shell.addToDesktop() } }

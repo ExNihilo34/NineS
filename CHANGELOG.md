@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.2.0
+Everything in the window can be larger: 110, 125 or 150 percent.
+- Full notes: `docs/CHANGES_5.2.0.md`.
+
 ## 5.1.0
 A journal note is safe at once, an unfinished one is kept, and it can be filed at one of the last stops with one click.
 - Full notes: `docs/CHANGES_5.1.0.md`.

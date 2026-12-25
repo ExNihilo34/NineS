@@ -240,3 +240,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: drafts, and one click for "back then, over there".
 - Tests: 995 passed.
 
+## 5.2.0 (2026-12-24)
+- Goal: readable from farther away.
+- Look upgrade: the whole window in four sizes.
+- Ease-of-use upgrade: one choice in the settings instead of a Windows-wide change.
+- Tests: 1006 passed.
+

@@ -35,6 +35,7 @@ Popup {
         { label: "Offline pack", hint: "Save it before a dead zone", glyph: "\uE896", run: () => app.open("toolkit", "offline") },
         { label: "What's new", hint: "Every version in plain words", glyph: "\uE735", run: () => app.open("engine", "news") },
         { label: "Connect my phone", hint: "Location page, app and OwnTracks", glyph: "\uE8EA", run: () => app.open("settings", "phone") },
+        { label: "Larger or smaller text", hint: "The size of everything in the window", glyph: "\uE8D2", run: () => app.open("settings") },
         { label: Theme.dark ? "Light look" : "Dark look", hint: "Switch the colors", glyph: Theme.dark ? "\uE706" : "\uE708", run: () => { Theme.look = Theme.dark ? "light" : "dark"; Shell.setPref("look", Theme.look) } }]
     readonly property var found: {
         const q = box.text.trim().toLowerCase()

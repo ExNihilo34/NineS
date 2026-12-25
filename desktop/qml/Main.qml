@@ -11,7 +11,7 @@ ApplicationWindow {
     width: 1340
     height: 880
     minimumWidth: 960
-    minimumHeight: 640
+    minimumHeight: 580
     visible: true
     title: "NineS"
     color: Theme.bg
@@ -76,6 +76,8 @@ ApplicationWindow {
         const g = Shell.pref("window")
         if (g && g.w >= minimumWidth && Shell.onScreen(g.x, g.y, g.w, g.h)) { x = g.x; y = g.y; width = g.w; height = g.h }
         if (g && g.max) visibility = Window.Maximized
+        const back = Shell.pref("reopen")                 // back after a change of size: to where that was done
+        if (back) { Shell.setPref("reopen", ""); Qt.callLater(() => open(back)) }
     }
     Connections { target: Api; function onOnChanged() { win.loadKept() } }
     onClosing: {

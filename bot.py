@@ -363,6 +363,12 @@ WHATS_NEW = {
         '• **Where**: one click files the note at a stop from today or yesterday, with its hour.\n'
         '• In the Journal, a pencil on every stop starts a note about it.'
     ),
+    "5.2.0": (
+        '🆕 **5.2.0**: larger text and buttons.\n'
+        '• Under NineS, Settings, **Text and buttons**: 110, 125 or 150 percent, for the whole window. It closes for a moment and comes back in the new size, on the same page.\n'
+        '• Only sizes that fit your screen are offered.\n'
+        '• The window can be made lower than before, so it fits small laptop screens.'
+    ),
 }
 
 

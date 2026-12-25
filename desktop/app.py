@@ -8,6 +8,7 @@ import json
 import logging
 import logging.handlers
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -27,6 +28,10 @@ from desktop.mapview import MapView, Tiles
 HERE = Path(__file__).resolve().parent
 logger = logging.getLogger("desktop")
 PHOTO_SIDE = 1568                     # the longest side a picture is sent with
+SIZES = (100, 110, 125, 150)          # percent, for text, buttons and everything else in the window
+SMALLEST = (960, 580)                 # the smallest window the pages are made for (Main.qml)
+AGAIN = 77                            # the event loop ends with this when the window should come back in another size
+PLAIN = "NINES_PLAIN_SIZE"            # set for one start when the chosen size does not fit the screen
 
 
 def program_version() -> str:
@@ -65,6 +70,7 @@ class Shell(QObject):
         self._prefs = self._read_prefs()
         self._player = native.Player()
         self.window: Any = None
+        self.size = 100
         QGuiApplication.styleHints().colorSchemeChanged.connect(lambda _: self.schemeChanged.emit())
 
     # - text -
@@ -147,6 +153,34 @@ class Shell(QObject):
         except OSError:
             logger.warning("The window's preferences could not be saved")
         self.prefsChanged.emit()
+
+    # - text and button size: Qt reads it once, before the first window, so the window closes and comes back -
+    @Slot(result=int)
+    def textSize(self) -> int:
+        return self.size
+
+    @Slot(result="QVariantList")
+    def textSizes(self) -> list[int]:
+        """The sizes that leave room for the smallest window on this screen; [] when Windows or the user scales Qt already."""
+        screen = self.window.screen() if self.window is not None else QGuiApplication.primaryScreen()
+        if screen is None or (self.size == 100 and os.environ.get("QT_SCALE_FACTOR")):
+            return []
+        room = screen.availableGeometry()
+        return [s for s in SIZES if s == self.size or fits(room.width(), room.height(), self.size, s)]
+
+    @Slot(int, str)
+    def setTextSize(self, size: int, page: str) -> None:
+        if size not in self.textSizes() or size == self.size:
+            return
+        win, old = self.window, self.pref("window") or {}
+        if win is not None:
+            full = bool(win.windowStates() & Qt.WindowState.WindowMaximized)
+            x, y, w, h = ((old.get(k) or d) for k, d in (("x", 80), ("y", 60), ("w", 1340), ("h", 880))) if full else (win.x(), win.y(), win.width(), win.height())
+            f = self.size / size                             # the same spot and the same outside on the screen
+            self.setPref("window", {"x": round(x * f), "y": round(y * f), "w": max(SMALLEST[0], round(w * f)), "h": max(SMALLEST[1], round(h * f)), "max": full})
+        self.setPref("size", size)
+        self.setPref("reopen", page)
+        QGuiApplication.exit(AGAIN)
 
     # The last Today screen, so the next start shows something at once instead of an empty page.
     @Slot(str)
@@ -289,6 +323,32 @@ def _qt_message(kind: Any, context: Any, text: str) -> None:
         print(text, file=sys.stderr, flush=True)
 
 
+def fits(width: int, height: int, now: int, wanted: int) -> bool:
+    """Whether a screen of this size, measured at `now` percent, still holds the smallest window at `wanted` percent."""
+    return width * now / wanted >= SMALLEST[0] and height * now / wanted >= SMALLEST[1] + 32
+
+
+def use_size(home: Path) -> int:
+    """Before the first window: hand the chosen size to Qt. A scale somebody set for Qt themselves is left alone."""
+    if os.environ.get("QT_SCALE_FACTOR") or os.environ.get(PLAIN):
+        return 100
+    try:
+        size = json.loads((home / "data" / "desk_prefs.json").read_text(encoding="utf-8")).get("size")
+    except (OSError, ValueError, AttributeError):
+        return 100
+    if size not in SIZES or size == 100:
+        return 100
+    os.environ["QT_SCALE_FACTOR"] = str(size / 100)
+    return size
+
+
+def _start_again(size: int, plain: bool = False) -> None:
+    env = {k: v for k, v in os.environ.items() if k != PLAIN and not (size != 100 and k == "QT_SCALE_FACTOR")}
+    if plain:
+        env[PLAIN] = "1"
+    subprocess.Popen([sys.executable, *sys.orig_argv[1:]], env=env)
+
+
 def _already_open(name: str) -> bool:
     """True when another NineS window took over (it comes to the front)."""
     socket = QLocalSocket()
@@ -301,11 +361,12 @@ def _already_open(name: str) -> bool:
     return True
 
 
-def build(home: Path, app: QGuiApplication) -> tuple[QQmlApplicationEngine, Shell, EngineLink]:
+def build(home: Path, app: QGuiApplication, size: int = 100) -> tuple[QQmlApplicationEngine, Shell, EngineLink]:
     """Everything but the event loop, so tests and the screenshot tool can use the real window."""
     version = program_version()
     QQuickStyle.setStyle("Basic")
     shell, link = Shell(home, version), EngineLink(home / "data")
+    shell.size = size
     MapView.tiles = Tiles(home / "data" / "map_cache", version, app)
     qmlRegisterType(MapView, "NineSNative", 1, 0, "MapView")
     engine = QQmlApplicationEngine()
@@ -335,17 +396,22 @@ def main(argv: Optional[list[str]] = None) -> int:
     if native.WINDOWS:                                # its own taskbar button instead of Python's
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("NineS.Desktop")
+    size = use_size(home)
     app = QGuiApplication([sys.argv[0], *rest])
     app.setApplicationName("NineS")
     app.setWindowIcon(QIcon(str(HERE / "assets" / "nines.ico")))
     name = f"NineS-Desktop-{getpass.getuser()}"
     if _already_open(name):
         return 0
+    if size != 100 and app.screens() and not any(fits(s.availableGeometry().width(), s.availableGeometry().height(), 100, 100) for s in app.screens()):
+        logger.info("Size %d %% does not fit this screen; starting at 100 %%", size)
+        _start_again(size, plain=True)
+        return 0
     QLocalServer.removeServer(name)
     server = QLocalServer()
     server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
     server.listen(name)
-    engine, shell, link = build(home, app)
+    engine, shell, link = build(home, app, size)
     if not engine.rootObjects():
         logger.error("The window could not be built")
         return 1
@@ -360,4 +426,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     code = app.exec()
     shell.close()
     del engine
+    if code == AGAIN:
+        server.close()                                # the next window must not find this one and step back
+        QLocalServer.removeServer(name)
+        _start_again(size)
+        return 0
     return code
