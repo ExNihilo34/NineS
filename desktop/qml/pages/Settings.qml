@@ -18,7 +18,8 @@ Item {
     readonly property var about: ({ "Searches": "How far to look, and how many places to show.", "Briefings": "A short report when you arrive somewhere new.",
                                     "Notes I send by myself": "What NineS may tell you on Discord without being asked.", "Thinking": "What writes NineS's words." })
     readonly property var sections: s ? s.settings.reduce((a, x) => { if (!a.includes(x.section)) a.push(x.section); return a }, []) : []
-    onPartChanged: scroll.contentY = 0
+    onPartChanged: { scroll.contentY = 0; phone = null }
+    Connections { target: page.app; function onPageChanged() { page.phone = null } }      // a private code never waits behind another page
     function shown() { load() }
     Component.onCompleted: load()
     Connections { target: Api; function onOnChanged() { page.load() } }
@@ -86,14 +87,74 @@ Item {
 
             Card { visible: !Api.on && page.part !== "window"; flat: true; pad: 0; Layout.fillWidth: true; Empty { Layout.fillWidth: true; Layout.margins: 12; glyph: "\uE713"; title: "The rest needs NineS running"; text: "Start it with the button above, and its settings appear here." } }
 
-            Part {
+            Card {                                         // the phone: what to do on the left, the code to scan on the right
+                id: phones
                 visible: Api.on && page.part === "phone"
-                Heading { big: true; Layout.bottomMargin: 14; title: "Your phone"; sub: page.phone && page.phone.last ? "Last heard from it " + Fmt.ago(page.phone.last.recorded_at, Fmt.tick) : "How NineS knows where you are"; Btn { small: true; text: page.phone ? "Hide the links" : "Show the links"; onClicked: { if (page.phone) page.phone = null; else Api.call("phone", {}, d => page.phone = d) } } }
-                Txt { visible: !!page.phone; text: "These links are private: anyone who has one can send locations as you. Scan the code with your own phone's camera, or copy the link."; color: Theme.warn; font.pixelSize: 13; Layout.fillWidth: true; Layout.bottomMargin: 8 }
-                Txt { visible: !page.phone; text: "The iPhone app, the location page and OwnTracks each have a private link. Show them when your phone is in your hand."; color: Theme.text2; Layout.fillWidth: true }
-                Repeater {
-                    model: page.phone ? [["The iPhone app", "Open it in Safari, then Share, Add to Home Screen", page.phone.app], ["Location page", "Sends where you are while it is open", page.phone.page], ["OwnTracks address", "In OwnTracks: Settings, Mode HTTP, paste it as the URL. It keeps sending by itself", page.phone.owntracks], ["Status page", "Is NineS OK? From anywhere", page.phone.status]] : []
-                    Line { required property var modelData; name: modelData[0]; hint: modelData[1]; Btn { small: true; text: "Scan"; glyph: "\uED14"; onClicked: scan.show(modelData[0], modelData[1], modelData[2]) } Btn { small: true; text: "Copy link"; glyph: "\uE8C8"; onClicked: Shell.copy(modelData[2], "Link copied. Treat it like a password.") } }
+                flat: true; pad: 0; gap: 18; Layout.fillWidth: true
+                property string way: "app"
+                readonly property var ways: ({
+                    app: { name: "The iPhone app", about: "Today's plan, costs, notes and phrases on your phone. It opens without a signal.",
+                           steps: ["Show the code and point the iPhone's camera at it.", "Tap the link that appears. It needs to open in Safari.", "Tap Share, then Add to Home Screen.", "Open NineS from its new icon and tap Check in once, so it may use your location."] },
+                    owntracks: { name: "OwnTracks", about: "A free app that sends where you are by itself, also when nothing is open.",
+                           steps: ["Install OwnTracks from the App Store.", "In its settings, set the mode to HTTP.", "Scan the code, copy the link it shows and paste it as the URL.", "Allow it to use your location always."] },
+                    page: { name: "Location page", about: "Sends where you are while the page is open. Nothing to install.",
+                           steps: ["Show the code and point the phone's camera at it.", "Tap the link and allow the location.", "Leave the page open while you walk."] },
+                    status: { name: "Status page", about: "Is NineS all right? One look, from anywhere.",
+                           steps: ["Show the code and point the phone's camera at it.", "Tap the link and keep it as a bookmark."] }
+                })
+                readonly property string link: page.phone ? page.phone[way] : ""
+                readonly property string code: link ? Shell.code(link) : ""
+                function reveal() { Api.call("phone", {}, d => { page.phone = d; away.restart() }) }
+                Timer { id: away; interval: 180000; onTriggered: page.phone = null }      // a private code does not stay on the screen
+                Heading { big: true; title: "Your phone"; sub: page.app.overview && page.app.overview.phone_known ? "Connected. Here you can add another way, or a new phone." : "Not connected yet. The iPhone app is the best start." }
+                Flow { Layout.fillWidth: true; spacing: 8; Repeater { model: ["app", "owntracks", "page", "status"]; Chip { required property string modelData; text: phones.ways[modelData].name; on: phones.way === modelData; onClicked: phones.way = modelData } } }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: width > 640 ? 2 : 1
+                    columnSpacing: 40; rowSpacing: 22
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+                        spacing: 14
+                        Txt { text: phones.ways[phones.way].about; font.pixelSize: 17; Layout.fillWidth: true; Layout.bottomMargin: 6 }
+                        Repeater {
+                            model: phones.ways[phones.way].steps
+                            RowLayout {
+                                required property string modelData
+                                required property int index
+                                spacing: 14
+                                Rectangle { width: 30; height: 30; radius: 15; color: Theme.wash(Theme.accent, 0.16); Layout.alignment: Qt.AlignTop; Txt { anchors.centerIn: parent; text: index + 1; color: Theme.accent; font.weight: Font.DemiBold } }
+                                Txt { text: modelData; Layout.fillWidth: true; Layout.topMargin: 4 }
+                            }
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.alignment: Qt.AlignTop | Qt.AlignHCenter
+                        Layout.preferredWidth: 280; Layout.maximumWidth: 280
+                        spacing: 12
+                        Rectangle {
+                            Layout.alignment: Qt.AlignHCenter
+                            width: 280; height: 280; radius: 22
+                            color: phones.code ? "#ffffff" : Theme.inset
+                            border { width: phones.code ? 0 : 1; color: Theme.line }
+                            Image { visible: phones.code !== ""; anchors { fill: parent; margins: 8 } source: phones.code; smooth: false; fillMode: Image.PreserveAspectFit; Accessible.name: "Code for " + phones.ways[phones.way].name }
+                            ColumnLayout {
+                                visible: !phones.code
+                                anchors.centerIn: parent
+                                width: 220; spacing: 14
+                                Icon { glyph: "\uED14"; size: 40; color: Theme.text2; Layout.alignment: Qt.AlignHCenter }
+                                Btn { visible: !page.phone; kind: "primary"; text: "Show the code"; Layout.alignment: Qt.AlignHCenter; onClicked: phones.reveal() }
+                                Txt { visible: !!page.phone; text: "The code maker isn't installed. Copy the link instead."; soft: true; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true }
+                            }
+                        }
+                        RowLayout {
+                            visible: !!page.phone
+                            Layout.alignment: Qt.AlignHCenter
+                            spacing: 8
+                            Btn { small: true; text: "Copy link"; glyph: "\uE8C8"; onClicked: Shell.copy(phones.link, "Link copied. Treat it like a password.") }
+                            Btn { small: true; kind: "ghost"; text: "Hide"; onClicked: page.phone = null }
+                        }
+                        Txt { text: page.phone ? "Private, like a password. It hides by itself after three minutes." : "The code is private. Show it when your phone is in your hand."; color: page.phone ? Theme.warn : Theme.text2; font.pixelSize: 13; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true }
+                    }
                 }
             }
 
@@ -162,14 +223,5 @@ Item {
                 RowLayout { Field { id: off; Layout.fillWidth: true; placeholderText: "Switch off a built-in word, such as house" } Btn { text: "Switch off"; enabled: off.text.trim() !== ""; onClicked: Api.call("word_remove", { word: off.text }, () => { off.clear(); page.load() }) } Btn { kind: "ghost"; text: "Reset words"; onClicked: Api.call("learned_reset", { what: "words" }, () => { page.load(); page.app.toast("Back to the built-in words", "ok") }) } }
             }
         }
-    }
-    Sheet {
-        id: scan
-        property string picture
-        wide: 440
-        function show(name, how, link) { title = name; sub = how; picture = Shell.code(link); if (picture) open(); else page.app.toast("The code maker isn't installed. Copy the link instead.", "bad") }
-        onClosed: picture = ""
-        Rectangle { Layout.alignment: Qt.AlignHCenter; width: 300; height: 300; radius: 22; color: "#ffffff"; Image { anchors { fill: parent; margins: 8 } source: scan.picture; smooth: false; fillMode: Image.PreserveAspectFit; Accessible.name: "QR code" } }
-        Txt { text: "Point your phone's camera at it and tap the link that appears. The code is private: it was made on this PC and disappears when you close this."; soft: true; font.pixelSize: 13; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true }
     }
 }

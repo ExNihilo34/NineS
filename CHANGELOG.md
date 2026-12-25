@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.13.0
+The page that connects a phone shows the steps and the code to scan side by side.
+- Full notes: `docs/CHANGES_5.13.0.md`.
+
 ## 5.12.1
 Found in the final review: the list of checksums that comes with a release was wrong for two files.
 - Full notes: `docs/CHANGES_5.12.1.md`.

@@ -439,6 +439,11 @@ WHATS_NEW = {
         '• Two files had checksums that a fresh copy of NineS could not match. They match now, and a release with such files is refused.\n'
         '• Nothing else changes for you.'
     ),
+    "5.13.0": (
+        '🆕 **5.13.0**: connecting a phone, step by step.\n'
+        '• *NineS*, then *Your phone*: choose the iPhone app, OwnTracks or one of the pages. The steps stand on the left, the code to scan on the right.\n'
+        '• The code is private, so it hides when you leave the page, and by itself after three minutes.'
+    ),
 }
 
 

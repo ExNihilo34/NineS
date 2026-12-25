@@ -310,3 +310,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Goal: the release can be built from a fresh copy.
 - Tests: 1096 passed.
 
+## 5.13.0 (2026-12-24)
+- Goal: a phone is connected without looking anything up.
+- Look upgrade: steps and code on one calm page.
+- Ease-of-use upgrade: no box over the instructions, and private codes hide by themselves.
+- Tests: 1097 passed.
+

@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 5.13.0 (see docs\CHANGES_5.13.0.md)
+==============================================================================
+The page that connects a phone shows the steps and the code to scan side by
+  side.
+
+==============================================================================
 WHAT CHANGED IN 5.12.1 (see docs\CHANGES_5.12.1.md)
 ==============================================================================
 Found in the final review: the list of checksums that comes with a release was
