@@ -104,8 +104,8 @@ def fill(data: Path) -> None:
             await store.add_conversation_turns(USER, question, answer)
     asyncio.run(talk())
 
-    from services import checklist, trip as trips
-    first = date.today() + timedelta(days=19)
+    from services import checklist, today, trip as trips
+    first = today.local_date("Europe/Lisbon") - timedelta(days=1)               # the invented traveler is on the second day of the trip
     days = [first + timedelta(days=n) for n in range(4)]
     todo = checklist.starter("PT")
     for item in todo[:5]:
@@ -116,7 +116,7 @@ def fill(data: Path) -> None:
         "places": [{"name": n, "lat": a, "lon": o} for n, (a, o) in SIGHTS.items()]}))
     trips.update_trip(USER, lisbon.id, todo=todo)
     trips.save_trip(USER, trips.Trip.from_dict({"destination": "Kyoto", "city": "Kyoto", "country": "Japan", "country_code": "JP", "lat": 35.0116, "lon": 135.7681,
-                                                "start": (first + timedelta(days=60)).isoformat(), "end": (first + timedelta(days=67)).isoformat()}))
+                                                "start": (first + timedelta(days=80)).isoformat(), "end": (first + timedelta(days=87)).isoformat()}))
     trips.select_trip(USER, lisbon.id)
     from services import keeps, phrases
     phrases.add([{"said": a, "local": b, "sound": c, "tip": d} for a, b, c, d in (

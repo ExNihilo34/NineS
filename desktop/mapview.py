@@ -60,6 +60,14 @@ LIGHT = [(0, "#33415e"), (110, "#6b7a99"), (160, "#a9b8d6"), (190, "#bfd3f2"), (
          (238, "#edf1f8"), (245, "#f1f4fa"), (255, "#ffffff")]
 
 
+def ink_on(color: QColor) -> QColor:
+    """White on deep colours, dark on light ones, so a number on a marker can always be read (as `Theme.ink`)."""
+    def part(v: float) -> float:
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    light = 0.2126 * part(color.redF()) + 0.7152 * part(color.greenF()) + 0.0722 * part(color.blueF())
+    return QColor("#0b1220" if light > 0.19 else "#ffffff")
+
+
 class Tiles(QObject):
     """One shared store of tiles: memory, then disk, then the network."""
     arrived = Signal()
@@ -452,7 +460,7 @@ class MapView(QQuickPaintedItem):
         painter.drawEllipse(p, r, r)
         label = m.get("label")
         if label:
-            painter.setPen(QColor("#ffffff"))
+            painter.setPen(ink_on(color))
             font = painter.font()
             font.setPixelSize(max(9, round(r * 1.15)))
             font.setBold(True)

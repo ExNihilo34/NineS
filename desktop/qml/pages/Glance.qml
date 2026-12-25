@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls.Basic
 import NineS
 
 // Where you are, read from top to bottom: the place, what you might want now, the sky, your day, what comes next.
@@ -21,6 +22,7 @@ Item {
         briefing = true; showBrief = true
         Api.call("briefing", {}, d => { briefing = false; brief = d; app.refresh() }, m => { briefing = false; app.toast(m, "bad") })
     }
+    function tick(p, been) { Api.call("trip_been", { id: o.today.id, date: o.today.date, name: p.name, been: been }, () => app.refresh(), m => app.toast(m, "bad")) }
     // The first ideas follow the clock at the place where you are.
     readonly property var ideas: {
         Fmt.tick
@@ -83,6 +85,61 @@ Item {
                 Btn { kind: "primary"; text: "Brief me"; glyph: "\uE7C3"; busy: page.briefing; enabled: !!page.place && Api.on && !busy; Layout.fillWidth: true; onClicked: page.writeBrief() }
                 Btn { text: "Check in"; glyph: "\uE707"; enabled: Api.on; Layout.fillWidth: true; onClicked: page.checkIn() }
             }
+            // --- the plan for today, while a trip is on ---
+            Part {
+                id: plan
+                readonly property var d: page.o ? page.o.today || null : null
+                readonly property var ahead: d ? d.places.find(p => p.n === d.next) || null : null
+                visible: !!d
+                title: d ? d.title || "Today's plan" : ""
+                more: "Whole day"
+                onOpened: page.app.open("trips", { id: d.id, day: d.date })
+                Txt { text: plan.d ? plan.d.label + (plan.d.places.length ? "  ·  " + (plan.ahead ? plan.d.places.filter(p => p.been).length + " of " + plan.d.places.length + " seen" : "all seen, well done") : "") : ""; color: Theme.warn; font.weight: Font.DemiBold; font.pixelSize: 13; Layout.topMargin: -8; Layout.bottomMargin: 8 }
+                Txt { visible: !!plan.d && plan.d.places.length === 0; text: plan.d ? Shell.preview(plan.d.parts.map(p => (p.when ? p.when + ": " : "") + p.text).join("\n")) : ""; color: Theme.text2; Layout.fillWidth: true }
+                Repeater {
+                    model: plan.d ? plan.d.places : []
+                    AbstractButton {
+                        id: stop
+                        required property var modelData
+                        required property int index
+                        readonly property bool next: !!plan.ahead && plan.ahead.n === modelData.n
+                        readonly property bool last: index === plan.d.places.length - 1
+                        Layout.fillWidth: true
+                        Layout.topMargin: -10
+                        implicitHeight: words.implicitHeight + 20
+                        text: modelData.n + ". " + modelData.name + (modelData.been ? ", seen" : next ? ", next" : "")
+                        focusPolicy: Qt.TabFocus
+                        hoverEnabled: true
+                        onClicked: page.hub.lookAt(modelData)
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        background: Rectangle { x: 34; width: parent.width - 34; radius: 11; color: stop.hovered ? Theme.wash(Theme.accent, 0.1) : "transparent"; border.width: stop.visualFocus ? 2 : 0; border.color: Theme.accent }
+                        contentItem: Item {
+                            Rectangle { visible: !stop.last; x: 13; y: 24; width: 2; height: stop.height - 12; color: stop.modelData.been ? Theme.good : Theme.line }
+                            Rectangle {
+                                y: 4; width: 28; height: 28; radius: 14
+                                color: stop.modelData.been ? Theme.good : stop.next ? Theme.gold : Theme.accent2
+                                Txt { visible: !stop.modelData.been; anchors.centerIn: parent; text: stop.modelData.n; color: Theme.ink(stop.next ? Theme.gold : Theme.accent2); font.pixelSize: 13; font.weight: Font.Bold }
+                                Icon { visible: stop.modelData.been; anchors.centerIn: parent; glyph: "\uE73E"; size: 13; color: Theme.ink(Theme.good) }
+                            }
+                            ColumnLayout {
+                                id: words
+                                x: 42; y: 2; width: parent.width - 48
+                                spacing: 1
+                                Txt { text: stop.modelData.name; font.pixelSize: stop.next ? 18 : 14; font.weight: stop.next ? Font.Bold : Font.DemiBold; color: stop.modelData.been ? Theme.text2 : Theme.text; Layout.fillWidth: true }
+                                Txt { visible: text !== ""; text: [stop.modelData.when, stop.modelData.been || !page.place ? "" : Fmt.apart(page.place, stop.modelData).toFixed(1) + " mi away"].filter(x => x).join("  ·  "); soft: true; font.pixelSize: 12; Layout.fillWidth: true }
+                                RowLayout {
+                                    visible: stop.next
+                                    spacing: 8
+                                    Layout.topMargin: 6; Layout.bottomMargin: 4
+                                    Btn { kind: "primary"; small: true; text: "Take me there"; glyph: "\uE816"; onClicked: Shell.openLink(Fmt.route([page.place || stop.modelData, stop.modelData])) }
+                                    Btn { small: true; text: "Been there"; glyph: "\uE73E"; enabled: Api.on; onClicked: page.tick(stop.modelData, true) }
+                                }
+                            }
+                            IconBtn { visible: !stop.next && Api.on && (stop.hovered || stop.visualFocus || hovered || visualFocus); anchors { right: parent.right; rightMargin: 4; top: parent.top } size: 30; glyph: stop.modelData.been ? "\uE7A7" : "\uE73E"; tip: stop.modelData.been ? "Not yet" : "Been there"; onClicked: page.tick(stop.modelData, !stop.modelData.been) }
+                        }
+                    }
+                }
+            }
             Flow {
                 visible: !!page.place
                 Layout.fillWidth: true
@@ -101,7 +158,7 @@ Item {
                 onOpened: page.hub.show("kept")
                 Repeater {
                     model: reach.rows.slice(0, 3)
-                    Entry { required property var modelData; glyph: "\uE735"; name: modelData.name; more: modelData.miles.toFixed(1) + " mi"; onClicked: page.hub.receive({ kept: true, id: modelData.id }) }
+                    Entry { required property var modelData; glyph: "\uE735"; tint: Theme.gold; name: modelData.name; more: modelData.miles.toFixed(1) + " mi"; onClicked: page.hub.receive({ kept: true, id: modelData.id }) }
                 }
             }
 

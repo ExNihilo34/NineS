@@ -6,14 +6,14 @@
 
 ## 🖥️ The desktop program
 
-![Here: where you are, one box to find or ask, the weather hour by hour, on a map that stays](docs/pictures/today.jpg)
+![Here, on a trip: where you are, what is next in today's plan, and one box to find or ask, on a map that stays](docs/pictures/today.jpg)
 
 NineS has its own native window on Windows, dark or light: one map screen for where you are, what is around you, your trail and the conversation (with pictures), trips with a list to get ready, a journal, a travel toolkit, health and settings. It is a real desktop program (Qt), not a browser.
 
 | | | |
 | --- | --- | --- |
 | ![Cafes nearby, numbered in the list and on the map](docs/pictures/find.jpg) | ![A month of walks](docs/pictures/map.jpg) | ![A trip: every day's stops, numbered on the map](docs/pictures/trips.jpg) |
-| ![The journal: a day's stops and notes beside the walk they belong to](docs/pictures/journal.jpg) | ![The places you kept, in gold](docs/pictures/kept.jpg) | |
+| ![The journal: a day's stops and notes beside the walk they belong to](docs/pictures/journal.jpg) | ![The places you kept, in gold](docs/pictures/kept.jpg) | ![The phrasebook: every phrase stays, with its sound](docs/pictures/phrases.jpg) |
 
 Set it up once with `.venv\Scripts\python.exe tools\install_nines.py desktop <NineS folder>`, then double-click **NineS**. How it works: [docs/DESKTOP.md](docs/DESKTOP.md). To look around without your own data: `tools\demo_home.py`. The pictures show an invented traveler; map data © OpenStreetMap contributors.
 
@@ -426,6 +426,7 @@ Every `.bat` file starts with a safety guard: inside a version folder named `Nin
 | `places.py` | "Elsewhere mode": answers about a place you name rather than where your phone is. |
 | `trip.py` | Your trips: dates, notes and day-by-day plans for places you're going. |
 | `journal.py` | Builds the Travel Log & Journal and its exports. |
+| `today.py` | The day you are on during a trip, and the trip as a calendar file. |
 | `keeps.py`, `phrases.py` | The places you kept and your phrasebook (`data/`, on your computer only). |
 | `storage.py` | The local database (stops, GPS history, journal). |
 | `backup.py` | Makes a daily copy of the database and keeps the last 14. |

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from typing import Any, Optional
 
 from services import keeps, notices, phrases
-from services import checklist, zones
+from services import checklist, today, zones
 from services.emergency import emergency
 from services.shapes import day_span, entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
 
@@ -161,6 +161,14 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
                 "points": len(points), "miles": trail_miles(lines), "cities": visited(stops),
                 "here": [me.latitude, me.longitude] if fix else None,
                 "hotel": [me.hotel_lat, me.hotel_lon] if me.hotel_lat else None}
+    day = today.local_date(zoned.get(zones.spot({"lat": me.latitude, "lon": me.longitude}), "") if fix else "")
+    plan = None
+    for row, raw in sorted(_trips(data_dir, uid), key=lambda t: not t[0]["focus"]):
+        if row["start"] and row["start"] <= day.isoformat() <= (row["end"] or day.isoformat()):
+            plan = today.plan_of(day, _plan_days(raw.get("itinerary") or ""), raw.get("been"), stops)
+        if plan:
+            plan = {**plan, "id": row["id"], "trip": row["title"]}
+            break
     last = _rows(db, "SELECT * FROM travel_journal WHERE user_id=? ORDER BY created_at DESC LIMIT 1", (uid,))
     focus = next((row for row, _ in _trips(data_dir, uid) if row["focus"]), None)
     try:
@@ -177,5 +185,5 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
                       "sun": sun_times(me.latitude, me.longitude, time.time())} if fix else None,
             "check": {"title": "NineS is not running", "level": "problem", "lines": []},
             "stops": [stop_dict(s) for s in stops], "miles_today": trail_miles(lines), "pings_today": len(points),
-            "journal": zones.mark([entry_dict(last[0])], zoned)[0] if last else None, "trip": focus, "briefing": briefing,
+            "journal": zones.mark([entry_dict(last[0])], zoned)[0] if last else None, "trip": focus, "today": plan, "briefing": briefing,
             "news": {"count": sum(n["new"] for n in notices.latest(data_dir / "notices.json")), "title": "", "at": 0}}

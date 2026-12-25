@@ -223,7 +223,7 @@ class Shell(QObject):
     @Slot(str, QUrl, result=bool)
     def saveText(self, text: str, where: QUrl) -> bool:
         try:
-            Path(where.toLocalFile()).write_text(text, encoding="utf-8")
+            Path(where.toLocalFile()).write_text(text.replace("\r\n", "\n"), encoding="utf-8")       # Windows writes its own line ends
         except OSError:
             self.toast.emit("That file could not be written. Try another folder.", "bad")
             return False

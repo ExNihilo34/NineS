@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 4.5.0
+During a trip the first screen answers "what now?" from your own plan, and a trip can be saved as a calendar file.
+- Full notes: `docs/CHANGES_4.5.0.md`.
+
 ## 4.4.0
 The toolkit became a list that answers at a glance, with the chosen tool beside it, and "Say it" became a phrasebook that keeps what it learned.
 - Full notes: `docs/CHANGES_4.4.0.md`.

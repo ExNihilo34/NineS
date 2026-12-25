@@ -21,6 +21,7 @@ from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
 from services import checklist, keeps
+from services import today as today_plan
 from services import usual as past_weather
 from services.live_config import DATA_DIR, _lock, _write, get_setting
 from services.location import NearbyPlace, build_directions_url, haversine_meters
@@ -80,6 +81,7 @@ class Trip:
     reminded: list[int] = field(default_factory=list)    # countdown heads-ups already posted (days before)
     previous_itinerary: str = ""  # the itinerary before the last rebuild (one step of undo)
     todo: list[dict[str, Any]] = field(default_factory=list)    # 3.7.0: the "get ready" list (services/checklist.py)
+    been: dict[str, bool] = field(default_factory=dict)  # 4.5.0: stops of the plan ticked by hand (services/today.py)
 
     @classmethod
     def from_dict(cls, raw: Any) -> "Trip":
@@ -105,6 +107,7 @@ class Trip:
             except ValueError:
                 setattr(trip, name, None)
         trip.todo = checklist.clean(trip.todo)
+        trip.been = today_plan.clean(trip.been)
         trip.searched = [str(x) for x in trip.searched] if isinstance(trip.searched, list) else []
         trip.places = [x for x in trip.places if isinstance(x, dict)] if isinstance(trip.places, list) else []
         trip.notes = [str(x) for x in trip.notes if x] if isinstance(trip.notes, list) else []

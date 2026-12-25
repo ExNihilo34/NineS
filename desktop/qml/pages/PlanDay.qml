@@ -56,7 +56,7 @@ ColumnLayout {
                             Keys.onSpacePressed: day.placePicked(place)
                             Accessible.role: Accessible.Button
                             Accessible.name: "Show " + (place ? place.name : "") + " on the map"
-                            Rectangle { x: 5; y: 5; width: 22; height: 22; radius: 11; color: Theme.accent2; Txt { anchors.centerIn: parent; text: pin.modelData; color: "white"; font.pixelSize: 12; font.weight: Font.Bold } }
+                            Rectangle { x: 5; y: 5; width: 22; height: 22; radius: 11; color: Theme.accent2; Txt { anchors.centerIn: parent; text: pin.modelData; color: Theme.ink(Theme.accent2); font.pixelSize: 12; font.weight: Font.Bold } }
                             Txt { id: name; x: 34; anchors.verticalCenter: parent.verticalCenter; width: pin.width - 44; text: pin.place ? pin.place.name : ""; font.pixelSize: 13; wrapMode: Text.NoWrap; elide: Text.ElideRight }
                             HoverHandler { id: hot; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: day.placePicked(pin.place) }

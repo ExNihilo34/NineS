@@ -313,6 +313,14 @@ WHATS_NEW = {
         "• The list of tools already says the number to call and today's rate.\n"
         '• The offline pack carries your phrases.'
     ),
+    "4.5.0": (
+        '🆕 **4.5.0**: the day you are on.\n'
+        "• While a trip is on, the first screen shows **today's plan**: what is behind you, what is next, how far it is, and one button to get there.\n"
+        '• Places tick themselves once your phone has stayed there. You can tick them by hand, too.\n'
+        '• The day changes at the time of the place, not at home.\n'
+        "• **To my calendar**, under a trip's days, saves the trip as a file any calendar opens.\n"
+        '• Numbers on the map are easier to read.'
+    ),
 }
 
 

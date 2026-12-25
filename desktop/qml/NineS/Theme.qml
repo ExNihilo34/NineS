@@ -26,6 +26,8 @@ QtObject {
     readonly property color gold: dark ? "#e3b341" : "#f0a11a"            // for things to look at (stars, the sun), not for text
     readonly property color bad: dark ? "#ff6b6b" : "#c22b2b"
     readonly property color code: dark ? "#1c2740" : "#e8eefa"
+    // The ink for a number on a coloured dot: dark on light colours, white on deep ones (the map does the same).
+    function ink(c) { const f = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b) > 0.19 ? "#0b1220" : "#ffffff" }
     function wash(c, a) { const k = typeof c === "string" ? Qt.color(c) : c; return Qt.rgba(k.r, k.g, k.b, a) }
 
     readonly property string display: "Segoe UI Variable Display"

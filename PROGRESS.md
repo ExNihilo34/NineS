@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 4.4.0 (run 21). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 4.5.0 (run 22). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -50,6 +50,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 19 | 4.2.0 | kept places: gold on the map, close by on the first screen, in the plan of a trip | 880 passed |
 | 20 | 4.3.0 | the journal day by day with its walk on the map; entries can be changed, taken out and put back | 887 passed |
 | 21 | 4.4.0 | the toolkit as a list with live facts; a phrasebook with sound that works offline; hospitals on the map | 893 passed |
+| 22 | 4.5.0 | today's plan on the first screen during a trip, stops that tick themselves, the trip as a calendar file | 898 passed |
 
 ## Open problems
 - Phone photos (digests since 2.11.0, the Photos page since 3.6.0) stay empty until the owner allows it on the Mac: System

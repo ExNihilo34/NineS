@@ -26,6 +26,7 @@ Five pages: **Here**, Trips, Journal, Toolkit, NineS. `Here.qml` owns the one ma
 its own (`Glance`, `Finds`, `Kept`, `Trail`, `Talk`) that is given `hub` and draws on `hub.map`. The panel tells the map how much it
 covers (`coverLeft`, `coverRight`), so the middle is always the middle of the free part. From 1400 pixels the conversation has its
 own column. `app.open("nearby", {what: "cafe"})` and the other older page names still work (`ways` in `Main.qml`).
+While a trip with a plan is on, `overview` carries `today` (`services/today.py`): the stops, which are behind you, and `next`.
 Why map first: `docs/CHANGES_4.0.0.md`.
 
 `Journal.qml` has a map of its own: it shows the day being read (`day`, which follows scrolling unless a line was chosen by hand, `held`).

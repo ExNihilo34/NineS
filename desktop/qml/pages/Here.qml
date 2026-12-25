@@ -37,19 +37,33 @@ Item {
     property var today: null
     readonly property var waiting: app.kept.filter(p => !p.been)            // kept places are gold on the map
     onWaitingChanged: drawToday()
-    function home() { if (place) tm.go(place.lat, place.lon, 14.2) }
+    readonly property var plan: o && o.today ? o.today.places : []           // today's stops of a trip, with their numbers
+    property var pins: []
+    // Where you are; on a trip, together with the next stop.
+    function home(slow) {
+        if (!place) return
+        const next = plan.find(p => p.n === o.today.next && Fmt.apart(place, p) < 40)
+        if (next) tm.show([[place.lat, place.lon], [next.lat, next.lon]], 110, slow !== false)
+        else if (slow === false) tm.jump(place.lat, place.lon, 14.2)
+        else tm.go(place.lat, place.lon, 14.2)
+    }
+    function lookAt(p) { tm.map.selected = pins.findIndex(x => x.plan === p.n); tm.go(p.lat, p.lon, 16) }
     function drawToday() {
         if (shows !== "glance") return
         tm.map.selected = -1
         tm.map.trail = today ? JSON.stringify(today.lines) : ""
-        tm.map.markers = JSON.stringify((today ? today.stops : []).map(s => ({ lat: s.lat, lon: s.lon, at: s.arrived, size: 7 })).concat(waiting.map(p => ({ lat: p.lat, lon: p.lon, size: 7, color: String(Theme.gold) }))))
+        const next = o && o.today ? o.today.next : 0
+        pins = (today ? today.stops : []).map(s => ({ lat: s.lat, lon: s.lon, at: s.arrived, size: 7, stop: s.id }))
+            .concat(waiting.map(p => ({ lat: p.lat, lon: p.lon, size: 7, color: String(Theme.gold), kept: p.id })))
+            .concat(plan.map(p => ({ lat: p.lat, lon: p.lon, size: p.n === next ? 14 : 11, label: p.been ? "\u2713" : "" + p.n, color: String(p.been ? Theme.good : p.n === next ? Theme.gold : Theme.accent2), plan: p.n })))
+        tm.map.markers = JSON.stringify(pins)
     }
     onOChanged: Api.call("map", { days: 1 }, d => { today = d; drawToday() }, () => {})
     property string placed: ""
     onPlaceChanged: {
         if (!place) return
         const now = place.lat.toFixed(4) + place.lon.toFixed(4)
-        if (now !== placed && shows === "glance") tm.jump(place.lat, place.lon, 14.2)
+        if (now !== placed && shows === "glance") home(false)
         placed = now
     }
     onShowsChanged: {
@@ -59,7 +73,7 @@ Item {
         else if (shows === "kept") need(kept).draw()
     }
     Connections { target: tm; function onCoversChanged() { settle.restart() } }
-    Timer { id: settle; interval: 80; onTriggered: { if (scene.shows === "glance" && scene.place) tm.jump(scene.place.lat, scene.place.lon, 14.2); else if (scene.shows === "finds") need(finds).draw(); else if (scene.shows === "trail") need(trail).draw(true); else if (scene.shows === "kept") need(kept).draw() } }
+    Timer { id: settle; interval: 80; onTriggered: { if (scene.shows === "glance" && tm.map.selected < 0) scene.home(false); else if (scene.shows === "finds") need(finds).draw(); else if (scene.shows === "trail") need(trail).draw(true); else if (scene.shows === "kept") need(kept).draw() } }
 
     TileMap {
         id: tm
@@ -72,8 +86,9 @@ Item {
             else if (scene.shows === "trail") need(trail).chosen = i
             else if (scene.shows === "kept") need(kept).pickAt(i)
             else if (i >= 0) {
-                const n = scene.today ? scene.today.stops.length : 0
-                scene.receive(i < n ? { trail: true, days: 1, stop: scene.today.stops[i].id } : { kept: true, id: scene.waiting[i - n].id })
+                const p = scene.pins[i]
+                if (p.plan) tm.map.selected = i
+                else scene.receive(p.stop !== undefined ? { trail: true, days: 1, stop: p.stop } : { kept: true, id: p.kept })
             }
         }
     }

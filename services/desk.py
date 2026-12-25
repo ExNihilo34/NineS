@@ -33,13 +33,14 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from services import checklist, checkup, keeps, live_config, metrics, notices, phrases
+from services import today as today_plan
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
 from services.hours import now_at
 from services.llm import live_text
 from services.outlook import outlook
 from services.phone_photos import why_not
-from services.zones import Zones
+from services.zones import Zones, spot
 from services.shapes import (day_span, draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
                              thin_trail, trail_miles, turn_dict, visited, without_jumps)
 from services.tts import resolve_tts_lang, synthesize_pronunciation_mp3
@@ -329,9 +330,23 @@ class Desk:
         out["journal"] = (done["entries"] or [None])[0]
         focus = trips.get_trip(self.uid)
         out["trip"] = self._trip_row(focus, focus) if focus else None
+        out["today"] = self._today(state, focus, done["stops"] or [], (out["weather"].get("now") or {}).get("timezone") or "")
         out["briefing"] = self._saved_briefing()
         out["news"] = notices.unread()
         return out
+
+    def _today(self, state: Any, focus: Any, stops: list, zone: str = "") -> Optional[dict]:
+        """Today's part of the plan of the trip you are on, or None."""
+        if not zone and self._has_fix(state):
+            zone = self.zones.known.get(spot({"lat": state.latitude, "lon": state.longitude}), "")
+        day = today_plan.local_date(zone)
+        on = [t for t in trips.list_trips(self.uid, include_past=True) if t.itinerary.strip() and t.start_date and t.start_date <= day <= (t.end_date or day)]
+        on.sort(key=lambda t: focus is None or t.id != focus.id)
+        for t in on:
+            plan = today_plan.plan_of(day, self._plan_days(t), t.been, stops)
+            if plan:
+                return {**plan, "id": t.id, "trip": t.title()}
+        return None
 
     @action("notices")
     async def notices(self, params: dict) -> dict:
@@ -570,13 +585,35 @@ class Desk:
         focus = trips.get_trip(self.uid)
         return {"trips": [self._trip_row(t, focus) for t in trips.list_trips(self.uid, include_past=True)]}
 
+    @staticmethod
+    def _plan_days(t: Any) -> list[dict]:
+        return [{"date": d.isoformat(), "label": f"{d:%a %b} {d.day}", "text": text, **plan_parts(text)}
+                for d, text in trips.itinerary_days(t)]
+
+    @action("trip_been")
+    async def trip_been(self, params: dict) -> dict:
+        """Tick a stop of the plan, or take the tick away."""
+        t = self._need_trip(params)
+        day, name = trips.parse_date(_text(params, "date", 10)), _text(params, "name", 200, "Which place?")
+        if day is None:
+            raise DeskError("Which day of the plan?")
+        trips.update_trip(self.uid, t.id, been={**t.been, today_plan.key(day, name): params.get("been") is not False})
+        return {"id": t.id}
+
+    @action("trip_calendar")
+    async def trip_calendar(self, params: dict) -> dict:
+        """The trip as a file any calendar can open."""
+        t = self._need_trip(params)
+        if not t.start:
+            raise DeskError("Give the trip its dates first. A calendar needs to know when.")
+        return {"name": f"{t.id}.ics", "text": today_plan.calendar_file(t, t.title(), self._plan_days(t))}
+
     @action("trip")
     async def trip(self, params: dict) -> dict:
         t = self._need_trip(params)
         row = self._trip_row(t, trips.get_trip(self.uid))
         try:
-            row["days"] = [{"date": d.isoformat(), "label": f"{d:%a %b} {d.day}", "text": text, **plan_parts(text)}
-                           for d, text in trips.itinerary_days(t)]
+            row["days"] = self._plan_days(t)
         except Exception:
             logger.warning("Desk: the day-by-day plan could not be cut into days")
             row["days"] = []

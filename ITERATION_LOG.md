@@ -198,3 +198,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: phrases stay and play without internet; show it big.
 - Tests: 893 passed.
 
+## 4.5.0 (2026-12-24)
+- Goal: the day you are on, first.
+- Look upgrade: the day as a line of stops, the next one in gold, on the panel and on the map.
+- Ease-of-use upgrade: one click from the first screen to the way there; the trip in your calendar.
+- Tests: 898 passed.
+

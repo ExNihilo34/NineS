@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import NineS
 
 // Trips the way they are looked at: the map stays, the panel beside it shows all trips or one of them. On a wide window
@@ -224,6 +225,7 @@ Item {
     }
 
     // --- the plan ---
+    FileDialog { id: calendar; property string text; title: "Save the trip for your calendar"; fileMode: FileDialog.SaveFile; nameFilters: ["Calendar file (*.ics)"]; onAccepted: if (Shell.saveText(text, selectedFile)) page.app.toast("Saved. Open the file to add the trip to your calendar.", "ok") }
     component Days: ColumnLayout {
         spacing: 14
         Txt { visible: page.stale; text: "Written before your last change. Write it again to match."; color: Theme.warn; font.pixelSize: 13; Layout.fillWidth: true }
@@ -272,7 +274,7 @@ Item {
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     background: Rectangle { radius: 14; color: glance.hovered ? Theme.wash(Theme.accent, 0.12) : "transparent"; border.width: glance.visualFocus ? 2 : 0; border.color: Theme.accent }
                     contentItem: Item {
-                        Rectangle { x: 10; y: 2; width: 26; height: 26; radius: 13; color: Theme.accent2; Txt { anchors.centerIn: parent; text: glance.index + 1; color: "white"; font.pixelSize: 13; font.weight: Font.Bold } }
+                        Rectangle { x: 10; y: 2; width: 26; height: 26; radius: 13; color: Theme.accent2; Txt { anchors.centerIn: parent; text: glance.index + 1; color: Theme.ink(Theme.accent2); font.pixelSize: 13; font.weight: Font.Bold } }
                         ColumnLayout {
                             id: said
                             x: 50; width: parent.width - 60
@@ -296,6 +298,7 @@ Item {
                 Btn { small: true; text: "Write it again"; glyph: "\uE72C"; busy: page.planning; enabled: Api.on && !busy; onClicked: page.plan("") }
                 Btn { small: true; visible: !!page.t && page.t.can_undo && !page.planning; text: "Earlier plan"; glyph: "\uE7A7"; onClicked: Api.call("trip_undo", { id: page.chosen }, () => { page.pick(page.chosen); page.app.toast("Switched to the plan before this one", "ok") }) }
                 Btn { small: true; text: "Copy"; glyph: "\uE8C8"; onClicked: Shell.copy(Shell.plain(page.t.itinerary), "Plan copied") }
+                Btn { small: true; visible: !!page.t && page.t.start !== ""; text: "To my calendar"; glyph: "\uE787"; enabled: Api.on; onClicked: Api.call("trip_calendar", { id: page.chosen }, d => { calendar.text = d.text; calendar.currentFile = Shell.suggestFile(d.name); calendar.open() }, m => page.app.toast(m, "bad")) }
                 Btn { small: true; text: "To Discord"; glyph: "\uE8F2"; busy: page.keeping; enabled: Api.on && !busy; onClicked: { page.keeping = true; Api.call("trip_thread", { id: page.chosen }, d => { page.keeping = false; page.app.toast("Saved in Discord as " + d.title, "ok") }, m => { page.keeping = false; page.app.toast(m, "bad") }) } }
             }
         }
