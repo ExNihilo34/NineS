@@ -6,13 +6,13 @@
 
 ## 🖥️ The desktop program
 
-![Today: where you are, the weather hour by hour, the next trip](docs/pictures/today.jpg)
+![Here: where you are, one box to find or ask, the weather hour by hour, on a map that stays](docs/pictures/today.jpg)
 
-NineS has its own native window on Windows, dark or light: today at a glance, chat with pictures, a map of your trail you can play back, places nearby, trips with a list to get ready, a journal, a travel toolkit, health and settings. It is a real desktop program (Qt), not a browser.
+NineS has its own native window on Windows, dark or light: one map screen for where you are, what is around you, your trail and the conversation (with pictures), trips with a list to get ready, a journal, a travel toolkit, health and settings. It is a real desktop program (Qt), not a browser.
 
-| | |
-| --- | --- |
-| ![A map with a week of walks](docs/pictures/map.jpg) | ![A trip with its list and day-by-day plan](docs/pictures/trips.jpg) |
+| | | |
+| --- | --- | --- |
+| ![Cafes nearby, numbered in the list and on the map](docs/pictures/find.jpg) | ![A month of walks](docs/pictures/map.jpg) | ![A trip with its list and day-by-day plan](docs/pictures/trips.jpg) |
 
 Set it up once with `.venv\Scripts\python.exe tools\install_nines.py desktop <NineS folder>`, then double-click **NineS**. How it works: [docs/DESKTOP.md](docs/DESKTOP.md). To look around without your own data: `tools\demo_home.py`. The pictures show an invented traveler; map data © OpenStreetMap contributors.
 

@@ -18,26 +18,26 @@ ApplicationWindow {
     font.family: Theme.body
     font.pixelSize: 14
 
-    property string page: "today"
+    property string page: "here"
     property var overview: null
     property bool overviewSaved: false
     property var colors: []                              // for tools/desk_access.py
     property bool awake: active                          // what moves by itself rests while the window is in the background
     property var tripsCache: null
-    readonly property bool roomy: width >= 1180
     readonly property var pages: [
-        { key: "today", label: "Today", glyph: "\uE80F", hint: "Where you are, at a glance" },
-        { key: "ask", label: "Ask NineS", glyph: "\uE8BD", hint: "Questions, photos, plans" },
-        { key: "map", label: "Map", glyph: "\uE707", hint: "Your trail and stops" },
-        { key: "nearby", label: "Nearby", glyph: "\uE721", hint: "Food, cash, restrooms, anything" },
+        { key: "here", label: "Here", glyph: "\uE707", hint: "Where you are and what is around you" },
         { key: "trips", label: "Trips", glyph: "\uE709", hint: "Plans, days and notes" },
         { key: "journal", label: "Journal", glyph: "\uE82D", hint: "What you did and where" },
         { key: "toolkit", label: "Toolkit", glyph: "\uE90F", hint: "Money, phrases, emergencies" },
-        { key: "engine", label: "How NineS is", glyph: "\uE95E", hint: "Health, news, what it learned" },
-        { key: "settings", label: "Settings", glyph: "\uE713", hint: "Alerts, phone, look" }]
+        { key: "nines", label: "NineS", glyph: "\uE713", hint: "Settings, health, what it learned" }]
+    // Things that live inside a page and can be opened by their own name.
+    readonly property var ways: ({ today: ["here", { glance: true }], ask: ["here", { talk: true }], map: ["here", { trail: true }], nearby: ["here", { finds: true }],
+                                   engine: ["nines", { tab: "health" }], settings: ["nines", { tab: "settings" }] })
 
     function applyTint() { Shell.tint(Theme.dark, String(Theme.rail), String(Theme.text)) }
     function open(key, what) {
+        const way = ways[key]
+        if (way) { what = Object.assign({}, way[1], typeof what === "string" ? (key === "settings" ? { show: what } : { tab: what }) : what || {}); key = way[0] }
         if (!pages.some(p => p.key === key)) return
         page = key
         const item = holder.item(key)
@@ -111,44 +111,26 @@ ApplicationWindow {
         Rectangle {
             id: rail
             Layout.fillHeight: true
-            Layout.preferredWidth: win.roomy ? 232 : 78
+            Layout.preferredWidth: 88
             color: Theme.wash(Theme.rail, 0.82)
-            Behavior on Layout.preferredWidth { NumberAnimation { duration: Theme.medium; easing.type: Easing.OutCubic } }
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.lineSoft }
             ColumnLayout {
-                anchors { fill: parent; margins: 14; topMargin: 18 }
-                spacing: 4
-                RowLayout {
-                    Layout.bottomMargin: 18
-                    Layout.leftMargin: 5
-                    Layout.maximumWidth: rail.width - 33
-                    spacing: 10
-                    Image { source: Assets + "mark.svg"; sourceSize: Qt.size(80, 80); Layout.preferredWidth: 40; Layout.preferredHeight: 40; Accessible.ignored: true }
-                    ColumnLayout {
-                        visible: win.roomy
-                        spacing: -2
-                        Txt { text: "NineS"; font.family: Theme.display; font.pixelSize: 21; font.weight: Font.Bold; font.letterSpacing: -0.4 }
-                        Txt { text: "Travel companion"; soft: true; font.pixelSize: 12 }
-                    }
-                    Item { visible: win.roomy; Layout.fillWidth: true }
-                    Bell { visible: win.roomy }
-                }
-                Bell { visible: !win.roomy; Layout.alignment: Qt.AlignHCenter; Layout.bottomMargin: 8 }
+                anchors { fill: parent; topMargin: 18; bottomMargin: 14 }
+                spacing: 6
+                Image { source: Assets + "mark.svg"; sourceSize: Qt.size(88, 88); Layout.preferredWidth: 44; Layout.preferredHeight: 44; Layout.alignment: Qt.AlignHCenter; Layout.bottomMargin: 14; Accessible.ignored: true }
                 Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: nav.implicitHeight
                     Rectangle {
-                        readonly property int index: win.pages.findIndex(p => p.key === win.page)
-                        y: index * 48; width: parent.width; height: 44; radius: 13
-                        gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Theme.wash(Theme.accent, 0.24) } GradientStop { position: 1; color: Theme.wash(Theme.accent2, 0.13) } }
+                        y: win.pages.findIndex(p => p.key === win.page) * 68; x: 8; width: parent.width - 16; height: 62; radius: 16
+                        gradient: Gradient { GradientStop { position: 0; color: Theme.wash(Theme.accent, 0.24) } GradientStop { position: 1; color: Theme.wash(Theme.accent2, 0.16) } }
                         border.color: Theme.wash(Theme.accent, 0.35)
                         Behavior on y { NumberAnimation { duration: Theme.medium; easing.type: Easing.OutCubic } }
-                        Rectangle { x: 0; width: 3; height: 20; radius: 2; anchors.verticalCenter: parent.verticalCenter; color: Theme.accent }
                     }
                     Column {
                         id: nav
                         width: parent.width
-                        spacing: 4
+                        spacing: 6
                         Repeater {
                             model: win.pages
                             AbstractButton {
@@ -156,58 +138,41 @@ ApplicationWindow {
                                 required property var modelData
                                 required property int index
                                 readonly property bool on: win.page === modelData.key
-                                width: nav.width; height: 44
+                                x: 8; width: nav.width - 16; height: 62
                                 text: modelData.label
                                 hoverEnabled: true
                                 focusPolicy: Qt.TabFocus
-                                onClicked: win.open(modelData.key)
+                                onClicked: win.open(modelData.key, on && modelData.key === "here" ? { glance: true } : undefined)
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                background: Rectangle { radius: 13; color: item.hovered && !item.on ? Theme.wash(Theme.accent, 0.08) : "transparent"; border.width: item.visualFocus ? 2 : 0; border.color: Theme.accent }
+                                background: Rectangle { radius: 16; color: item.hovered && !item.on ? Theme.wash(Theme.accent, 0.08) : "transparent"; border.width: item.visualFocus ? 2 : 0; border.color: Theme.accent }
                                 contentItem: Item {
-                                    Icon { x: win.roomy ? 14 : (parent.width - width) / 2; anchors.verticalCenter: parent.verticalCenter; glyph: item.modelData.glyph; size: 18; color: item.on ? Theme.accent : item.hovered ? Theme.text : Theme.muted }
-                                    Txt { visible: win.roomy; x: 46; anchors.verticalCenter: parent.verticalCenter; text: item.modelData.label; font.pixelSize: 15; font.weight: item.on ? Font.DemiBold : Font.Medium; color: item.on ? Theme.text : Theme.text2; wrapMode: Text.NoWrap }
+                                    Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 11; glyph: item.modelData.glyph; size: 20; color: item.on ? Theme.accent : item.hovered ? Theme.text : Theme.muted }
+                                    Txt { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 } text: item.modelData.label; font.pixelSize: 12; font.weight: item.on ? Font.DemiBold : Font.Medium; color: item.on ? Theme.text : Theme.text2; wrapMode: Text.NoWrap }
                                 }
-                                ToolTip { x: item.width + 10; y: (item.height - height) / 2; visible: item.hovered && !win.roomy; delay: 300; contentItem: Txt { text: item.modelData.label; font.pixelSize: 12 } background: Rectangle { color: Theme.cardHi; radius: 8; border.color: Theme.line } }
                             }
                         }
                     }
                 }
                 Item { Layout.fillHeight: true }
-                AbstractButton {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 46
-                    focusPolicy: Qt.TabFocus
-                    hoverEnabled: true
-                    text: "Search and jump, Control K"
-                    onClicked: palette.open()
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    background: Rectangle { radius: 13; color: Theme.inset; border.color: parent.hovered || parent.visualFocus ? Theme.wash(Theme.accent, 0.6) : Theme.line }
-                    contentItem: Item {
-                        Icon { x: win.roomy ? 12 : (parent.width - width) / 2; anchors.verticalCenter: parent.verticalCenter; glyph: "\uE721"; size: 15; color: Theme.muted }
-                        Txt { visible: win.roomy; x: 38; anchors.verticalCenter: parent.verticalCenter; text: "Search or do…"; soft: true; font.pixelSize: 13 }
-                        Rectangle { visible: win.roomy; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } width: 46; height: 22; radius: 6; color: Theme.cardHi; border.color: Theme.line; Txt { anchors.centerIn: parent; text: "Ctrl K"; font.pixelSize: 11; soft: true } }
-                    }
-                }
+                Bell { Layout.alignment: Qt.AlignHCenter }
+                IconBtn { size: 42; glyph: "\uE721"; tip: "Go or do anything (Ctrl K)"; Layout.alignment: Qt.AlignHCenter; onClicked: palette.open() }
                 AbstractButton {
                     id: chip
                     readonly property string level: Api.state === "on" ? (win.overview && win.overview.check && !win.overviewSaved ? win.overview.check.level : "ok") : Api.state === "off" ? "problem" : "idle"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 50
-                    Layout.topMargin: 6
+                    readonly property string says: level === "ok" ? "Everything works" : level === "watch" ? "Worth a look" : level === "idle" ? "Connecting…" : Api.state === "off" ? "NineS is not running" : "Needs attention"
+                    Layout.preferredWidth: 72; Layout.preferredHeight: 44
+                    Layout.alignment: Qt.AlignHCenter
                     focusPolicy: Qt.TabFocus
-                    text: label.text
+                    hoverEnabled: true
+                    text: says
                     onClicked: win.open("engine")
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    background: Rectangle { color: "transparent"; border.width: chip.visualFocus ? 2 : 0; border.color: Theme.accent; radius: 13 }
+                    background: Rectangle { color: chip.hovered ? Theme.wash(Theme.accent, 0.1) : "transparent"; border.width: chip.visualFocus ? 2 : 0; border.color: Theme.accent; radius: 13 }
                     contentItem: Item {
-                        Dot { x: win.roomy ? 16 : (parent.width - width) / 2; anchors.verticalCenter: parent.verticalCenter; level: chip.level }
-                        Column {
-                            visible: win.roomy
-                            x: 38; anchors.verticalCenter: parent.verticalCenter
-                            Txt { id: label; text: chip.level === "ok" ? "Everything works" : chip.level === "watch" ? "Worth a look" : chip.level === "idle" ? "Connecting…" : Api.state === "off" ? "NineS is not running" : "Needs attention"; font.pixelSize: 13; font.weight: Font.DemiBold }
-                            Txt { text: "Version " + (Link.version || Shell.version); soft: true; font.pixelSize: 11 }
-                        }
+                        Dot { anchors.horizontalCenter: parent.horizontalCenter; y: 7; level: chip.level }
+                        Txt { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 5 } text: chip.level === "ok" ? "All good" : chip.level === "watch" ? "Look" : chip.level === "idle" ? "One moment" : Api.state === "off" ? "Off" : "Problem"; font.pixelSize: 11; color: Theme.text2 }
                     }
+                    ToolTip { x: chip.width + 8; visible: chip.hovered; delay: 300; contentItem: Txt { text: chip.says + ". Version " + (Link.version || Shell.version); font.pixelSize: 12; wrapMode: Text.NoWrap } background: Rectangle { color: Theme.cardHi; radius: 8; border.color: Theme.line } }
                 }
             }
         }
@@ -235,7 +200,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 function item(key) { const l = map[key]; if (!l) return null; l.active = true; return l.item }
-                property var map: ({ today: p0, ask: p1, map: p2, nearby: p3, trips: p4, journal: p5, toolkit: p6, engine: p7, settings: p8 })
+                property var map: ({ here: p0, trips: p1, journal: p2, toolkit: p3, nines: p4 })
                 component PageLoader: Loader {
                     property string key
                     anchors.fill: parent
@@ -249,15 +214,11 @@ ApplicationWindow {
                     transform: Translate { y: on ? 0 : 14; Behavior on y { NumberAnimation { duration: Theme.medium; easing.type: Easing.OutCubic } } }
                     Behavior on opacity { NumberAnimation { duration: on ? Theme.medium : Theme.fast } }
                 }
-                PageLoader { id: p0; key: "today"; sourceComponent: Today { app: win } }
-                PageLoader { id: p1; key: "ask"; sourceComponent: Ask { app: win } }
-                PageLoader { id: p2; key: "map"; sourceComponent: MapPage { app: win } }
-                PageLoader { id: p3; key: "nearby"; sourceComponent: Nearby { app: win } }
-                PageLoader { id: p4; key: "trips"; sourceComponent: Trips { app: win } }
-                PageLoader { id: p5; key: "journal"; sourceComponent: Journal { app: win } }
-                PageLoader { id: p6; key: "toolkit"; sourceComponent: Toolkit { app: win } }
-                PageLoader { id: p7; key: "engine"; sourceComponent: Engine { app: win } }
-                PageLoader { id: p8; key: "settings"; sourceComponent: Settings { app: win } }
+                PageLoader { id: p0; key: "here"; sourceComponent: Here { app: win } }
+                PageLoader { id: p1; key: "trips"; sourceComponent: Trips { app: win } }
+                PageLoader { id: p2; key: "journal"; sourceComponent: Journal { app: win } }
+                PageLoader { id: p3; key: "toolkit"; sourceComponent: Toolkit { app: win } }
+                PageLoader { id: p4; key: "nines"; sourceComponent: Nines { app: win } }
             }
         }
     }
@@ -286,7 +247,8 @@ ApplicationWindow {
     Toasts { id: toasts; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 26 } }
 
     Shortcut { sequence: "Ctrl+K"; onActivated: palette.open() }
+    Shortcut { sequences: ["Ctrl+F", "Ctrl+L"]; onActivated: { win.open("here"); holder.item("here").focusBox() } }
     Shortcut { sequence: "Ctrl+N"; onActivated: notices.open() }
     Shortcut { sequence: "F5"; onActivated: { win.refresh(); const i = holder.item(win.page); if (i && i.shown) i.shown() } }
-    Instantiator { model: 9; delegate: Shortcut { required property int index; sequence: "Ctrl+" + (index + 1); onActivated: win.open(win.pages[index].key) } }
+    Instantiator { model: win.pages.length; delegate: Shortcut { required property int index; sequence: "Ctrl+" + (index + 1); onActivated: win.open(win.pages[index].key) } }
 }

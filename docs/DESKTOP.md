@@ -6,7 +6,10 @@
 | Keys | |
 | --- | --- |
 | Ctrl+K | find a page or an action, or ask |
-| Ctrl+1 … Ctrl+9 | the pages |
+| Ctrl+1 … Ctrl+5 | the pages |
+| Ctrl+F or Ctrl+L | the box: find a place, or ask |
+| Enter / Ctrl+Enter in the box | what NineS guessed / always ask |
+| Esc | one step back |
 | Ctrl+N | what NineS told you by itself |
 | F5 | refresh |
 | Enter / Shift+Enter | send / new line in the chat |
@@ -18,11 +21,18 @@ The window (`desktop/`, Qt Quick) never touches NineS's data. It asks the runnin
 `data/desk_link.json`; requests without it, from a web page, or under another host name are refused. While NineS is off
 the window reads the saved data (read only).
 
+## How the window is laid out
+Five pages: **Here**, Trips, Journal, Toolkit, NineS. `Here.qml` owns the one map and the box; what the panel shows is a view of
+its own (`Glance`, `Finds`, `Trail`, `Talk`) that is given `hub` and draws on `hub.map`. The panel tells the map how much it
+covers (`coverLeft`, `coverRight`), so the middle is always the middle of the free part. From 1400 pixels the conversation has its
+own column. `app.open("nearby", {what: "cafe"})` and the other older page names still work (`ways` in `Main.qml`).
+Why map first: `docs/CHANGES_4.0.0.md`.
+
 ## Adding something
 1. An `@action("name")` in `services/desk.py` that returns plain data; raise `DeskError("plain words")` for a problem.
 2. `Api.call("name", {…}, data => …)` in a page under `desktop/qml/pages/`.
 3. Colors, sizes and speeds come from `Theme`; building blocks from `desktop/qml/NineS/` (list new ones in `qmldir`).
-   Never name a property `on…`: QML takes it for a signal handler.
+   Never name a property `on…`: QML takes it for a signal handler. And never write `Thing { hub: hub }`: it binds to itself.
 4. `python tools/desk_access.py <home>` (with `.venv-desk`) goes through every page with the Tab key and lists what a keyboard or
    screen reader cannot reach, and colors that are too pale. It should say "0 things to fix".
 5. `python tools/desk_shots.py <home> <folder>` (with `.venv-desk`) photographs every page and prints Qt's complaints.

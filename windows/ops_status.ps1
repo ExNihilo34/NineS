@@ -69,11 +69,18 @@ if (Test-Path -LiteralPath $healthFile) {
     Add-Check "WATCH" "Heartbeat" "no health.json yet (it appears once Discord is connected)"
 }
 
-try {
-    $h = Invoke-RestMethod -Uri "http://127.0.0.1:8765/health" -TimeoutSec 5
-    Add-Check "OK" "Phone link server" "answering on port 8765"
-} catch {
-    Add-Check "PROBLEM" "Phone link server" "not answering on port 8765" "The phone cannot deliver its location until NineS runs again: windows\restart_nines.ps1."
+# One slow answer is not an outage: a busy PC can hold a request for seconds. Only three misses in a row count.
+function Test-Link([string]$Uri, [int]$Tries = 3, [int]$Seconds = 6, [int]$PauseMs = 1500) {
+    for ($n = 1; $n -le $Tries; $n++) {
+        try { $null = Invoke-RestMethod -Uri $Uri -TimeoutSec $Seconds; return $n } catch { if ($n -lt $Tries) { Start-Sleep -Milliseconds $PauseMs } }
+    }
+    return 0
+}
+$answered = Test-Link "http://127.0.0.1:8765/health"
+if ($answered -eq 1) { Add-Check "OK" "Phone link server" "answering on port 8765" }
+elseif ($answered) { Add-Check "OK" "Phone link server" "answering on port 8765 (slow just now: it took $answered tries)" }
+else {
+    Add-Check "PROBLEM" "Phone link server" "not answering on port 8765 (three tries)" "The phone cannot deliver its location until NineS runs again: windows\restart_nines.ps1."
 }
 
 $worst = if ($checks | Where-Object Level -eq "PROBLEM") { "PROBLEM" } elseif ($checks | Where-Object Level -eq "WATCH") { "WATCH" } else { "OK" }

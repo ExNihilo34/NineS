@@ -168,3 +168,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - First steps know a phone that was quiet today; the health page knows about refused photos.
 - Tests: 860 passed.
 
+## 4.0.0 (2026-12-24)
+- Goal: one place for where am I, what is around me, and what do you think of it.
+- Look upgrade: a full-window map with a glass panel; labeled navigation; answers as plain text.
+- Ease-of-use upgrade: one box for finding and asking; Esc always goes one step back.
+- Tests: 867 passed.
+

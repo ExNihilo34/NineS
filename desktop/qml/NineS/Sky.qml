@@ -9,6 +9,7 @@ Item {
     property string condition: ""
     property var sun: null
     property bool awake: true
+    property real radius: 26
     readonly property string falling: /snow|flurr|sleet|ice/i.test(condition) ? "snow" : /rain|drizzle|shower|thunder/i.test(condition) ? "rain" : ""
     readonly property bool heavy: /heavy|thunder|storm/i.test(condition)
     readonly property real warm: {                       // 1 at sunrise or sunset, 0 an hour away from it
@@ -22,7 +23,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 26
+        radius: sky.radius
         opacity: sky.warm
         visible: opacity > 0.01
         gradient: Gradient { GradientStop { position: 0.25; color: "transparent" } GradientStop { position: 0.72; color: Theme.dark ? "#1cff6f91" : "#22ff6f91" } GradientStop { position: 1; color: Theme.dark ? "#52ff9a62" : "#5effa36b" } }

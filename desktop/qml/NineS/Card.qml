@@ -11,6 +11,8 @@ Item {
     property real radius: Theme.radius
     property bool hoverable: false
     property bool glass: false
+    property bool deep: false                            // glass to read long text on: less of what is behind comes through
+    property real gap: 12
     property Item backdrop: null
     readonly property bool frosted: glass && !!backdrop
     property color tint: "transparent"
@@ -50,8 +52,8 @@ Item {
         border.width: 1
         border.color: card.hoverable && hover.hovered ? Theme.wash(Theme.accent, 0.55) : Theme.line
         gradient: Gradient {
-            GradientStop { position: 0; color: card.glass ? Theme.wash(Theme.cardHi, card.frosted ? 0.62 : 0.95) : (card.hoverable && hover.hovered ? Theme.cardHi : Theme.dark ? "#162035" : "#ffffff") }
-            GradientStop { position: 1; color: card.glass ? Theme.wash(Theme.card, card.frosted ? 0.7 : 0.92) : Theme.dark ? "#111a2b" : "#fbfcff" }
+            GradientStop { position: 0; color: card.glass ? Theme.wash(Theme.cardHi, card.frosted ? (card.deep ? 0.86 : 0.62) : 0.95) : (card.hoverable && hover.hovered ? Theme.cardHi : Theme.dark ? "#162035" : "#ffffff") }
+            GradientStop { position: 1; color: card.glass ? Theme.wash(Theme.card, card.frosted ? (card.deep ? 0.9 : 0.7) : 0.92) : Theme.dark ? "#111a2b" : "#fbfcff" }
         }
         Behavior on border.color { ColorAnimation { duration: Theme.fast } }
         Rectangle { anchors.fill: parent; radius: parent.radius; color: card.tint }
@@ -72,6 +74,6 @@ Item {
         id: inner
         anchors.fill: parent
         anchors.margins: card.pad
-        spacing: 12
+        spacing: card.gap
     }
 }

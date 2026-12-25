@@ -142,10 +142,12 @@ def test_the_whole_window_opens_every_page_without_a_complaint(app, tmp_path):
         win = engine.rootObjects()[0]
         for look in ("dark", "light"):
             QQmlExpression(engine.contextForObject(win), win, f"Theme.look = '{look}'").evaluate()
-            for page in ("ask", "map", "nearby", "trips", "journal", "toolkit", "engine", "settings", "today"):
+            # Since 4.0.0 there are five pages; the older names still open the right part of them.
+            for page, where in (("ask", "here"), ("map", "here"), ("nearby", "here"), ("trips", "trips"), ("journal", "journal"), ("toolkit", "toolkit"),
+                                ("engine", "nines"), ("settings", "nines"), ("today", "here"), ("here", "here"), ("nines", "nines")):
                 QQmlExpression(engine.contextForObject(win), win, f"open('{page}')").evaluate()
                 spin(app, lambda: False, 0.15)
-                assert win.property("page") == page
+                assert win.property("page") == where, page
         noise = [m for m in desk.QML_MESSAGES if "font" not in m.lower()]
         assert not noise, "\n".join(noise)
         win.close()

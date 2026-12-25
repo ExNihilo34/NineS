@@ -35,10 +35,9 @@ Item {
         contentHeight: col.implicitHeight + 60
         ColumnLayout {
             id: col
-            x: 28; y: 24
+            x: 28; y: 6
             width: Math.min(parent.width - 56, 1080)
             spacing: 18
-            Heading { big: true; title: "Settings"; sub: "Changes work right away." }
 
             Card {
                 Layout.fillWidth: true

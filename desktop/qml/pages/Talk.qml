@@ -4,16 +4,18 @@ import QtQuick.Dialogs
 import QtQuick.Controls.Basic
 import NineS
 
+// The conversation: in the left panel, or in a panel of its own when the window is wide.
 Item {
     id: page
-    property var app
+    property var hub
+    readonly property var app: hub.app
     property var pictures: []
     property int running: 0
     property string summary: ""
     property bool loaded: false
 
-    function receive(what) { if (what.text) { box.text = what.text; if (Api.on) send() } }
-    function shown() { box.edit.forceActiveFocus(); if (!loaded) load() }
+    function ask(text) { if (!Api.on || running) { box.text = text; focusBox(); return } const kept = box.text; box.text = text; send(); box.text = kept }
+    function focusBox() { box.edit.forceActiveFocus(); if (!loaded) load() }
     Component.onCompleted: load()
     function load() {
         Api.call("conversation", { limit: 60 }, d => {
@@ -57,12 +59,14 @@ Item {
     ListModel { id: talk }
 
     ColumnLayout {
-        anchors { fill: parent; margins: 28; topMargin: 24; bottomMargin: 20 }
-        spacing: 14
-        Heading {
-            big: true; title: "Ask NineS"; sub: "It knows where you are, your trips and what you like. Drop a photo in to ask about it."
-            Btn { small: true; visible: page.summary !== ""; text: "What it remembers"; glyph: "\uE8F1"; onClicked: remember.open() }
-            Btn { small: true; visible: talk.count > 0; text: "Start fresh"; glyph: "\uE72C"; enabled: Api.on && !page.running; onClicked: fresh.open() }
+        anchors { fill: parent; margins: 14 }
+        spacing: 10
+        RowLayout {
+            spacing: 6
+            IconBtn { visible: !page.hub.twin; size: 40; glyph: "\uE72B"; tip: "Back (Esc)"; onClicked: page.hub.back() }
+            Txt { text: "Ask NineS"; font.family: Theme.display; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.fillWidth: true; Layout.leftMargin: page.hub.twin ? 10 : 2; Accessible.role: Accessible.Heading; Accessible.name: text }
+            IconBtn { visible: page.summary !== ""; glyph: "\uE8F1"; tip: "What it remembers"; onClicked: remember.open() }
+            IconBtn { visible: talk.count > 0; glyph: "\uE72C"; tip: "Start fresh"; enabled: Api.on && !page.running; onClicked: fresh.open() }
         }
         Item {
             Layout.fillWidth: true
@@ -72,7 +76,7 @@ Item {
                 anchors.centerIn: parent
                 width: Math.min(parent.width, 720)
                 spacing: 22
-                Empty { Layout.fillWidth: true; glyph: "\uE8BD"; title: "What do you want to know?"; text: "Ask in your own words. Here are a few to start with." }
+                Empty { Layout.fillWidth: true; glyph: "\uE8BD"; title: "What do you want to know?"; text: "It knows where you are, your trips and what you like. Drop a photo in to ask about it." }
                 Flow {
                     Layout.fillWidth: true
                     Layout.maximumWidth: 640
@@ -102,24 +106,21 @@ Item {
                     required property bool waiting
                     required property int pics
                     readonly property bool mine: role === "user"
-                    width: list.width - 14
-                    height: bubble.height + 20
-                    Image { visible: !turn.mine; source: Assets + "mark.svg"; sourceSize: Qt.size(64, 64); width: 32; height: 32; y: 2 }
+                    width: list.width - 8
+                    height: bubble.height + (turn.waiting ? 4 : 20)
                     Rectangle {
                         id: bubble
-                        readonly property real most: Math.min(780, turn.width - 60)
-                        x: turn.mine ? turn.width - width : 46
+                        readonly property real most: turn.mine ? turn.width * 0.86 : turn.width
+                        x: turn.mine ? turn.width - width : 0
                         width: turn.mine ? Math.min(most, Math.max(60, probe.implicitWidth + 36)) : most
-                        height: inner.implicitHeight + 28
+                        height: inner.implicitHeight + (turn.mine ? 22 : 12)
                         radius: 18
-                        color: turn.mine ? "transparent" : Theme.card
-                        border.width: turn.mine ? 0 : 1
-                        border.color: Theme.line
+                        color: "transparent"
                         Rectangle { visible: turn.mine; anchors.fill: parent; radius: 18; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Theme.wash(Theme.accent, Theme.dark ? 0.32 : 0.2) } GradientStop { position: 1; color: Theme.wash(Theme.accent2, Theme.dark ? 0.32 : 0.2) } } }
                         Text { id: probe; visible: false; text: turn.body; font.family: Theme.body; font.pixelSize: 15; textFormat: Text.PlainText }
                         ColumnLayout {
                             id: inner
-                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14; leftMargin: 18; rightMargin: 18 }
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: turn.mine ? 11 : 4; leftMargin: turn.mine ? 16 : 10; rightMargin: turn.mine ? 16 : 6 }
                             spacing: 8
                             Thinking { visible: turn.waiting; job: turn.waiting ? "ask" : ""; Layout.fillWidth: true; what: seconds > 25 ? "Still working on it" : "Thinking" }
                             Txt { visible: turn.mine; text: turn.body; font.pixelSize: 15; Layout.fillWidth: true }
@@ -129,7 +130,7 @@ Item {
                     }
                     Row {
                         visible: !turn.waiting && turn.at > 0
-                        x: turn.mine ? turn.width - width - 4 : 50
+                        x: turn.mine ? turn.width - width - 4 : 10
                         y: bubble.height + 3
                         spacing: 6
                         Txt { text: Fmt.day(turn.at) + ", " + Fmt.time(turn.at); soft: true; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
@@ -144,9 +145,14 @@ Item {
                 Rectangle { anchors.fill: parent; visible: drop.containsDrag; radius: 22; color: Theme.wash(Theme.accent, 0.13); border.width: 2; border.color: Theme.accent; Txt { anchors.centerIn: parent; text: "Drop the picture here"; font.pixelSize: 18; font.weight: Font.DemiBold } }
             }
         }
-        Card {
+        Rectangle {
             Layout.fillWidth: true
-            pad: 10
+            implicitHeight: writer.implicitHeight + 12
+            radius: 18
+            color: Theme.inset
+            border.width: box.edit.activeFocus ? 2 : 1
+            border.color: box.edit.activeFocus ? Theme.accent : Theme.line
+            ColumnLayout { id: writer; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
             Flow {
                 visible: page.pictures.length > 0
                 Layout.fillWidth: true
@@ -171,12 +177,13 @@ Item {
                     bare: true
                     minHeight: 42
                     maxHeight: 180
-                    placeholder: Api.on ? "Write a question. Enter sends it, Shift+Enter starts a new line." : "NineS has to be running to answer."
+                    placeholder: Api.on ? "Ask anything" : "NineS has to be running to answer."
                     onSubmitted: page.send()
                     edit.Keys.onShortcutOverride: e => { if (e.matches(StandardKey.Paste)) { const p = Shell.pastedPicture(); if (p) { page.addPicture(p); e.accepted = true } } }
                 }
-                Btn { visible: !page.running; kind: "primary"; glyph: "\uE724"; text: "Send"; enabled: Api.on && (box.text.trim() !== "" || page.pictures.length > 0); Layout.alignment: Qt.AlignBottom; onClicked: page.send() }
+                Btn { visible: !page.running; kind: "primary"; glyph: "\uE724"; Accessible.name: "Send"; implicitWidth: 44; enabled: Api.on && (box.text.trim() !== "" || page.pictures.length > 0); Layout.alignment: Qt.AlignBottom; onClicked: page.send() }
                 Btn { visible: page.running > 0; glyph: "\uE71A"; text: "Stop"; Layout.alignment: Qt.AlignBottom; onClicked: page.stop() }
+            }
             }
         }
     }

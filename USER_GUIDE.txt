@@ -215,6 +215,13 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 4.0.0 (see docs\CHANGES_4.0.0.md)
+==============================================================================
+The desktop program is rebuilt around one map that stays. Finding a place,
+  asking about it and looking at your day used to be four pages; now they are
+  one.
+
+==============================================================================
 WHAT CHANGED IN 3.15.2 (see docs\CHANGES_3.15.2.md)
 ==============================================================================
 Two small untruths found on the live screens during the final review.

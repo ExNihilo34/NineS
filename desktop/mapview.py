@@ -146,7 +146,7 @@ class MapView(QQuickPaintedItem):
         self._pace: list[tuple[float, int, int]] = []           # playback: (weight so far, line, point)
         self._replay = -1.0
         self._accent, self._accent2 = QColor("#6ea8ff"), QColor("#9b7bff")
-        self._radius = 0.0
+        self._cover_left = self._cover_right = 0.0
         self.setAntialiasing(True)
         self.setRenderTarget(QQuickPaintedItem.RenderTarget.FramebufferObject)
         self._soon = QTimer(self)
@@ -282,6 +282,16 @@ class MapView(QQuickPaintedItem):
             self.update()
     selected = Property(int, lambda s: s._selected, _set_selected, notify=dataChanged)
 
+    def _set_cover_left(self, value: float) -> None:
+        self._cover_left = value
+        self.dataChanged.emit()
+    coverLeft = Property(float, lambda s: s._cover_left, _set_cover_left, notify=dataChanged)
+
+    def _set_cover_right(self, value: float) -> None:
+        self._cover_right = value
+        self.dataChanged.emit()
+    coverRight = Property(float, lambda s: s._cover_right, _set_cover_right, notify=dataChanged)
+
     # - geometry -
     def _scale(self) -> float:
         return TILE * 2.0 ** self._zoom
@@ -336,9 +346,16 @@ class MapView(QQuickPaintedItem):
             return ""
         x0, x1 = min(p[0] for p in spots), max(p[0] for p in spots)
         y0, y1 = min(p[1] for p in spots), max(p[1] for p in spots)
-        w, h = max(60.0, self.width() - 2 * pad), max(60.0, self.height() - 2 * pad)
-        zoom = min(math.log2(w / TILE / max(x1 - x0, 1e-9)), math.log2(h / TILE / max(y1 - y0, 1e-9)), 16.5)
+        free = self.width() - self._cover_left - self._cover_right
+        w, h = max(60.0, free - 2 * pad), max(60.0, self.height() - 2 * pad)
+        zoom = min(math.log2(w / TILE / max(x1 - x0, 1e-9)), math.log2(h / TILE / max(y1 - y0, 1e-9)), 17.0)
         return json.dumps({"lat": lat_of((y0 + y1) / 2), "lon": (x0 + x1) / 2 * 360 - 180, "zoom": max(1.5, zoom)})
+
+    @Slot(float, float, float, result=QPointF)
+    def centered(self, lat: float, lon: float, zoom: float) -> QPointF:
+        """The view center (x = lon, y = lat) that puts a spot in the middle of what the panels leave free."""
+        shift = (self._cover_left - self._cover_right) / 2 / (TILE * 2.0 ** max(1.5, min(18.0, zoom)))
+        return QPointF((((world_x(lon) - shift) % 1.0) * 360.0) - 180.0, lat)
 
     @Slot(float, float, result=int)
     def markerAt(self, x: float, y: float) -> int:

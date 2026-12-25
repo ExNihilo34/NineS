@@ -12,7 +12,6 @@ Item {
     property var room: null
     property string roomShow: "status"
     property bool reflecting: false
-    function receive(q) { tab = q }
     function shown() { load() }
     onTabChanged: load()
     Component.onCompleted: load()
@@ -24,18 +23,16 @@ Item {
         if (tab === "room") Api.call("meeting", { show: roomShow }, d => room = d.text, quiet)
     }
     Connections { target: Api; function onOnChanged() { page.load() } }
-    Timer { interval: 20000; repeat: true; running: page.app.page === "engine" && page.app.visible; onTriggered: if (page.tab === "health") page.load() }
+    Timer { interval: 20000; repeat: true; running: page.visible && page.app.visible; onTriggered: if (page.tab === "health") page.load() }
 
     Scroll {
         anchors.fill: parent
         contentHeight: col.implicitHeight + 60
         ColumnLayout {
             id: col
-            x: 28; y: 24
+            x: 28; y: 6
             width: Math.min(parent.width - 56, 1080)
             spacing: 18
-            Heading { big: true; title: "How NineS is"; sub: "Its health, what changed, and what it has learned about you." }
-            Segmented { options: [{ key: "health", label: "Health" }, { key: "news", label: "What's new" }, { key: "learned", label: "What it learned" }, { key: "room", label: "Meeting room" }]; value: page.tab; onPicked: k => page.tab = k }
 
             // --- health ---
             Card { visible: page.tab === "health" && !Api.on; Layout.fillWidth: true; Empty { Layout.fillWidth: true; Layout.margins: 14; glyph: "\uE7BA"; title: "NineS is not running"; text: "Start it with the button above. The check-up appears here a few seconds later." } }

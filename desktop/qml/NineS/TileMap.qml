@@ -13,14 +13,19 @@ Item {
     property real creditRight: 10
     property real radius: 0
     property bool creditTop: false
+    property real coverLeft: 0                           // how much of the map panels hide: "the middle" is the middle of the rest
+    property real coverRight: 0
+    signal coversChanged()
+    onCoverLeftChanged: coversChanged()
+    onCoverRightChanged: coversChanged()
     signal markerPicked(int index)
     readonly property bool flying: fly.running
     clip: true
     layer.enabled: radius > 0
     layer.effect: MultiEffect { maskEnabled: true; maskSource: shape; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
     Rectangle { id: shape; anchors.fill: parent; radius: tm.radius; visible: false; layer.enabled: tm.radius > 0 }
-    function go(lat, lon, zoom) { fly.stop(); flyLat.to = lat; flyLon.to = lon; flyZoom.to = zoom; fly.start() }
-    function jump(lat, lon, zoom) { fly.stop(); view.lat = lat; view.lon = lon; view.zoom = zoom }
+    function go(lat, lon, zoom) { const c = view.centered(lat, lon, zoom); fly.stop(); flyLat.to = c.y; flyLon.to = c.x; flyZoom.to = zoom; fly.start() }
+    function jump(lat, lon, zoom) { const c = view.centered(lat, lon, zoom); fly.stop(); view.lat = c.y; view.lon = c.x; view.zoom = zoom }
     function show(points, pad, animate) {
         const v = view.fit(JSON.stringify(points), pad === undefined ? 70 : pad)
         if (!v) return
@@ -39,6 +44,8 @@ Item {
         dark: Theme.dark
         accent: Theme.accent
         accent2: Theme.accent2
+        coverLeft: tm.coverLeft
+        coverRight: tm.coverRight
     }
     MouseArea {
         anchors.fill: parent
@@ -86,14 +93,14 @@ Item {
     }
     Column {
         visible: tm.controls
-        anchors { right: parent.right; bottom: parent.bottom; margins: 16; bottomMargin: 36 }
+        anchors { right: parent.right; bottom: parent.bottom; margins: 16; rightMargin: 16 + tm.coverRight; bottomMargin: 36 }
         spacing: 8
-        IconBtn { solid: true; size: 38; glyph: "\uE710"; tip: "Zoom in"; onClicked: zoomer.by(tm.width / 2, tm.height / 2, 1) }
-        IconBtn { solid: true; size: 38; glyph: "\uE738"; tip: "Zoom out"; onClicked: zoomer.by(tm.width / 2, tm.height / 2, -1) }
+        IconBtn { solid: true; size: 38; glyph: "\uE710"; tip: "Zoom in"; onClicked: zoomer.by((tm.width + tm.coverLeft - tm.coverRight) / 2, tm.height / 2, 1) }
+        IconBtn { solid: true; size: 38; glyph: "\uE738"; tip: "Zoom out"; onClicked: zoomer.by((tm.width + tm.coverLeft - tm.coverRight) / 2, tm.height / 2, -1) }
         IconBtn { solid: true; size: 38; visible: !!tm.here; glyph: "\uE81D"; tip: "Where I am"; onClicked: tm.go(tm.here[0], tm.here[1], Math.max(14, view.zoom)) }
     }
     Rectangle {
-        x: tm.width - width - tm.creditRight; y: tm.creditTop ? 10 : tm.height - height - 8
+        x: tm.width - width - tm.creditRight - tm.coverRight; y: tm.creditTop ? 10 : tm.height - height - 8
         width: credit.implicitWidth + 14; height: 19; radius: 9
         color: Theme.wash(Theme.card, 0.8)
         Text { id: credit; anchors.centerIn: parent; text: "© OpenStreetMap contributors" + (tm.interactive ? "  ·  Report a problem" : ""); font.family: Theme.body; font.pixelSize: 11; color: Theme.text2 }

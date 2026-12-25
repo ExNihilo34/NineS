@@ -10,10 +10,10 @@ QtObject {
     // `zone` is the place's own ("Europe/Lisbon"): what happened there is told by the clock there.
     function stamp(ts, zone, form) { return zone ? Shell.stamp(zone, ts, form) : Qt.formatDateTime(when(ts), form) }
     function time(ts, zone) { return stamp(ts, zone, "h:mm AP") }
-    function day(ts) {
-        const d = when(ts), now = new Date()
-        const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate())
-                                 - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000)
+    // The day by the calendar of the place: five past midnight in Lisbon is a new day there, whatever this PC says.
+    function day(ts, zone) {
+        const at = t => { const p = stamp(t, zone, "yyyy-MM-dd").split("-"); return new Date(+p[0], +p[1] - 1, +p[2]) }
+        const d = at(ts), now = at(Date.now() / 1000), days = Math.round((now - d) / 86400000)
         if (days === 0) return "Today"
         if (days === 1) return "Yesterday"
         if (days > 1 && days < 7) return Qt.formatDate(d, "dddd")

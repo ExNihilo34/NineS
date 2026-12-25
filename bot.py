@@ -276,6 +276,14 @@ WHATS_NEW = {
         '• **Today** no longer asks you to connect a phone that is already connected.\n'
         '• **How NineS is** says so when the Mac refuses to show your phone photos, and what to switch on.'
     ),
+    "4.0.0": (
+        '🆕 **4.0.0**: the window is rebuilt around one map.\n'
+        '• **Here** joins Today, Map, Nearby and Ask. The map stays; the panel beside it changes.\n'
+        '• **One box** for everything: type "ramen" and press Enter to find it, or ask a question. Ctrl+Enter always asks.\n'
+        '• Click a place, then **Ask about it**: the answer comes beside the map, and Esc takes you back to the list.\n'
+        "• Five pages instead of nine: Here, Trips, Journal, Toolkit, NineS (settings, health, what's new).\n"
+        '• On a wide screen the conversation has its own column.'
+    ),
 }
 
 

@@ -18,6 +18,10 @@ Popup {
     property int at: 0
     readonly property var actions: [
         ...app.pages.map((p, i) => ({ label: p.label, hint: p.hint, glyph: p.glyph, key: "Ctrl " + (i + 1), run: () => app.open(p.key) })),
+        { label: "Ask NineS", hint: "Questions, photos, plans", glyph: "\uE8BD", run: () => app.open("ask") },
+        { label: "Find something nearby", hint: "Food, cash, restrooms, anything", glyph: "\uE721", key: "Ctrl F", run: () => app.open("nearby") },
+        { label: "My trail", hint: "Your days and stops on the map", glyph: "\uE81D", run: () => app.open("map") },
+        { label: "How NineS is", hint: "Health and restart", glyph: "\uE95E", run: () => app.open("engine") },
         { label: "Brief me on where I am", hint: "A fresh neighborhood report", glyph: "\uE7C3", run: () => app.open("today", { brief: true }) },
         { label: "Check in somewhere", hint: "Tell NineS where you are", glyph: "\uE707", run: () => app.open("today", { checkin: true }) },
         { label: "Write in the journal", hint: "A note, a review, a memory", glyph: "\uE70F", run: () => app.open("journal", { write: true }) },
