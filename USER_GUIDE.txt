@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 4.6.0 (see docs\CHANGES_4.6.0.md)
+==============================================================================
+A trip knows what is booked: flights, stays, tables and tickets, pasted from a
+  confirmation and checked before they are kept.
+
+==============================================================================
 WHAT CHANGED IN 4.5.0 (see docs\CHANGES_4.5.0.md)
 ==============================================================================
 During a trip the first screen answers "what now?" from your own plan, and a

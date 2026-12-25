@@ -95,7 +95,17 @@ Item {
                 more: "Whole day"
                 onOpened: page.app.open("trips", { id: d.id, day: d.date })
                 Txt { text: plan.d ? plan.d.label + (plan.d.places.length ? "  ·  " + (plan.ahead ? plan.d.places.filter(p => p.been).length + " of " + plan.d.places.length + " seen" : "all seen, well done") : "") : ""; color: Theme.warn; font.weight: Font.DemiBold; font.pixelSize: 13; Layout.topMargin: -8; Layout.bottomMargin: 8 }
-                Txt { visible: !!plan.d && plan.d.places.length === 0; text: plan.d ? Shell.preview(plan.d.parts.map(p => (p.when ? p.when + ": " : "") + p.text).join("\n")) : ""; color: Theme.text2; Layout.fillWidth: true }
+                Bookings {
+                    visible: some.length > 0
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 10
+                    plain: true
+                    trip: plan.d ? { id: plan.d.id, start: plan.d.date, bookings: plan.d.booked } : null
+                    day: plan.d ? plan.d.date : ""
+                    onChanged: page.app.refresh()
+                    onSaid: (text, kind) => page.app.toast(text, kind)
+                }
+                Txt { visible: !!plan.d && plan.d.places.length === 0 && plan.d.parts.length > 0; text: plan.d ? Shell.preview(plan.d.parts.map(p => (p.when ? p.when + ": " : "") + p.text).join("\n")) : ""; color: Theme.text2; Layout.fillWidth: true }
                 Repeater {
                     model: plan.d ? plan.d.places : []
                     AbstractButton {

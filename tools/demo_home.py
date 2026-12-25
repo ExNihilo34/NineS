@@ -104,7 +104,7 @@ def fill(data: Path) -> None:
             await store.add_conversation_turns(USER, question, answer)
     asyncio.run(talk())
 
-    from services import checklist, today, trip as trips
+    from services import bookings, checklist, today, trip as trips
     first = today.local_date("Europe/Lisbon") - timedelta(days=1)               # the invented traveler is on the second day of the trip
     days = [first + timedelta(days=n) for n in range(4)]
     todo = checklist.starter("PT")
@@ -114,7 +114,13 @@ def fill(data: Path) -> None:
         "destination": "Lisbon", "city": "Lisbon", "country": "Portugal", "country_code": "PT", "lat": 38.7115, "lon": -9.137, "start": days[0].isoformat(),
         "end": days[3].isoformat(), "itinerary": plan(days),
         "places": [{"name": n, "lat": a, "lon": o} for n, (a, o) in SIGHTS.items()]}))
-    trips.update_trip(USER, lisbon.id, todo=todo)
+    booked: list = []
+    for row in ({"kind": "flight", "title": "Flight to Lisbon", "date": days[0].isoformat(), "time": "7:05", "end_time": "10:40", "place": "Terminal 1", "code": "QX7RTL", "note": "Seat 14A"},
+                {"kind": "stay", "title": "Casa do Largo", "date": days[0].isoformat(), "time": "15:00", "end_date": days[3].isoformat(), "end_time": "11:00",
+                 "place": "Largo das Portas do Sol", "code": "4417-209"},
+                {"kind": "table", "title": "Dinner with fado", "date": days[1].isoformat(), "time": "20:30", "place": "Rua dos Remédios", "note": "Two people"}):
+        booked, _ = bookings.save(booked, row)
+    trips.update_trip(USER, lisbon.id, todo=todo, bookings=booked)
     trips.save_trip(USER, trips.Trip.from_dict({"destination": "Kyoto", "city": "Kyoto", "country": "Japan", "country_code": "JP", "lat": 35.0116, "lon": 135.7681,
                                                 "start": (first + timedelta(days=80)).isoformat(), "end": (first + timedelta(days=87)).isoformat()}))
     trips.select_trip(USER, lisbon.id)

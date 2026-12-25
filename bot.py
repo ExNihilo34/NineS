@@ -321,6 +321,13 @@ WHATS_NEW = {
         "• **To my calendar**, under a trip's days, saves the trip as a file any calendar opens.\n"
         '• Numbers on the map are easier to read.'
     ),
+    "4.6.0": (
+        '🆕 **4.6.0**: bookings in your trips.\n'
+        '• **Add** under *Booked*: paste the text of a flight, hotel or restaurant confirmation. You see what was read, correct it, and only then is it kept.\n'
+        "• Every booking stands on its day, with its time and a button that copies the booking code. Today's are on the first screen, too.\n"
+        '• The day-by-day plan is written around them, and the calendar file and offline pack carry them.\n'
+        '• Codes and times that are not in your text are left out, and card numbers are blanked before anything is read.'
+    ),
 }
 
 

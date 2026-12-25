@@ -32,7 +32,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from services import checklist, checkup, keeps, live_config, metrics, notices, phrases
+from services import bookings, checklist, checkup, keeps, live_config, metrics, notices, phrases
 from services import today as today_plan
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
@@ -161,7 +161,7 @@ class Desk:
             data = await (self._watched(draft, fn, params) if draft else fn(self, params))
             metrics.count("desk", name)
             return {"ok": True, "data": data, "took": round(time.time() - started, 2)}
-        except (DeskError, phrases.PhraseError) as exc:
+        except (DeskError, phrases.PhraseError, bookings.BookingError) as exc:
             return {"ok": False, "error": str(exc)}
         except asyncio.CancelledError:
             raise
@@ -340,10 +340,10 @@ class Desk:
         if not zone and self._has_fix(state):
             zone = self.zones.known.get(spot({"lat": state.latitude, "lon": state.longitude}), "")
         day = today_plan.local_date(zone)
-        on = [t for t in trips.list_trips(self.uid, include_past=True) if t.itinerary.strip() and t.start_date and t.start_date <= day <= (t.end_date or day)]
+        on = [t for t in trips.list_trips(self.uid, include_past=True) if (t.itinerary.strip() or t.bookings) and t.start_date and t.start_date <= day <= (t.end_date or day)]
         on.sort(key=lambda t: focus is None or t.id != focus.id)
         for t in on:
-            plan = today_plan.plan_of(day, self._plan_days(t), t.been, stops)
+            plan = today_plan.plan_of(day, self._plan_days(t), t.been, stops, bookings.shown(t.bookings))
             if plan:
                 return {**plan, "id": t.id, "trip": t.title()}
         return None
@@ -571,7 +571,7 @@ class Desk:
                 "dates": t.date_label(), "countdown": t.countdown(), "status": t.status(),
                 "days_until": t.days_until(), "focus": bool(focus is not None and focus.id == t.id),
                 "interests": t.interests, "notes": t.notes, "planned": bool(t.itinerary.strip()),
-                "can_undo": bool(t.previous_itinerary), "todo": t.todo, "ready": checklist.ready(t.todo)}
+                "can_undo": bool(t.previous_itinerary), "todo": t.todo, "bookings": bookings.shown(t.bookings), "ready": checklist.ready(t.todo)}
 
     def _need_trip(self, params: dict) -> Any:
         wanted = str(params.get("id") or "")
@@ -599,6 +599,32 @@ class Desk:
             raise DeskError("Which day of the plan?")
         trips.update_trip(self.uid, t.id, been={**t.been, today_plan.key(day, name): params.get("been") is not False})
         return {"id": t.id}
+
+    @action("booking_read")
+    async def booking_read(self, params: dict) -> dict:
+        """Read a pasted confirmation. The result is shown for checking; `booking_save` keeps it."""
+        t = self._need_trip(params)
+        text = str(params.get("text") or "").strip()
+        if len(text) < 12:
+            raise DeskError("Paste the whole text of the confirmation.")
+        found = await self.agent.read_booking(text[:bookings.LONGEST], t)
+        if not found:
+            raise DeskError("I found no booking in that text. You can fill it in by hand.")
+        return {"bookings": bookings.shown(found)}
+
+    @action("booking_save")
+    async def booking_save(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        rows, row = bookings.save(t.bookings, params.get("booking") if isinstance(params.get("booking"), dict) else {})
+        trips.update_trip(self.uid, t.id, bookings=rows)
+        return {"bookings": bookings.shown(rows), "id": row["id"]}
+
+    @action("booking_remove")
+    async def booking_remove(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        rows = bookings.drop(t.bookings, str(params.get("booking") or ""))
+        trips.update_trip(self.uid, t.id, bookings=rows)
+        return {"bookings": bookings.shown(rows)}
 
     @action("trip_calendar")
     async def trip_calendar(self, params: dict) -> dict:

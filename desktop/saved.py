@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from typing import Any, Optional
 
 from services import keeps, notices, phrases
-from services import checklist, today, zones
+from services import bookings, checklist, today, zones
 from services.emergency import emergency
 from services.shapes import day_span, entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
 
@@ -66,6 +66,7 @@ def _trip(raw: dict, focus: str) -> dict:
             "status": status, "days_until": None, "focus": raw.get("id") == focus,
             "interests": raw.get("interests") or "", "notes": raw.get("notes") or [],
             "planned": bool(raw.get("itinerary")), "can_undo": False,
+            "bookings": bookings.shown(bookings.clean(raw.get("bookings"))),
             "todo": checklist.clean(raw.get("todo")), "ready": checklist.ready(checklist.clean(raw.get("todo")))}
 
 
@@ -165,7 +166,7 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
     plan = None
     for row, raw in sorted(_trips(data_dir, uid), key=lambda t: not t[0]["focus"]):
         if row["start"] and row["start"] <= day.isoformat() <= (row["end"] or day.isoformat()):
-            plan = today.plan_of(day, _plan_days(raw.get("itinerary") or ""), raw.get("been"), stops)
+            plan = today.plan_of(day, _plan_days(raw.get("itinerary") or ""), raw.get("been"), stops, row["bookings"])
         if plan:
             plan = {**plan, "id": row["id"], "trip": row["title"]}
             break

@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
-from services import checklist, keeps
+from services import bookings, checklist, keeps
 from services import today as today_plan
 from services import usual as past_weather
 from services.live_config import DATA_DIR, _lock, _write, get_setting
@@ -81,6 +81,7 @@ class Trip:
     reminded: list[int] = field(default_factory=list)    # countdown heads-ups already posted (days before)
     previous_itinerary: str = ""  # the itinerary before the last rebuild (one step of undo)
     todo: list[dict[str, Any]] = field(default_factory=list)    # 3.7.0: the "get ready" list (services/checklist.py)
+    bookings: list[dict[str, Any]] = field(default_factory=list)    # 4.6.0: flights, stays, tables (services/bookings.py)
     been: dict[str, bool] = field(default_factory=dict)  # 4.5.0: stops of the plan ticked by hand (services/today.py)
 
     @classmethod
@@ -108,6 +109,7 @@ class Trip:
                 setattr(trip, name, None)
         trip.todo = checklist.clean(trip.todo)
         trip.been = today_plan.clean(trip.been)
+        trip.bookings = bookings.clean(trip.bookings)
         trip.searched = [str(x) for x in trip.searched] if isinstance(trip.searched, list) else []
         trip.places = [x for x in trip.places if isinstance(x, dict)] if isinstance(trip.places, list) else []
         trip.notes = [str(x) for x in trip.notes if x] if isinstance(trip.notes, list) else []
@@ -1362,6 +1364,9 @@ class TripPlanner:
         )
         notes = ("Traveler's notes for this trip (work them into the plan where they fit): "
                  + "; ".join(trip.notes[-MAX_NOTES:]) + "\n") if trip.notes else ""
+        if trip.bookings:
+            notes += ("Already booked, these times are fixed (plan around them, allow time to get there, and say when to leave):\n"
+                      + bookings.for_prompt(trip.bookings) + "\n")
         if days:
             shape = ("2. One section per day: '**Fri Nov 13**' then Morning / Afternoon / Evening (Night if clubs). "
                      "Group each day's stops by neighborhood to limit travel; add the transit line or walk time "
@@ -1873,6 +1878,8 @@ def trip_context(trip: Trip, today: date | None = None, full: bool = False, prom
         head += f" ({trip.countdown(today)})"            # 1.6.0: "in 97 days", "ended 3 days ago"
     if trip.notes:
         head += "\nThe traveler's own notes for this trip: " + "; ".join(trip.notes[-8:])[:600]
+    if trip.bookings:
+        head += "\nBooked for this trip (booking codes are in the NineS window, under Trips):\n" + bookings.for_prompt(trip.bookings)
     if not trip.itinerary:
         return head
     if full:

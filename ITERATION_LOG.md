@@ -204,3 +204,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: one click from the first screen to the way there; the trip in your calendar.
 - Tests: 898 passed.
 
+## 4.6.0 (2026-12-24)
+- Goal: what is booked, on the day it happens.
+- Look upgrade: bookings as coloured lines with their code, on the day and on the first screen.
+- Ease-of-use upgrade: paste instead of typing; the code one click away.
+- Tests: 920 passed.
+

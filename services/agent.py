@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
-from services import keeps, live_config, phrases
+from services import bookings, keeps, live_config, phrases
 from services.categories import SearchFilters, match_category, parse_filters
 from services.live_config import get_setting
 from services.memory import ConversationMemory
@@ -1237,6 +1237,19 @@ class TravelCompanionAgent:
             mp3_bytes = await synthesize_pronunciation_mp3(tts_phrase, lang=lang)
         return display_reply, mp3_bytes, lang
 
+    async def read_booking(self, text: str, trip: Any) -> list[dict]:
+        """4.6.0: what a pasted confirmation says is booked. Nothing is saved here; the traveler checks it first."""
+        if self._client is None:
+            raise bookings.BookingError("NineS has no language model to read with right now. You can type the booking in.")
+        if not self.chat_budget.allow(OWNER):
+            raise bookings.BookingError("Today's shared chat budget is used up. You can type the booking in.")
+        with usage_scope() as spent:
+            try:
+                raw = await self._client.generate(bookings.order(text, trip.title(), trip.start or "", trip.end or ""), json_mode=True, max_tokens=2500)
+            finally:
+                self.chat_budget.charge(spent, OWNER)
+        return bookings.read(raw, text)
+
     async def write_phrases(self, sentences: list[str], country: str) -> tuple[str, list[dict]]:
         """4.4.0: sentences in the language of a country, for the phrasebook: (language, rows). Nothing about the traveler is sent."""
         if self._client is None:
@@ -1381,6 +1394,14 @@ class TravelCompanionAgent:
                       f"<br><span style='color:#8b949e'>{html.escape(p['sound'])}</span></td></tr>" for p in said)
             + "</tbody></table></div>")
 
+        going = get_trip(user_id)
+        booked = bookings.shown(going.bookings) if going and going.status() in ("now", "upcoming") else []
+        booking_block = "" if not booked else (
+            f"""<div class="card"><h2>🎫 Booked: {html.escape(going.title())}</h2><table><tbody>"""
+            + "".join(f"<tr><td>{html.escape(' '.join(x for x in (b['date'], b['at']) if x))}</td><td><strong>{html.escape(b['title'])}</strong>"
+                      f"<br>{html.escape(b['place'])}</td><td><code>{html.escape(b['code'])}</code></td></tr>" for b in booked)
+            + "</tbody></table></div>")
+
         safe_city = re.sub(r"[^a-zA-Z0-9_-]+", "_", city).strip("_") or "Trip"
         filename = f"NineS_Offline_Pack_{safe_city}.html"
         html_content = f"""<!DOCTYPE html>
@@ -1416,6 +1437,7 @@ class TravelCompanionAgent:
     {hotel_block}
   </div>
 
+  {booking_block}
   {phrase_block}
 
   <div class="card">

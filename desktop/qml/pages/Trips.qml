@@ -47,7 +47,7 @@ Item {
             t = d
             if (!d.forecast && d.start) Api.call("trip_usual", { id: id }, u => { if (chosen === id) usual = u }, () => {})     // looked up apart: it can take a moment
             else usual = null
-            if (fresh) { const today = wanted || Qt.formatDate(new Date(), "yyyy-MM-dd"); wanted = ""; day = d.days.findIndex(x => x.date === today) + 1; stale = false }
+            if (fresh) { const o = app.overview && app.overview.today, today = wanted || (o && o.id === id ? o.date : Qt.formatDate(new Date(), "yyyy-MM-dd")); wanted = ""; day = d.days.findIndex(x => x.date === today) + 1; stale = false }
             if (day > d.days.length) day = 0
             pins(); Qt.callLater(frame)
         })
@@ -230,6 +230,23 @@ Item {
         spacing: 14
         Txt { visible: page.stale; text: "Written before your last change. Write it again to match."; color: Theme.warn; font.pixelSize: 13; Layout.fillWidth: true }
         Thinking { visible: page.planning && page.planningId === page.chosen; job: "trip_plan"; what: "Searching places and events there, then writing the days. About a minute"; lines: 5; Layout.fillWidth: true }
+        Flow {
+            visible: !!page.t && page.t.days.length > 1
+            Layout.fillWidth: true
+            spacing: 7
+            Chip { text: "All"; on: page.day === 0; onClicked: page.day = 0 }
+            Repeater { model: page.t ? page.t.days : []; Chip { required property var modelData; required property int index; text: modelData.label; on: page.day === index + 1; onClicked: page.day = index + 1 } }
+        }
+        Bookings {
+            visible: !!page.t && (page.t.status !== "past" || rows.length > 0)
+            Layout.fillWidth: true
+            Layout.bottomMargin: 6
+            trip: page.t
+            day: page.oneDay ? page.oneDay.date : ""
+            onChanged: { page.t = Object.assign({}, page.t, { bookings: rows }); page.app.refresh() }
+            onKept: date => { if (page.day) { const i = page.t.days.findIndex(x => x.date === date); page.day = i + 1 } }
+            onSaid: (text, kind) => page.app.toast(text, kind)
+        }
         ColumnLayout {
             visible: !!page.t && !page.t.planned && !page.planning
             spacing: 12
@@ -240,13 +257,6 @@ Item {
             visible: !!page.t && page.t.planned && !(page.planning && page.planningId === page.chosen)
             Layout.fillWidth: true
             spacing: 16
-            Flow {
-                visible: !!page.t && page.t.days.length > 1
-                Layout.fillWidth: true
-                spacing: 7
-                Chip { text: "All"; on: page.day === 0; onClicked: page.day = 0 }
-                Repeater { model: page.t ? page.t.days : []; Chip { required property var modelData; required property int index; text: modelData.label; on: page.day === index + 1; onClicked: page.day = index + 1 } }
-            }
             PlanDay { visible: !!page.oneDay; Layout.fillWidth: true; d: page.oneDay && page.oneDay.parts ? page.oneDay : ({ parts: [], places: [], title: "" }); onPlacePicked: p => page.showPlace(p) }
             RowLayout {
                 readonly property var stops: page.oneDay && page.oneDay.places ? page.oneDay.places : []

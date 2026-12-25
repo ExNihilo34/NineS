@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 4.6.0
+A trip knows what is booked: flights, stays, tables and tickets, pasted from a confirmation and checked before they are kept.
+- Full notes: `docs/CHANGES_4.6.0.md`.
+
 ## 4.5.0
 During a trip the first screen answers "what now?" from your own plan, and a trip can be saved as a calendar file.
 - Full notes: `docs/CHANGES_4.5.0.md`.
