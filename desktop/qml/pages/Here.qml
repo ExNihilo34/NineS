@@ -48,8 +48,19 @@ Item {
         else tm.go(place.lat, place.lon, 14.2)
     }
     function lookAt(p) { tm.map.selected = pins.findIndex(x => x.plan === p.n); tm.go(p.lat, p.lon, 16) }
+    // The places an answer names. They stay until the panel shows something else.
+    property var names: []
+    function namePlaces(places, frame) {
+        const had = names.length > 0
+        names = places
+        if (!places.length) { if (had) drawToday(); return }
+        tm.map.selected = -1; tm.map.trail = ""
+        tm.map.markers = JSON.stringify(places.map((p, i) => ({ lat: p.lat, lon: p.lon, size: 12, label: String(i + 1) })))
+        if (frame) tm.show(places.map(p => [p.lat, p.lon]).concat(place && Fmt.apart(place, places[0]) < 40 ? [[place.lat, place.lon]] : []), 90, true)
+    }
+    function lookName(i) { tm.map.selected = i; if (i >= 0) tm.go(names[i].lat, names[i].lon, Math.max(16, tm.map.zoom)) }
     function drawToday() {
-        if (shows !== "glance") return
+        if (names.length || shows !== "glance" && shows !== "talk") return
         tm.map.selected = -1
         tm.map.trail = today ? JSON.stringify(today.lines) : ""
         const next = o && o.today ? o.today.next : 0
@@ -67,13 +78,15 @@ Item {
         placed = now
     }
     onShowsChanged: {
+        names = []
+        if (shows === "talk") { if (talk.item) talk.item.drawLast(); return }
         if (shows === "glance") { drawToday(); home() }
         else if (shows === "finds") need(finds).draw()
         else if (shows === "trail") need(trail).draw(true)
         else if (shows === "kept") need(kept).draw()
     }
     Connections { target: tm; function onCoversChanged() { settle.restart() } }
-    Timer { id: settle; interval: 80; onTriggered: { if (scene.shows === "glance" && tm.map.selected < 0) scene.home(false); else if (scene.shows === "finds") need(finds).draw(); else if (scene.shows === "trail") need(trail).draw(true); else if (scene.shows === "kept") need(kept).draw() } }
+    Timer { id: settle; interval: 80; onTriggered: { if (scene.names.length) scene.namePlaces(scene.names, true); else if (scene.shows === "glance" && tm.map.selected < 0) scene.home(false); else if (scene.shows === "finds") need(finds).draw(); else if (scene.shows === "trail") need(trail).draw(true); else if (scene.shows === "kept") need(kept).draw() } }
 
     TileMap {
         id: tm
@@ -82,7 +95,8 @@ Item {
         coverRight: scene.twin ? scene.width - second.x : 0
         here: scene.place && !(scene.shows === "finds" && finds.item && finds.item.elsewhere) && !(scene.shows === "trail" && trail.item && trail.item.playing) ? [scene.place.lat, scene.place.lon] : null
         onMarkerPicked: i => {
-            if (scene.shows === "finds") need(finds).pick(i)
+            if (scene.names.length) { if (i >= 0) talk.item.pickSpot(talk.item.drawn, i) }
+            else if (scene.shows === "finds") need(finds).pick(i)
             else if (scene.shows === "trail") need(trail).chosen = i
             else if (scene.shows === "kept") need(kept).pickAt(i)
             else if (i >= 0) {

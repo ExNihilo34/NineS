@@ -23,8 +23,8 @@ Item {
             loaded = true
             summary = d.summary
             talk.clear()
-            d.turns.forEach(t => talk.append({ role: t.role, body: t.text, at: t.at, waiting: false, pics: 0 }))
-            bottom.restart()
+            d.turns.forEach(t => talk.append({ role: t.role, body: t.text, at: t.at, waiting: false, pics: 0, spots: JSON.stringify(t.places || []) }))
+            bottom.restart(); drawLast()
         }, m => {})
     }
     function addPicture(json) {
@@ -36,20 +36,42 @@ Item {
         const text = box.text.trim()
         if (running || (!text && !pictures.length)) return
         const pics = pictures
-        talk.append({ role: "user", body: text || "What is this?", at: Date.now() / 1000, waiting: false, pics: pics.length })
-        talk.append({ role: "assistant", body: "", at: 0, waiting: true, pics: 0 })
+        talk.append({ role: "user", body: text || "What is this?", at: Date.now() / 1000, waiting: false, pics: pics.length, spots: "[]" })
+        talk.append({ role: "assistant", body: "", at: 0, waiting: true, pics: 0, spots: "[]" })
         box.text = ""; pictures = []
         bottom.restart()
         running = Api.call("ask", { text: text, images: pics.map(p => ({ type: p.type, data: p.data })) }, d => {
             running = 0
-            talk.set(talk.count - 1, { role: "assistant", body: d.text, at: d.at, waiting: false, pics: 0 })
+            talk.set(talk.count - 1, { role: "assistant", body: d.text, at: d.at, waiting: false, pics: 0, spots: JSON.stringify(d.places || []) })
             bottom.restart()
+            if (d.places && d.places.length) drawTurn(talk.count - 1, true)
         }, m => {
             running = 0
             talk.remove(talk.count - 1); talk.remove(talk.count - 1)
             box.text = text; pictures = pics
             app.toast(m, "bad")
         })
+    }
+    // The places an answer names, numbered under it and on the map. `drawn`: the answer whose places the map shows.
+    property int drawn: -1
+    property int spot: -1
+    function drawTurn(i, frame) { drawn = i; spot = -1; hub.namePlaces(JSON.parse(talk.get(i).spots), frame) }
+    function drawLast() {
+        if (hub.shows !== "talk") return
+        for (let i = talk.count - 1; i >= Math.max(0, talk.count - 4); i--) if (talk.get(i).spots !== "[]") { drawTurn(i, true); return }
+        hub.namePlaces([], false)
+    }
+    function pickSpot(i, n) {
+        const off = drawn === i && spot === n
+        if (off && hub.shows !== "talk") { drawn = -1; spot = -1; hub.namePlaces([], false); return }      // beside the first screen: its own pins again
+        if (drawn !== i) drawTurn(i, false)
+        spot = off ? -1 : n
+        hub.lookName(spot)
+        if (spot >= 0) showCard.restart()
+    }
+    Timer {                                               // the card opens below the names: bring it into view
+        id: showCard; interval: 60
+        onTriggered: { const row = list.itemAtIndex(page.drawn); if (row && row.y + row.height > list.contentY + list.height) list.positionViewAtIndex(page.drawn, ListView.End) }
     }
     function stop() { if (!running) return; Api.cancel(running); running = 0; box.text = talk.get(talk.count - 2).body; talk.remove(talk.count - 1); talk.remove(talk.count - 1) }
     Timer { id: bottom; interval: 40; onTriggered: { list.positionViewAtEnd(); again.start() } }
@@ -105,6 +127,8 @@ Item {
                     required property double at
                     required property bool waiting
                     required property int pics
+                    required property string spots
+                    required property int index
                     readonly property bool mine: role === "user"
                     width: list.width - 8
                     height: bubble.height + (turn.waiting ? 4 : 20)
@@ -126,6 +150,45 @@ Item {
                             Txt { visible: turn.mine; text: turn.body; font.pixelSize: 15; Layout.fillWidth: true }
                             Txt { visible: turn.pics > 0; text: "With " + Fmt.many(turn.pics, "picture"); soft: true; font.pixelSize: 12 }
                             Rich { visible: !turn.mine && !turn.waiting; source: turn.mine || turn.waiting ? "" : turn.body; Layout.fillWidth: true }
+                            ColumnLayout {
+                                id: about
+                                readonly property var places: JSON.parse(turn.spots)
+                                readonly property var chosen: page.drawn === turn.index && page.spot >= 0 ? places[page.spot] : null
+                                visible: places.length > 0
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: 7
+                                    Repeater {
+                                        model: about.places
+                                        Chip { required property var modelData; required property int index; number: index + 1; text: modelData.name; on: page.drawn === turn.index && page.spot === index; onClicked: page.pickSpot(turn.index, index) }
+                                    }
+                                }
+                                Rectangle {
+                                    visible: !!about.chosen
+                                    Layout.fillWidth: true
+                                    implicitHeight: card.implicitHeight + 24
+                                    radius: 14
+                                    color: Theme.wash(Theme.accent, 0.12)
+                                    ColumnLayout {
+                                        id: card
+                                        readonly property var p: about.chosen || ({ name: "", key: "", miles: 0, walk: 0, address: "", hours: "" })
+                                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                                        spacing: 6
+                                        Txt { text: card.p.name; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                                        Txt { text: [card.p.walk <= 60 ? card.p.walk + " min walk" : card.p.miles.toFixed(1) + " mi", card.p.address, card.p.hours].filter(x => x).join("  \u00b7  "); color: Theme.text2; font.pixelSize: 13; Layout.fillWidth: true }
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            Layout.topMargin: 4
+                                            spacing: 8
+                                            readonly property bool saved: !!page.app.keptIds[card.p.key]
+                                            Btn { small: true; kind: "primary"; text: "Directions"; glyph: "\uE8F0"; onClicked: Shell.openLink(card.p.directions) }
+                                            Btn { small: true; text: parent.saved ? "Kept" : "Keep"; glyph: parent.saved ? "\uE735" : "\uE734"; enabled: Api.on; onClicked: if (parent.saved) page.app.unkeep(card.p.key); else page.app.keep(card.p) }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     Row {

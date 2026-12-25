@@ -216,3 +216,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: repeated searches show in about a second or less, and work offline.
 - Tests: 928 passed.
 
+## 4.8.0 (2026-12-24)
+- Goal: an answer and the map say the same thing.
+- Look upgrade: numbered names under an answer, the same numbers on the map, one card for the chosen place.
+- Ease-of-use upgrade: directions and Keep straight from an answer.
+- Tests: 935 passed.
+

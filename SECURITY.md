@@ -18,6 +18,7 @@ NineS stores its data locally, but it needs online services to work. This is wha
 - **Map and place services:** your coordinates, and the places you ask about, go to OpenStreetMap's Nominatim (addresses) and to public Overpass servers (nearby places). NineS tries the Overpass servers listed in `OVERPASS_URLS` in `services/location.py` in turn: overpass-api.de, overpass.private.coffee, maps.mail.ru and overpass.kumi.systems. Remove any you don't want from that list. With a `GOOGLE_MAPS_API_KEY`, Google's Geocoding and Places APIs get these requests first.
 - **Weather and money:** your coordinates go to Open-Meteo (weather and time zone); currency and country codes (no position) go to open.er-api.com, frankfurter.dev and restcountries.com.
 - **Phrase audio:** the text of a `/phrase` clip, and of each phrase in the phrasebook the first time it is spoken, goes to Google Translate's speech service.
+- **Places in answers:** the places the last 80 answers name stay in `data/mentions.json` on your computer. "Start fresh" empties the file.
 - **Place searches:** the last 60 searches that found something, with the spot they were made from, stay in `data/finds.json` on your computer for 30 days. "Forget these" in the window empties the file.
 - **Bookings:** a confirmation you paste is read by the same language model as the chat. Numbers that look like payment cards are blanked first. The booking codes stay in `data/trips.json` on your computer and are never put into a later prompt.
 - **Discord:** everything NineS posts goes through Discord.

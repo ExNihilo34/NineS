@@ -11,9 +11,9 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
-from services import zones
+from services import keeps, zones
 from services.hours import now_at
 from services.shapes import meters
 
@@ -33,6 +33,16 @@ def enable(path: Path | str) -> None:
 def disable() -> None:
     global _path
     _path = None
+
+
+def nearby_dict(p: Any, clock: Optional[datetime] = None) -> dict:
+    said = now_at(p.hours, clock) if clock and p.hours else None
+    return {"key": keeps.key(p.name, p.latitude, p.longitude), "name": p.name, "category": p.category, "miles": round(p.distance_miles, 2), "walk": p.walk_minutes,
+            "address": "" if p.address == "Nearby" else p.address or "", "er": p.emergency_room, "rating": p.rating or 0, "ratings": p.user_ratings_total or 0,
+            "open": p.open_now if p.open_now is not None or not said else said["open"], "price": p.price_level or "",
+            "hours": said["text"] if said else p.hours or "", "lat": p.latitude,
+            "lon": p.longitude, "maps": p.maps_url, "directions": p.directions_url,
+            "wheelchair": p.wheelchair, "dogs": p.dogs_allowed}
 
 
 def _norm(text: str) -> str:

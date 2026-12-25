@@ -31,6 +31,8 @@ Bookings live in the trip (`services/bookings.py`, `pages/Bookings.qml`). What t
 traveler keeps it. A code or a time that does not stand in the pasted text is dropped. Booking codes never go into a prompt.
 A search asks twice (`Finds.qml`): `nearby_last` gives the remembered answer at once, `nearby` the fresh one. An old answer always says
 how old it is, and opening hours are worked out from the clock there, never remembered as "open".
+Places in an answer (`services/mentions.py`): the agent gives the places it looked up, and only those the answer names are kept with it.
+`Here.qml` `names` holds the pins while a conversation owns the map; any other view takes the map back.
 Why map first: `docs/CHANGES_4.0.0.md`.
 
 `Journal.qml` has a map of its own: it shows the day being read (`day`, which follows scrolling unless a line was chosen by hand, `held`).

@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 4.8.0
+Places named in an answer are numbered under it and on the map beside it, with directions and Keep one click away.
+- Full notes: `docs/CHANGES_4.8.0.md`.
+
 ## 4.7.0
 A search made before answers at once, and still answers when the free map services are busy or the internet is gone.
 - Full notes: `docs/CHANGES_4.7.0.md`.

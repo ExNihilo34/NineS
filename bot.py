@@ -335,6 +335,13 @@ WHATS_NEW = {
         '• Opening hours are worked out for the time it is there now, not copied from yesterday.\n'
         '• **Find a place** lists what you looked for lately. *Forget these* empties the list.'
     ),
+    "4.8.0": (
+        '🆕 **4.8.0**: answers you can walk to.\n'
+        '• When I name places I looked up, they stand under the answer with a number, and the map shows them with the same number.\n'
+        '• Click one for the distance, the opening hours, directions, or to keep it.\n'
+        '• It works for older answers too, and while I am off.\n'
+        '• Only places I really looked up on the map get a number.'
+    ),
 }
 
 

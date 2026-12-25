@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
-from services import finds, keeps, notices, phrases
+from services import finds, keeps, mentions, notices, phrases
 from services import bookings, checklist, today, zones
 from services.emergency import emergency
 from services.shapes import day_span, entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
@@ -131,7 +131,8 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
     if name == "conversation":
         turns = _rows(db, "SELECT role, content, created_at FROM conversation_turns WHERE user_id=? "
                           "ORDER BY id DESC LIMIT 60", (uid,))
-        return {"turns": [turn_dict(t.role, t.content, t.created_at) for t in turns[::-1]], "summary": ""}
+        named = mentions.book(data_dir / "mentions.json")
+        return {"turns": [{**turn_dict(t.role, t.content, t.created_at), "places": mentions.of(t.content, named) if t.role != "user" else []} for t in turns[::-1]], "summary": ""}
     if name == "trips":
         return {"trips": [row for row, _ in _trips(data_dir, uid)]}
     if name == "trip":

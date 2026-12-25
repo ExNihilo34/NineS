@@ -428,6 +428,7 @@ Every `.bat` file starts with a safety guard: inside a version folder named `Nin
 | `journal.py` | Builds the Travel Log & Journal and its exports. |
 | `bookings.py` | Flights, stays and tables of a trip, read from a pasted confirmation or typed in. |
 | `finds.py` | The last answers to place searches, shown at once and without internet. |
+| `mentions.py` | The places an answer names, for the numbered pins beside the conversation. |
 | `today.py` | The day you are on during a trip, and the trip as a calendar file. |
 | `keeps.py`, `phrases.py` | The places you kept and your phrasebook (`data/`, on your computer only). |
 | `storage.py` | The local database (stops, GPS history, journal). |

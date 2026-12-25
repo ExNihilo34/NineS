@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
-from services import bookings, keeps, live_config, phrases
+from services import bookings, keeps, live_config, mentions, phrases
 from services.categories import SearchFilters, match_category, parse_filters
 from services.live_config import get_setting
 from services.memory import ConversationMemory
@@ -42,6 +42,7 @@ from services.trip import (
     list_trips,
     trip_context,
 )
+from services.finds import nearby_dict
 from services.fleet_gate import FLEET_CAP_NOTE, OWNER, ChatBudget
 from services.llm import LLMBackend, make_backend, usage_scope, user_message
 
@@ -307,6 +308,7 @@ class TravelCompanionAgent:
         return re.sub(r"\(\s*([PD])(\d{1,2})\s*\)", sub, text)
 
     async def clear_history(self, user_id: int) -> None:
+        mentions.forget()
         await self.memory.clear(user_id)
 
     @staticmethod
@@ -957,6 +959,8 @@ class TravelCompanionAgent:
                 "maybe a little more specifically."
             )
             if remember:
+                mentions.remember(text, [nearby_dict(p) for p in nearby_places],
+                                  (weather.timezone or "") if weather and focus is None else "")
                 await self.memory.remember(user_id, user_prompt, text)
                 self.turns_since_reflection[user_id] += 1
                 if focus is not None:

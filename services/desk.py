@@ -32,11 +32,11 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from services import bookings, checklist, checkup, finds, keeps, live_config, metrics, notices, phrases
+from services import bookings, checklist, checkup, finds, keeps, mentions, live_config, metrics, notices, phrases
 from services import today as today_plan
+from services.finds import nearby_dict
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
-from services.hours import now_at
 from services.llm import live_text
 from services.outlook import outlook
 from services.phone_photos import why_not
@@ -90,16 +90,6 @@ def _int(params: dict, key: str, default: int, lo: int, hi: int) -> int:
     except (TypeError, ValueError, OverflowError):
         value = default
     return max(lo, min(hi, value))
-
-
-def nearby_dict(p: Any, clock: Optional[datetime] = None) -> dict:
-    said = now_at(p.hours, clock) if clock and p.hours else None
-    return {"key": keeps.key(p.name, p.latitude, p.longitude), "name": p.name, "category": p.category, "miles": round(p.distance_miles, 2), "walk": p.walk_minutes,
-            "address": "" if p.address == "Nearby" else p.address or "", "er": p.emergency_room, "rating": p.rating or 0, "ratings": p.user_ratings_total or 0,
-            "open": p.open_now if p.open_now is not None or not said else said["open"], "price": p.price_level or "",
-            "hours": said["text"] if said else p.hours or "", "lat": p.latitude,
-            "lon": p.longitude, "maps": p.maps_url, "directions": p.directions_url,
-            "wheelchair": p.wheelchair, "dogs": p.dogs_allowed}
 
 
 def open_first(places: list[dict]) -> list[dict]:
@@ -416,13 +406,14 @@ class Desk:
         reply = await self.agent.ask(self.uid, text or "What is this, and what should I know about it?",
                                      images=images or None)
         metrics.timed("chats", time.time() - started)
-        return {"text": reply, "at": time.time()}
+        return {"text": reply, "at": time.time(), "places": mentions.of(reply)}
 
     @action("conversation")
     async def conversation(self, params: dict) -> dict:
         turns = await self.storage.get_conversation_turns(self.uid, limit=_int(params, "limit", 60, 1, 200))
         info = await self.agent.memory.describe(self.uid)
-        return {"turns": [turn_dict(t["role"], t["content"], t["created_at"]) for t in turns],
+        named = mentions.book()
+        return {"turns": [{**turn_dict(t["role"], t["content"], t["created_at"]), "places": mentions.of(t["content"], named) if t["role"] != "user" else []} for t in turns],
                 "summary": info.get("summary") or ""}
 
     @action("forget")
