@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 4.3.0
+The journal reads like a diary with a map beside it: one list of days, the walk of the day you are reading, and entries you can correct.
+- Full notes: `docs/CHANGES_4.3.0.md`.
+
 ## 4.2.0
 A place found today can be kept for later. It comes back by itself where it helps: on the map, on the first screen when it is close, in answers, and in the plan of a trip there.
 - Full notes: `docs/CHANGES_4.2.0.md`.

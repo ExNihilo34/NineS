@@ -13,6 +13,7 @@ NineS has its own native window on Windows, dark or light: one map screen for wh
 | | | |
 | --- | --- | --- |
 | ![Cafes nearby, numbered in the list and on the map](docs/pictures/find.jpg) | ![A month of walks](docs/pictures/map.jpg) | ![A trip: every day's stops, numbered on the map](docs/pictures/trips.jpg) |
+| ![The journal: a day's stops and notes beside the walk they belong to](docs/pictures/journal.jpg) | ![The places you kept, in gold](docs/pictures/kept.jpg) | |
 
 Set it up once with `.venv\Scripts\python.exe tools\install_nines.py desktop <NineS folder>`, then double-click **NineS**. How it works: [docs/DESKTOP.md](docs/DESKTOP.md). To look around without your own data: `tools\demo_home.py`. The pictures show an invented traveler; map data © OpenStreetMap contributors.
 

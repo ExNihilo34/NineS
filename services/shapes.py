@@ -75,6 +75,17 @@ def clock_there(ts: float, lon: float) -> datetime:
     return here if abs(there - home) <= timedelta(hours=1.5) else here - home + there
 
 
+def day_span(day: str, zone: str) -> tuple[float, float]:
+    """The first and last second of a day ("2026-12-24") on the clock of a place; without a known zone, on this computer's."""
+    from zoneinfo import ZoneInfo
+    try:
+        there = ZoneInfo(zone) if zone else None
+    except (KeyError, ValueError, OSError):
+        there = None
+    first = datetime.strptime(day, "%Y-%m-%d")
+    return first.replace(tzinfo=there).timestamp(), (first + timedelta(days=1)).replace(tzinfo=there).timestamp()
+
+
 def thin_trail(points: list[dict], min_m: float = 25.0, limit: int = MAX_TRAIL_POINTS) -> list[list[list[float]]]:
     """GPS points as lines for the map: [[lat, lon, time], ...] per stretch. Points almost on top of the last
     kept one are dropped, and a long silence starts a new line, so a flight is not drawn as a street."""
@@ -174,7 +185,8 @@ def lookback(points: list[dict], stops: list[Any], notes: int, days: int, now: f
     best = max(per_day.items(), key=lambda kv: kv[1], default=None)
     today = datetime.fromtimestamp(now).date()
     first = min(seen, default="")
-    span = min(days, (today - datetime.fromisoformat(first).date()).days + 1) if first else 0
+    # A place ahead of this computer's clock can already be in tomorrow, so there can be a day more than counted here.
+    span = max(len(seen), min(days, (today - datetime.fromisoformat(first).date()).days + 1)) if first else 0
     calendar = [f"{today - timedelta(days=i):%Y-%m-%d}" for i in range(min(371, days) - 1, -1, -1)]
     return {"days": days, "first": first, "span": span, "tracked": len(seen), "miles": round(sum(per_day.values()), 1),
             "flown": round(flown),

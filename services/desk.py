@@ -40,7 +40,7 @@ from services.llm import live_text
 from services.outlook import outlook
 from services.phone_photos import why_not
 from services.zones import Zones
-from services.shapes import (draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
+from services.shapes import (day_span, draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
                              thin_trail, trail_miles, turn_dict, visited, without_jumps)
 from services.websearch import look_up
 
@@ -528,6 +528,17 @@ class Desk:
                 "here": ([state.latitude, state.longitude] if self._has_fix(state) else None),
                 "hotel": ([state.hotel_lat, state.hotel_lon] if state and state.hotel_lat else None)}
 
+    @action("day_trail")
+    async def day_trail(self, params: dict) -> dict:
+        """Where the phone went on one day, midnight to midnight on the clock of that place."""
+        try:
+            start, end = day_span(_text(params, "date", 10), _text(params, "zone", 60))
+        except ValueError:
+            raise DeskError("I couldn't read that day.") from None
+        history = [p for p in await self.storage.get_history_since(self.uid, start) if p["recorded_at"] < end]
+        lines = await asyncio.to_thread(lambda: thin_trail(without_jumps(history)))
+        return {"lines": lines, "miles": trail_miles(lines)}
+
     @action("lookback")
     async def lookback(self, params: dict) -> dict:
         days = _int(params, "days", 90, 7, 3650)
@@ -802,7 +813,26 @@ class Desk:
             if day != date.today():
                 extra["when"] = await self._noon(day, focus)
         entry = await self.agent.log_user_moment(user_id=self.uid, note=note, rating=rating, entry_type="note", **extra)
-        return entry_dict(entry)
+        return (await self.zones.fill([entry_dict(entry)]))[0]
+
+    @action("journal_edit")
+    async def journal_edit(self, params: dict) -> dict:
+        note = _long_text(params, "note", 20000, "Write something first.")
+        if not await self.storage.change_journal_entry(self.uid, _int(params, "id", 0, 0, 2**53), note, _int(params, "rating", 0, 0, 5) or None):
+            raise DeskError("That entry is not in the journal any more.")
+        return {"ok": True}
+
+    @action("journal_remove")
+    async def journal_remove(self, params: dict) -> dict:
+        if not await self.storage.move_journal_entry(self.uid, _int(params, "id", 0, 0, 2**53)):
+            raise DeskError("That entry is not in the journal any more.")
+        return {"ok": True}
+
+    @action("journal_restore")
+    async def journal_restore(self, params: dict) -> dict:
+        if not await self.storage.move_journal_entry(self.uid, _int(params, "id", 0, 0, 2**53), back=True):
+            raise DeskError("There is nothing to put back.")
+        return {"ok": True}
 
     async def _noon(self, day: date, focus: Any) -> float:
         """Noon there, never later than now, so a note for a day shows up on that day."""

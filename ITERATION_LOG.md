@@ -186,3 +186,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: kept places come up by themselves when you are close, and go into the plan of a trip.
 - Tests: 880 passed.
 
+## 4.3.0 (2026-12-24)
+- Goal: a journal you can read as days, and correct.
+- Look upgrade: one line of time with numbered stops and golden notes, and the day's walk on a map that follows.
+- Ease-of-use upgrade: change, take out, undo; the calendar leads into the days.
+- Tests: 887 passed.
+

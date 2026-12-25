@@ -28,6 +28,9 @@ covers (`coverLeft`, `coverRight`), so the middle is always the middle of the fr
 own column. `app.open("nearby", {what: "cafe"})` and the other older page names still work (`ways` in `Main.qml`).
 Why map first: `docs/CHANGES_4.0.0.md`.
 
+`Journal.qml` has a map of its own: it shows the day being read (`day`, which follows scrolling unless a line was chosen by hand, `held`).
+`draw()` puts that day's stops, notes and trail on the map; the trail comes from the `day_trail` action, one day at a time.
+
 ## Adding something
 1. An `@action("name")` in `services/desk.py` that returns plain data; raise `DeskError("plain words")` for a problem.
 2. `Api.call("name", {…}, data => …)` in a page under `desktop/qml/pages/`.

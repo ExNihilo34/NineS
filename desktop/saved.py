@@ -14,7 +14,7 @@ from typing import Any, Optional
 from services import keeps, notices
 from services import checklist, zones
 from services.emergency import emergency
-from services.shapes import entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
+from services.shapes import day_span, entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
 
 _DAY = re.compile(r"^\s*(?:#{1,4}\s*)?\*{0,2}\s*((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+[A-Z][a-z]{2,8}\s+\d{1,2}|Day\s+\d{1,2})\b")
 
@@ -98,7 +98,7 @@ def answer(data_dir: Path, name: str, params: dict) -> Optional[dict]:
         return {"notices": notices.latest(data_dir / "notices.json")}
     if name == "keeps":
         return {"ok": True, "saved": True, "data": {"places": keeps.grouped(None, [], data_dir / "keeps.json")}}
-    if name not in ("overview", "map", "journal", "conversation", "trips", "trip", "lookback") or not db.is_file():
+    if name not in ("overview", "map", "journal", "conversation", "trips", "trip", "lookback", "day_trail") or not db.is_file():
         return None
     try:
         data = _answer(Path(data_dir), db, name, params)
@@ -128,6 +128,11 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
                         "kept": keeps.near(row["lat"], row["lon"], keeps.TRIP_MILES, data_dir / "keeps.json") if row["lat"] or row["lon"] else [],
                         "money": {}, "forecast": None}
         return None
+    if name == "day_trail":
+        start, end = day_span(str(params.get("date")), str(params.get("zone") or ""))
+        lines = thin_trail(without_jumps([vars(p) for p in _rows(db, "SELECT latitude, longitude, recorded_at FROM location_history WHERE user_id=? "
+                                                                     "AND recorded_at>=? AND recorded_at<? ORDER BY recorded_at", (uid, start, end))]))
+        return {"lines": lines, "miles": trail_miles(lines)}
     since = _days(params, 90 if name != "map" else 30)
     if name == "overview":
         since = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))

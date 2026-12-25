@@ -298,6 +298,13 @@ WHATS_NEW = {
         '• Going there on a trip? What you kept goes into the plan when it is written.\n'
         '• Searching for museums finds museums. Before, every tiled wall and plaque counted as one.'
     ),
+    "4.3.0": (
+        '🆕 **4.3.0**: the journal, day by day.\n'
+        "• Every day in one list: where you stopped and what you wrote, in the order it happened. The map beside it draws that day's walk and follows as you read.\n"
+        '• Click a stop or a note to see it on the map, or a pin to find its line.\n'
+        '• An entry can now be **changed** or **taken out**, with an Undo.\n'
+        '• In Looking back, click a day in the calendar to read it.'
+    ),
 }
 
 

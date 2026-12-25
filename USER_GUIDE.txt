@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 4.3.0 (see docs\CHANGES_4.3.0.md)
+==============================================================================
+The journal reads like a diary with a map beside it: one list of days, the
+  walk of the day you are reading, and entries you can correct.
+
+==============================================================================
 WHAT CHANGED IN 4.2.0 (see docs\CHANGES_4.2.0.md)
 ==============================================================================
 A place found today can be kept for later. It comes back by itself where it

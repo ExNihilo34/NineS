@@ -100,12 +100,13 @@ Item {
                                 width: grid.box; height: grid.box
                                 Txt { visible: cell.day.getDate() === 1; y: -20 - (cell.slot % 7) * grid.box; text: Qt.formatDate(cell.day, "MMM"); soft: true; font.pixelSize: 11; wrapMode: Text.NoWrap }
                                 Rectangle { anchors.fill: parent; anchors.margins: 1.5; radius: 4; color: grid.shade(cell.modelData.miles, cell.modelData.seen); border.width: over.hovered ? 2 : 0; border.color: Theme.text }
-                                HoverHandler { id: over; onHoveredChanged: if (hovered) { grid.at = cell } else if (grid.at === cell) grid.at = null }
+                                TapHandler { enabled: cell.modelData.seen || cell.modelData.miles > 0; onTapped: look.app.open("journal", { day: cell.modelData.d }) }
+                                HoverHandler { id: over; cursorShape: cell.modelData.seen || cell.modelData.miles > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor; onHoveredChanged: if (hovered) { grid.at = cell } else if (grid.at === cell) grid.at = null }
                             }
                         }
                         property Item at: null
                         Tip {
-                            text: grid.at ? Qt.formatDate(grid.at.day, "dddd, MMMM d") + ": " + (grid.at.modelData.miles > 0 ? Fmt.miles(grid.at.modelData.miles) + " miles" : grid.at.modelData.seen ? "stayed put" : "no location that day") : ""
+                            text: grid.at ? Qt.formatDate(grid.at.day, "dddd, MMMM d") + ": " + (grid.at.modelData.miles > 0 ? Fmt.miles(grid.at.modelData.miles) + " miles" : grid.at.modelData.seen ? "stayed put" : "no location that day") + (grid.at.modelData.seen || grid.at.modelData.miles > 0 ? ". Click to read that day." : "") : ""
                             x: grid.at ? Math.max(0, Math.min(grid.width - width, grid.at.x + grid.box / 2 - width / 2)) : 0
                             y: grid.at ? (grid.at.y - height - 6 < -20 ? grid.at.y + grid.box + 6 : grid.at.y - height - 6) : 0
                         }

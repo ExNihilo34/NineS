@@ -242,6 +242,8 @@ class CompanionStorage:
                 "CREATE INDEX IF NOT EXISTS idx_journal_user_time "
                 "ON travel_journal (user_id, created_at)"
             )
+            # 4.3.0: entries taken out of the journal wait here, so taking one out can be undone.
+            await db.execute("CREATE TABLE IF NOT EXISTS travel_journal_removed AS SELECT * FROM travel_journal WHERE 0")
 
             await db.execute(
                 """
@@ -877,6 +879,29 @@ class CompanionStorage:
             rating=rating,
             created_at=now,
         )
+
+    async def change_journal_entry(self, user_id: int, entry_id: int, body: str, rating: int | None) -> bool:
+        async with aiosqlite.connect(self.db_path) as db:
+            cur = await db.execute("UPDATE travel_journal SET body = ?, rating = ? WHERE id = ? AND user_id = ?",
+                                   (body, rating, entry_id, user_id))
+            await db.commit()
+            return cur.rowcount > 0
+
+    async def move_journal_entry(self, user_id: int, entry_id: int, back: bool = False) -> bool:
+        """Takes an entry out of the journal (or, with `back`, puts it back as it was). One transaction: it is never in both or neither."""
+        names = ("id, user_id, entry_type, title, body, latitude, longitude, neighborhood, city, country, country_code, "
+                 "weather_summary, media_url, rating, created_at")
+        old, new = "travel_journal", "travel_journal_removed"
+        if back:
+            old, new = new, old
+        async with aiosqlite.connect(self.db_path) as db:
+            cur = await db.execute(f"INSERT INTO {new} ({names}) SELECT {names} FROM {old} WHERE id = ? AND user_id = ?", (entry_id, user_id))
+            if cur.rowcount != 1:
+                await db.rollback()
+                return False
+            await db.execute(f"DELETE FROM {old} WHERE id = ? AND user_id = ?", (entry_id, user_id))
+            await db.commit()
+            return True
 
     async def get_journal_entries(
         self, user_id: int, since_ts: float | None = None, limit: int = 50
