@@ -41,6 +41,7 @@ from services.llm import live_text
 from services.outlook import outlook
 from services.phone_photos import why_not
 from services.zones import Zones, mark, spot
+from services.places import PlaceFocus
 from services.shapes import (day_span, draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
                              thin_trail, trail_miles, turn_dict, visited, without_jumps)
 from services.tts import resolve_tts_lang, synthesize_pronunciation_mp3
@@ -930,6 +931,14 @@ class Desk:
         extra: dict[str, Any] = {}
         where, when = _text(params, "place", 200), _text(params, "when", 40)
         focus = None
+        if stop := _int(params, "stop", 0, 0, 2**53):      # 5.1.0: "write about this stop": its place and its hour, nothing to look up
+            s = next((s for s in await self.storage.get_stops_since(self.uid, 0) if s.id == stop), None)
+            if s is None:
+                raise DeskError("That stop is not on record any more.")
+            label = place_label(s.neighborhood, s.city, s.country)
+            extra = {"when": s.arrived_at + 1, "place": PlaceFocus(query=label, label=label, lat=s.latitude, lon=s.longitude, scope="spot", radius_m=500, neighborhood=known(s.neighborhood),
+                                                                  city=known(s.city), country=known(s.country), country_code=s.country_code or "")}
+            where = when = ""
         if where:
             focus = extra["place"] = await self._find(where)
         if when:
@@ -938,8 +947,8 @@ class Desk:
                 raise DeskError("I couldn't read that day, or it lies in the future.")
             if day != date.today():
                 extra["when"] = await self._noon(day, focus)
-        entry = await self.agent.log_user_moment(user_id=self.uid, note=note, rating=rating, entry_type="note", **extra)
-        return (await self.zones.fill([entry_dict(entry)]))[0]
+        entry = await self.agent.log_user_moment(user_id=self.uid, note=note, rating=rating, entry_type="note", wait=False, **extra)
+        return (await self.zones.fill([entry_dict(entry)], wait=1.0))[0]
 
     @action("journal_edit")
     async def journal_edit(self, params: dict) -> dict:

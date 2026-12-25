@@ -234,3 +234,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: one box instead of three pages.
 - Tests: 991 passed.
 
+## 5.1.0 (2026-12-24)
+- Goal: never wait for a note and never lose one.
+- Look upgrade: the last stops as buttons with their hour instead of two empty fields.
+- Ease-of-use upgrade: drafts, and one click for "back then, over there".
+- Tests: 995 passed.
+

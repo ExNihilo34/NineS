@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 5.1.0 (see docs\CHANGES_5.1.0.md)
+==============================================================================
+A journal note is safe at once, an unfinished one is kept, and it can be filed
+  at one of the last stops with one click.
+
+==============================================================================
 WHAT CHANGED IN 5.0.0 (see docs\CHANGES_5.0.0.md)
 ==============================================================================
 Ctrl+K finds anything the traveler has saved, not only pages and actions.

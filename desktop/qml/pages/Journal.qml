@@ -229,11 +229,12 @@ Item {
                             }
                             RowLayout {
                                 id: stay
-                                readonly property string name: item.s ? (item.s.address ? item.s.address.split(",")[0] : item.s.place) : ""
+                                readonly property string name: item.s ? page.nameOf(item.s) : ""
                                 visible: !!item.s
                                 x: 60; y: 8; width: parent.width - 72
                                 spacing: 10
                                 Txt { text: stay.name; font.weight: Font.Medium; elide: Text.ElideRight; wrapMode: Text.NoWrap; Layout.fillWidth: true }
+                                IconBtn { size: 24; visible: !!item.s && Api.on; opacity: item.hovered || item.visualFocus || hovered || visualFocus || item.on ? 1 : 0; glyph: "\uE70F"; tip: "Write about this stop"; onClicked: compose.start(null, item.s) }
                                 Txt { text: item.s ? Fmt.lasted(item.s.minutes) : ""; color: Theme.text2; font.pixelSize: 13 }
                                 Txt { text: Fmt.time(item.modelData.at, item.modelData.zone); soft: true; font.pixelSize: 13; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 66 }
                             }
@@ -286,24 +287,66 @@ Item {
     Sheet {
         id: compose
         title: old ? "Change this entry" : "Write in the journal"
-        sub: old ? "" : "It is filed where you are now, unless you say otherwise."
+        sub: old ? "" : from ? "From earlier. It was not saved yet." : ""
+        wide: 620
         property var old: null
-        function start(entry) { if (entry || old) { words2.text = entry ? entry.body : ""; stars.value = entry ? entry.rating : 0 } old = entry; open() }
-        wide: 600
         property bool busy: false
+        property bool from: false                         // the words come from an unfinished note
+        property int stop: 0                              // the stop it is about; 0 is here and now
+        property bool other: false                        // a place or a day that is typed in
         property string day: ""
-        onOpened: words2.edit.forceActiveFocus()
+        readonly property var stops: {                    // where you were lately, each place once
+            const seen = {}, now = Date.now() / 1000
+            return (page.d ? page.d.stops : []).filter(s => s.id === stop || (now - s.left > 900 && now - s.arrived < 40 * 3600)).filter(s => { const k = page.nameOf(s); if (seen[k]) return false; seen[k] = true; return true }).slice(0, 4)
+        }
+        function start(entry, s) {
+            old = entry || null; stop = s ? s.id : 0; other = false; day = ""; where.clear(); from = false
+            if (entry) { words2.text = entry.body; stars.value = entry.rating }
+            else {
+                let kept = null
+                try { kept = JSON.parse(Shell.pref("draft") || "null") } catch (e) { }
+                words2.text = kept ? kept.text : ""; stars.value = kept ? kept.stars : 0; from = !!kept
+            }
+            open()
+        }
+        // What is being written stays on this PC until it is saved, even if the window is closed.
+        function hold() { if (!old) Shell.setPref("draft", words2.text.trim() ? JSON.stringify({ text: words2.text, stars: stars.value }) : "") }
+        function empty() { words2.text = ""; stars.value = 0; from = false; hold() }
+        Timer { id: holding; interval: 600; onTriggered: compose.hold() }
+        onOpened: { words2.edit.forceActiveFocus(); words2.edit.cursorPosition = words2.text.length }
+        onAboutToHide: { holding.stop(); hold() }
         function save() {
             if (busy || !words2.text.trim()) return
             busy = true
-            if (old) { Api.call("journal_edit", { id: old.id, note: words2.text, rating: stars.value }, () => { busy = false; close(); words2.text = ""; stars.value = 0; old = null; page.app.toast("Changed", "ok"); page.load(); page.app.refresh() }, m => { busy = false; page.app.toast(m, "bad") }); return }
-            Api.call("journal_add", { note: words2.text, rating: stars.value, place: where.text, when: day }, got => { busy = false; close(); words2.text = ""; stars.value = 0; where.clear(); day = ""; page.find = ""; page.lit = "e" + got.id; page.wanted = Fmt.stamp(got.at, got.zone, "yyyy-MM-dd"); page.app.toast("In your journal", "ok"); page.load(); page.app.refresh() }, m => { busy = false; page.app.toast(m, "bad") })
+            const wrong = m => { busy = false; page.app.toast(m, "bad") }
+            if (old) { Api.call("journal_edit", { id: old.id, note: words2.text, rating: stars.value }, () => { busy = false; close(); page.app.toast("Changed", "ok"); page.load(); page.app.refresh() }, wrong); return }
+            Api.call("journal_add", { note: words2.text, rating: stars.value, place: other ? where.text : "", when: other ? day : "", stop: other ? 0 : stop }, got => {
+                busy = false; empty(); close()
+                page.find = ""; page.lit = "e" + got.id; page.wanted = Fmt.stamp(got.at, got.zone, "yyyy-MM-dd")
+                page.app.toast("In your journal", "ok"); page.load(); page.app.refresh()
+                if (!other && !stop) weather.restart()
+            }, wrong)
         }
-        Area { id: words2; Layout.fillWidth: true; minHeight: 150; placeholder: "The tiny ramen place, the view, what it cost…"; onSubmitted: compose.save() }
-        RowLayout { spacing: 12; Txt { text: "Rating"; soft: true } Stars { id: stars; editable: true; size: 21; onPicked: n => value = n } }
-        RowLayout { visible: !compose.old; spacing: 12; Field { id: where; Layout.fillWidth: true; glyph: "\uE707"; placeholderText: "Somewhere else? Name it" } DateField { Layout.preferredWidth: 220; placeholder: "Today"; pastOnly: true; value: compose.day; onPicked: iso => compose.day = iso } }
-        footer: [ Txt { text: "Ctrl+Enter saves"; soft: true; font.pixelSize: 12; Layout.fillWidth: true }, Btn { text: "Cancel"; onClicked: compose.close() }, Btn { kind: "primary"; text: "Save"; busy: compose.busy; enabled: !busy && words2.text.trim() !== ""; onClicked: compose.save() } ]
+        Area { id: words2; Layout.fillWidth: true; minHeight: 150; placeholder: "The tiny ramen place, the view, what it cost…"; onSubmitted: compose.save(); onTextChanged: if (compose.opened) holding.restart() }
+        RowLayout { spacing: 12; Txt { text: "Rating"; soft: true } Stars { id: stars; editable: true; size: 21; onPicked: n => { value = n; holding.restart() } } Item { Layout.fillWidth: true } Btn { visible: compose.from; small: true; kind: "ghost"; text: "Start over"; onClicked: { compose.empty(); words2.edit.forceActiveFocus() } } }
+        ColumnLayout {
+            visible: !compose.old
+            spacing: 10
+            Layout.fillWidth: true
+            Txt { text: "Where"; soft: true; font.pixelSize: 13 }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+                Chip { readonly property var o: page.app.overview; text: o && o.place ? "Here, " + o.place.name.split(",")[0] : "Here"; glyph: "\uE707"; on: !compose.other && !compose.stop; onClicked: { compose.other = false; compose.stop = 0 } }
+                Repeater { model: compose.stops; Chip { required property var modelData; text: page.nameOf(modelData).split(",")[0].slice(0, 32) + "  " + Fmt.time(modelData.arrived, modelData.zone); glyph: "\uE81D"; on: !compose.other && compose.stop === modelData.id; onClicked: { compose.other = false; compose.stop = modelData.id } } }
+                Chip { text: "Somewhere else"; glyph: "\uE721"; on: compose.other; onClicked: { compose.other = true; where.forceActiveFocus() } }
+            }
+            RowLayout { visible: compose.other; spacing: 12; Field { id: where; Layout.fillWidth: true; glyph: "\uE707"; placeholderText: "Name the place" } DateField { Layout.preferredWidth: 220; placeholder: "Today"; pastOnly: true; value: compose.day; onPicked: iso => compose.day = iso } }
+        }
+        footer: [ Txt { text: "Ctrl+Enter saves"; soft: true; font.pixelSize: 12; Layout.fillWidth: true }, Btn { text: compose.old ? "Cancel" : "Later"; onClicked: compose.close() }, Btn { kind: "primary"; text: "Save"; busy: compose.busy; enabled: Api.on && !compose.busy && words2.text.trim() !== ""; onClicked: compose.save() } ]
     }
+    Timer { id: weather; interval: 7000; onTriggered: page.load() }   // the weather is added to a note a little after it was saved
+    function nameOf(s) { return s.address ? s.address.split(",")[0] : s.place }
     Sheet {
         id: result
         title: page.madeTitle

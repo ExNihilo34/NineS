@@ -356,6 +356,13 @@ WHATS_NEW = {
         "• Accents don't matter: `sao miguel` finds São Miguel.\n"
         '• It works without internet and while the background part of the program is off.'
     ),
+    "5.1.0": (
+        '🆕 **5.1.0**: write now, the rest comes after.\n'
+        '• A journal note is saved the moment you press Save. The weather is added a little later.\n'
+        '• Press **Later** and an unfinished note waits for you, even after a restart.\n'
+        '• **Where**: one click files the note at a stop from today or yesterday, with its hour.\n'
+        '• In the Journal, a pencil on every stop starts a note about it.'
+    ),
 }
 
 

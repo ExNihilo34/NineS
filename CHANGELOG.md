@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.1.0
+A journal note is safe at once, an unfinished one is kept, and it can be filed at one of the last stops with one click.
+- Full notes: `docs/CHANGES_5.1.0.md`.
+
 ## 5.0.0
 Ctrl+K finds anything the traveler has saved, not only pages and actions.
 - Full notes: `docs/CHANGES_5.0.0.md`.

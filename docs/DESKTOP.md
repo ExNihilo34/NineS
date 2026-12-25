@@ -37,6 +37,8 @@ Costs live in the trip too (`services/spending.py`, `pages/Spending.qml`). A typ
 a cost is written down; only a new amount or currency asks for a new rate.
 The search in Ctrl+K (`services/recall.py`) reads what the pages show anyway, with or without the engine. It never asks a model or the internet,
 because it runs while someone types. A new kind of saved thing gets a line in `_rows` there and a name in `kinds` in `pages/Palette.qml`.
+A journal note is written before anything is looked up (`services/journal.py`); its weather follows. What is being typed is kept as `draft` in the
+window's own settings file until it is saved.
 Why map first: `docs/CHANGES_4.0.0.md`.
 
 `Journal.qml` has a map of its own: it shows the day being read (`day`, which follows scrolling unless a line was chosen by hand, `held`).

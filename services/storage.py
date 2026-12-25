@@ -887,6 +887,12 @@ class CompanionStorage:
             await db.commit()
             return cur.rowcount > 0
 
+    async def set_journal_weather(self, user_id: int, entry_id: int, weather: str) -> None:
+        """5.1.0: the weather of a note comes after the note itself is safe."""
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("UPDATE travel_journal SET weather_summary = ? WHERE id = ? AND user_id = ?", (weather, entry_id, user_id))
+            await db.commit()
+
     async def move_journal_entry(self, user_id: int, entry_id: int, back: bool = False) -> bool:
         """Takes an entry out of the journal (or, with `back`, puts it back as it was). One transaction: it is never in both or neither."""
         names = ("id, user_id, entry_type, title, body, latitude, longitude, neighborhood, city, country, country_code, "

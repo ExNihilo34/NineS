@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import html
+import logging
 import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -13,6 +15,9 @@ if TYPE_CHECKING:
     from services.agent import TravelCompanionAgent
 
 
+logger = logging.getLogger(__name__)
+
+
 class TravelJournalService:
     """Dedicated service for NineS's Travel Log & Journal (logging, timeline views, AI travelogues, and HTML/MD exports)."""
 
@@ -23,6 +28,7 @@ class TravelJournalService:
     ) -> None:
         self.storage = storage
         self.weather_currency = weather_currency
+        self._late: set[asyncio.Task[None]] = set()        # weather still on its way to a note
 
     async def log_moment(
         self,
@@ -33,13 +39,17 @@ class TravelJournalService:
         entry_type: str = "note",
         place: Any = None,
         when: float | None = None,
+        wait: bool = True,
     ) -> JournalEntry:
         """Stamp a personal travel note, rating, or photo with live phone GPS coordinates and °F weather.
 
         1.6.0: `place` (a services.places.PlaceFocus) files the note at that place instead of where the
         phone is now, and `when` (a timestamp) back-dates it: "that bar in Cologne last week". A note
         filed somewhere else, or for another day, carries no weather: the weather NineS can look up is
-        only the weather here and now."""
+        only the weather here and now.
+
+        5.1.0: the note is written first and the weather is added to it afterwards, so a slow or broken
+        weather service can neither delay nor lose it. `wait=False` returns as soon as the note is safe."""
         if place is not None:
             lat, lon = float(place.lat), float(place.lon)
             neighborhood = getattr(place, "neighborhood", "") or ""
@@ -55,19 +65,13 @@ class TravelJournalService:
             country = state.country if state else ""
             cc = state.country_code if state else ""
 
-        weather_str = ""
-        if place is None and when is None and (lat != 0.0 or lon != 0.0):
-            w = await self.weather_currency.get_local_weather(lat, lon)
-            if w:
-                weather_str = f"{w.temp_f}°F ({w.temp_c}°C), {w.condition}"
-
         title = f"{neighborhood or city or 'Travel Moment'}"
         if city and neighborhood and neighborhood != city:
             title = f"{neighborhood}, {city}"
         if place is not None and getattr(place, "label", ""):
             title = str(place.label)
 
-        return await self.storage.add_journal_entry(
+        entry = await self.storage.add_journal_entry(
             user_id=user_id,
             entry_type=entry_type,
             title=title,
@@ -78,11 +82,26 @@ class TravelJournalService:
             city=city,
             country=country,
             country_code=cc,
-            weather_summary=weather_str,
             media_url=media_url,
             rating=rating,
             created_at=when,
         )
+        if place is None and when is None and (lat != 0.0 or lon != 0.0):
+            job = asyncio.create_task(self._add_weather(entry))
+            self._late.add(job)                            # a task nobody holds may vanish before it is done
+            job.add_done_callback(self._late.discard)
+            if wait:
+                await job
+        return entry
+
+    async def _add_weather(self, entry: JournalEntry) -> None:
+        try:
+            w = await self.weather_currency.get_local_weather(entry.latitude, entry.longitude)
+            if w:
+                entry.weather_summary = f"{w.temp_f}°F ({w.temp_c}°C), {w.condition}"
+                await self.storage.set_journal_weather(entry.user_id, entry.id, entry.weather_summary)
+        except Exception as exc:                           # the note itself is safe
+            logger.warning("A journal note has no weather (%s)", type(exc).__name__)
 
     async def format_timeline_view(self, user_id: int, days: int = 7) -> str:
         """Render a chronological view of personal journal entries and confirmed 15+ min GPS stops."""

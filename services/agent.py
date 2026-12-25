@@ -1325,6 +1325,7 @@ class TravelCompanionAgent:
         entry_type: str = "note",
         place: PlaceFocus | None = None,
         when: float | None = None,
+        wait: bool = True,
     ) -> JournalEntry:
         """1.6.0: `place` stamps the note at a place other than where the phone is; `when` back-dates it."""
         return await self.journal.log_moment(
@@ -1335,6 +1336,7 @@ class TravelCompanionAgent:
             entry_type=entry_type,
             place=place,
             when=when,
+            wait=wait,
         )
 
     async def generate_journal_view(self, user_id: int, days: int = 7) -> str:
