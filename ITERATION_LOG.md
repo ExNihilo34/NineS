@@ -210,3 +210,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: paste instead of typing; the code one click away.
 - Tests: 920 passed.
 
+## 4.7.0 (2026-12-24)
+- Goal: no waiting for what was already found.
+- Look upgrade: the age of an answer in one calm line; last searches as a list instead of an empty page.
+- Ease-of-use upgrade: repeated searches show in about a second or less, and work offline.
+- Tests: 928 passed.
+

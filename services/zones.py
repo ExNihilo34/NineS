@@ -7,8 +7,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from datetime import datetime
 from pathlib import Path
 from typing import Awaitable, Callable, Optional
+from zoneinfo import ZoneInfo
 
 logger = logging.getLogger("nines.zones")
 AT_ONCE = 12             # new spots looked up for one screen; the rest follow the next time
@@ -17,6 +19,14 @@ AT_ONCE = 12             # new spots looked up for one screen; the rest follow t
 def spot(row: dict) -> str:
     lat, lon = row.get("lat") or 0.0, row.get("lon") or 0.0
     return f"{lat:.1f},{lon:.1f}" if lat or lon else ""
+
+
+def clock(zone: str) -> Optional[datetime]:
+    """The time there now; None without a zone, so nobody claims to know what is open."""
+    try:
+        return datetime.now(ZoneInfo(zone)) if zone else None
+    except Exception:                                      # an unknown name, or no zone data on this PC
+        return None
 
 
 def read(file: Path) -> dict[str, str]:

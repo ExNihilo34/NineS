@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 4.7.0 (see docs\CHANGES_4.7.0.md)
+==============================================================================
+A search made before answers at once, and still answers when the free map
+  services are busy or the internet is gone.
+
+==============================================================================
 WHAT CHANGED IN 4.6.0 (see docs\CHANGES_4.6.0.md)
 ==============================================================================
 A trip knows what is booked: flights, stays, tables and tickets, pasted from a

@@ -32,7 +32,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from services import bookings, checklist, checkup, keeps, live_config, metrics, notices, phrases
+from services import bookings, checklist, checkup, finds, keeps, live_config, metrics, notices, phrases
 from services import today as today_plan
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
@@ -466,9 +466,26 @@ class Desk:
                 raise DeskError("The map services are busy right now. Try again in a minute.") from None
             center, label = (state.latitude, state.longitude), place_label(state.neighborhood, state.city)
         clock = await self._clock(*center) if any(p.hours for p in rows) else None
-        places = [nearby_dict(p, clock) for p in rows]
-        return {"what": found.label if found else what, "where": label, "lat": center[0], "lon": center[1],
-                "places": open_first(places)[:limit] if filters.open_now else places[:limit], "elsewhere": bool(where)}
+        places = [{**nearby_dict(p, clock), "raw_hours": p.hours or ""} for p in rows]
+        places = open_first(places)[:limit] if filters.open_now else places[:limit]
+        raw = [p.pop("raw_hours") for p in places]
+        out = {"what": found.label if found else what, "where": label, "lat": center[0], "lon": center[1], "places": places, "elsewhere": bool(where)}
+        await asyncio.to_thread(finds.remember, out, what, where, bool(params.get("open_now")), raw, getattr(getattr(clock, "tzinfo", None), "key", ""))
+        return {**out, "at": time.time()}
+
+    @action("nearby_last")
+    async def nearby_last(self, params: dict) -> dict:
+        """The last answer to the same search, at once, while `nearby` asks the map services again. {} when there is none."""
+        what, where = _text(params, "what", 80, "What are you looking for?"), _text(params, "place", 200)
+        state = await self._state()
+        here = (state.latitude, state.longitude) if self._has_fix(state) else None
+        return finds.recall(what, where, bool(params.get("open_now")), here) or {}
+
+    @action("finds")
+    async def recent_finds(self, params: dict) -> dict:
+        if params.get("forget"):
+            await asyncio.to_thread(finds.forget)
+        return {"recent": finds.recent()}
 
     # - kept places -
     async def _kept(self) -> dict:

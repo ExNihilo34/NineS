@@ -164,13 +164,14 @@ def main() -> int:
     os.chdir(home)
     import config
     config.BASE_DIR = home
-    from services import keeps, live_config, notices, phrases, trip
+    from services import finds, keeps, live_config, notices, phrases, trip
     for name in dir(live_config):
         value = getattr(live_config, name)
         if isinstance(value, Path):
             setattr(live_config, name, data / value.name if value.suffix else data)
     trip.TRIPS_FILE = data / "trips.json"
     keeps.enable(data / "keeps.json")
+    finds.enable(data / "finds.json")
     phrases.enable(data)
     if fresh:
         fill(data)

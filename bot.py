@@ -328,6 +328,13 @@ WHATS_NEW = {
         '• The day-by-day plan is written around them, and the calendar file and offline pack carry them.\n'
         '• Codes and times that are not in your text are left out, and card numbers are blanked before anything is read.'
     ),
+    "4.7.0": (
+        '🆕 **4.7.0**: searches that are there at once.\n'
+        '• Look for a café you looked for before, and the last answer is on the screen immediately while the map services are asked again.\n'
+        '• When they are busy, or there is no internet, the last answer stays, and it says how old it is.\n'
+        '• Opening hours are worked out for the time it is there now, not copied from yesterday.\n'
+        '• **Find a place** lists what you looked for lately. *Forget these* empties the list.'
+    ),
 }
 
 

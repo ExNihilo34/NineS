@@ -29,6 +29,8 @@ own column. `app.open("nearby", {what: "cafe"})` and the other older page names 
 While a trip with a plan is on, `overview` carries `today` (`services/today.py`): the stops, which are behind you, and `next`.
 Bookings live in the trip (`services/bookings.py`, `pages/Bookings.qml`). What the model reads from a confirmation is only shown; the
 traveler keeps it. A code or a time that does not stand in the pasted text is dropped. Booking codes never go into a prompt.
+A search asks twice (`Finds.qml`): `nearby_last` gives the remembered answer at once, `nearby` the fresh one. An old answer always says
+how old it is, and opening hours are worked out from the clock there, never remembered as "open".
 Why map first: `docs/CHANGES_4.0.0.md`.
 
 `Journal.qml` has a map of its own: it shows the day being read (`day`, which follows scrolling unless a line was chosen by hand, `held`).

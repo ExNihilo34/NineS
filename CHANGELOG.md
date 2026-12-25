@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 4.7.0
+A search made before answers at once, and still answers when the free map services are busy or the internet is gone.
+- Full notes: `docs/CHANGES_4.7.0.md`.
+
 ## 4.6.0
 A trip knows what is booked: flights, stays, tables and tickets, pasted from a confirmation and checked before they are kept.
 - Full notes: `docs/CHANGES_4.6.0.md`.

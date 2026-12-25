@@ -25,15 +25,26 @@ Item {
     function search() {
         if (!what.trim()) return
         const mine = ++turn                               // a newer search wins over a slow older one
-        busy = true; problem = ""; advice = ""; advising = false; chosen = -1
-        Api.call("nearby", { what: what, place: where, open_now: openNow }, got => { if (mine !== turn) return; busy = false; d = got; draw() },
-                 m => { if (mine !== turn) return; busy = false; problem = m })
+        busy = true; problem = ""; late = ""; advice = ""; advising = false; chosen = -1; d = null; draw(false)
+        const q = { what: what, place: where, open_now: openNow }
+        // The last answer to the same question is there at once; the services are asked all the same.
+        Api.call("nearby_last", q, got => { if (mine === turn && busy && got.places && got.places.length) { d = got; draw(true) } }, () => {})
+        Api.call("nearby", q, got => {
+            if (mine !== turn) return
+            const seen = d !== null, at = chosen >= 0 && d ? d.places[chosen].key : ""
+            busy = false; d = got; chosen = at ? got.places.findIndex(p => p.key === at) : -1
+            draw(!seen); loadRecent()
+        }, m => { if (mine !== turn) return; busy = false; if (d) late = m; else problem = m })
     }
-    function draw() {
+    property string late: ""                              // why the older answer is still there
+    property var recent: []
+    function loadRecent() { Api.call("finds", {}, got => recent = got.recent, () => {}) }
+    Component.onCompleted: loadRecent()
+    function draw(frame) {
         hub.map.map.trail = ""
         hub.map.map.markers = d ? JSON.stringify(d.places.map((p, i) => ({ lat: p.lat, lon: p.lon, size: 12, label: String(i + 1) }))) : ""
         hub.map.map.selected = chosen
-        if (d) hub.map.show(d.places.map(p => [p.lat, p.lon]).concat([[d.lat, d.lon]]), 70, true)
+        if (d && frame !== false) hub.map.show(d.places.map(p => [p.lat, p.lon]).concat([[d.lat, d.lon]]), 70, true)
     }
     function advise() {
         const mine = turn
@@ -65,10 +76,19 @@ Item {
             spacing: 8
             ColumnLayout {
                 spacing: 0
-                Txt { text: page.d && !page.busy ? page.d.what : page.what ? page.what.charAt(0).toUpperCase() + page.what.slice(1) : "What are you looking for?"; font.family: Theme.display; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; maximumLineCount: 1; Accessible.role: Accessible.Heading; Accessible.name: text }
-                Txt { visible: page.what !== ""; text: page.busy ? (page.where ? "in " + page.where : "around you") : page.d ? Fmt.many(page.d.places.length, "place") + (page.d.elsewhere ? " in " : " around ") + page.d.where : ""; soft: true; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight; maximumLineCount: 1 }
+                Txt { text: page.d ? page.d.what : page.what ? page.what.charAt(0).toUpperCase() + page.what.slice(1) : "Find a place"; font.family: Theme.display; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; maximumLineCount: 1; Accessible.role: Accessible.Heading; Accessible.name: text }
+                Txt { visible: page.what !== ""; text: page.busy && !page.d ? (page.where ? "in " + page.where : "around you") : page.d ? Fmt.many(page.d.places.length, "place") + (page.d.elsewhere ? " in " : " around ") + page.d.where : ""; soft: true; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight; maximumLineCount: 1 }
             }
             Chip { text: "Open now"; glyph: "\uE823"; on: page.openNow; onClicked: { page.openNow = !page.openNow; page.search() } }
+        }
+        RowLayout {
+            visible: !!page.d && !!page.d.old
+            Layout.leftMargin: 24; Layout.rightMargin: 14
+            spacing: 9
+            Spinner { visible: page.busy; size: 15 }
+            Icon { visible: !page.busy; glyph: "\uE81C"; size: 14; color: Theme.warn }
+            Txt { text: page.d && page.d.old ? "From " + Fmt.ago(page.d.at, Fmt.tick) + ". " + (page.busy ? "Looking again…" : page.late ? page.late : "NineS is off, so this is the last answer.") : ""; color: page.busy ? Theme.text2 : Theme.warn; font.pixelSize: 13; Layout.fillWidth: true }
+            Btn { visible: !page.busy && Api.on; small: true; text: "Try again"; onClicked: page.search() }
         }
         Item {
             Layout.fillWidth: true
@@ -80,17 +100,28 @@ Item {
                 x: 24; width: parent.width - 48
                 spacing: 12
                 Txt { text: "Pick a kind above, or type your own words: vegan ramen, SIM card, tacos in Austin. Everything comes from the map services, nothing is made up."; color: Theme.text2; Layout.fillWidth: true }
+                RowLayout {
+                    visible: page.recent.length > 0
+                    Layout.topMargin: 10
+                    Txt { text: "You looked for"; font.weight: Font.DemiBold; Layout.fillWidth: true; Accessible.role: Accessible.Heading; Accessible.name: text }
+                    Btn { small: true; kind: "ghost"; text: "Forget these"; enabled: Api.on; onClicked: Api.call("finds", { forget: true }, got => { page.recent = got.recent; page.app.toast("Forgotten", "ok") }, m => page.app.toast(m, "bad")) }
+                }
+                ColumnLayout {
+                    visible: page.recent.length > 0
+                    spacing: 0
+                    Repeater { model: page.recent.slice(0, 6); Entry { required property var modelData; glyph: "\uE81C"; name: modelData.what.charAt(0).toUpperCase() + modelData.what.slice(1) + (modelData.where ? (modelData.place ? " in " : " around ") + modelData.where : ""); more: Fmt.ago(modelData.at, Fmt.tick); onClicked: page.go(modelData.what, false, modelData.place) } }
+                }
                 Txt { visible: !!ahead.trip && ahead.trip.status === "upcoming"; text: ahead.trip ? "Scout " + (ahead.trip.city || ahead.trip.title) + " before you go" : ""; font.weight: Font.DemiBold; Layout.fillWidth: true; Layout.topMargin: 10 }
                 Flow { visible: !!ahead.trip && ahead.trip.status === "upcoming"; Layout.fillWidth: true; spacing: 7; Repeater { model: ["Breakfast", "Museum", "Viewpoint", "Local food"]; Chip { required property string modelData; text: modelData; onClicked: page.go(modelData, false, ahead.trip.title) } } }
             }
             Empty { visible: page.problem !== "" && !page.busy; anchors.centerIn: parent; width: parent.width - 48; glyph: "\uE7BA"; title: "That didn't work"; text: page.problem; Btn { text: "Try again"; onClicked: page.search() } }
             Empty { visible: !!page.d && page.d.places.length === 0 && !page.busy && !page.problem; anchors.centerIn: parent; width: parent.width - 48; glyph: "\uE721"; title: "Nothing found close by"; text: page.openNow ? "Nothing here is known to be open right now." : "Try other words, or widen the search radius in Settings."
                 Btn { visible: page.openNow; text: "Show closed ones too"; onClicked: { page.openNow = false; page.search() } } }
-            Thinking { visible: page.busy; x: 24; width: parent.width - 48; what: "Asking the map services"; lines: 6 }
+            Thinking { visible: page.busy && !page.d; x: 24; width: parent.width - 48; what: "Asking the map services"; lines: 6 }
             ListView {
                 id: list
                 anchors { fill: parent; leftMargin: 14; rightMargin: 4 }
-                visible: !page.busy && !page.problem && !!page.d && page.d.places.length > 0
+                visible: !page.problem && !!page.d && page.d.places.length > 0
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: page.d ? page.d.places : []
