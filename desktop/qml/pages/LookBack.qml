@@ -9,6 +9,9 @@ Item {
     property var app
     property int days: 90
     property var d: null
+    property bool mapped: false                          // a map stands beside it: a place is shown there, and numbered like its pin
+    property int lit: 0
+    signal picked(int i)
     function load() { const asked = days; Api.call("lookback", { days: days }, got => { if (asked === days) d = got }) }
     onVisibleChanged: if (visible) load()
     onDaysChanged: load()
@@ -159,14 +162,15 @@ Item {
                         model: look.d ? look.d.top : []
                         Rectangle {
                             required property var modelData
+                            required property int index
                             Layout.fillWidth: true
                             Layout.leftMargin: -8; Layout.rightMargin: -8
                             Layout.preferredHeight: 44
                             radius: 11
-                            color: hot.hovered ? Theme.wash(Theme.accent, 0.1) : "transparent"
+                            color: look.lit === modelData.id && look.mapped ? Theme.wash(Theme.accent, 0.18) : hot.hovered ? Theme.wash(Theme.accent, 0.1) : "transparent"
                             HoverHandler { id: hot; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: look.app.open("map", { days: 365, stop: modelData.id }) }
-                            Txt { x: 8; y: 4; width: parent.width - 190; text: modelData.name; font.weight: Font.DemiBold; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                            TapHandler { onTapped: look.mapped ? look.picked(index) : look.app.open("map", { days: 365, stop: modelData.id }) }
+                            Txt { x: 8; y: 4; width: parent.width - 190; text: (look.mapped ? (index + 1) + "   " : "") + modelData.name; font.weight: Font.DemiBold; elide: Text.ElideRight; wrapMode: Text.NoWrap }
                             Txt { anchors { right: parent.right; rightMargin: 8 } y: 5; text: Fmt.lasted(modelData.minutes) + "  ·  " + Fmt.many(modelData.visits, "visit"); soft: true; font.pixelSize: 12; wrapMode: Text.NoWrap }
                             Rectangle { x: 8; y: 31; width: parent.width - 16; height: 5; radius: 3; color: Theme.lineSoft
                                 Rectangle { height: 5; radius: 3; width: Math.max(5, parent.width * modelData.minutes / look.d.top[0].minutes); color: Theme.accent2; Behavior on width { NumberAnimation { duration: Theme.slow; easing.type: Easing.OutCubic } } } }

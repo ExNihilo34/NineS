@@ -24,7 +24,7 @@ Item {
     layer.enabled: radius > 0
     layer.effect: MultiEffect { maskEnabled: true; maskSource: shape; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
     Rectangle { id: shape; anchors.fill: parent; radius: tm.radius; visible: false; layer.enabled: tm.radius > 0 }
-    function go(lat, lon, zoom) { const c = view.centered(lat, lon, zoom); fly.stop(); flyLat.to = c.y; flyLon.to = c.x; flyZoom.to = zoom; fly.start() }
+    function go(lat, lon, zoom) { const c = view.centered(lat, lon, zoom); fly.stop(); flyLat.to = c.y; flyLon.to = c.x; flyZoom.to = zoom; view.expect(c.y, c.x, zoom); fly.start() }
     function jump(lat, lon, zoom) { const c = view.centered(lat, lon, zoom); fly.stop(); view.lat = c.y; view.lon = c.x; view.zoom = zoom }
     function show(points, pad, animate) {
         const v = view.fit(JSON.stringify(points), pad === undefined ? 70 : pad)
@@ -42,6 +42,7 @@ Item {
         id: view
         anchors.fill: parent
         dark: Theme.dark
+        flying: fly.running
         accent: Theme.accent
         accent2: Theme.accent2
         coverLeft: tm.coverLeft

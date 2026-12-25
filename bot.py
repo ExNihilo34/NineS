@@ -422,6 +422,12 @@ WHATS_NEW = {
         '• A trip that is going on says "Now" in the list. It said "-1 days".\n'
         '• A plan that comes out the same as before is said in one line, no longer as a wall of red text.'
     ),
+    "5.11.0": (
+        '🆕 **5.11.0**: room for a wide screen, and a map that is there at once.\n'
+        '• On a very wide window the map stays beside every tool and beside *Looking back*. Click a place there and the map goes to it.\n'
+        '• The NineS page shows its health, what is new and what it learned next to each other, instead of an empty half.\n'
+        '• After a jump to another place the map is complete in under a second. It took one to six before.'
+    ),
 }
 
 

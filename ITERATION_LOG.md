@@ -294,3 +294,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: a taxi card in one click.
 - Tests: 1088 passed.
 
+## 5.11.0 (2026-12-24)
+- Goal: use the width of a wide screen, and no blank map after a jump.
+- Look upgrade: no empty half on any page.
+- Ease-of-use upgrade: the map answers "where" on the same page.
+- Tests: 1092 passed.
+

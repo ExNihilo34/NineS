@@ -110,7 +110,7 @@ class Tiles(QObject):
     @Slot(int, int, int, bool)
     def _want(self, z: int, x: int, y: int, dark: bool) -> None:
         key = (z, x, y, dark)
-        if key in self.pending or key in self.images or len(self.pending) >= 64:
+        if key in self.pending or key in self.images or len(self.pending) >= 96:              # one very wide screen full
             return
         request = QNetworkRequest(QUrl(self.url.format(z=z, x=x, y=y)))
         request.setHeader(QNetworkRequest.KnownHeaders.UserAgentHeader, self.agent)
@@ -155,6 +155,7 @@ class MapView(QQuickPaintedItem):
         self._replay = -1.0
         self._accent, self._accent2 = QColor("#6ea8ff"), QColor("#9b7bff")
         self._cover_left = self._cover_right = 0.0
+        self._flying = False
         self.setAntialiasing(True)
         self.setRenderTarget(QQuickPaintedItem.RenderTarget.FramebufferObject)
         self._soon = QTimer(self)
@@ -366,6 +367,34 @@ class MapView(QQuickPaintedItem):
         shift = (self._cover_left - self._cover_right) / 2 / (TILE * 2.0 ** max(1.5, min(18.0, zoom)))
         return QPointF((((world_x(lon) - shift) % 1.0) * 360.0) - 180.0, lat)
 
+    def _set_flying(self, value: bool) -> None:
+        if value != self._flying:
+            self._flying = value
+            self.lookChanged.emit()
+            self.update()
+    # While the map flies it draws what it has and asks for nothing: the levels in between are gone before they arrive.
+    flying = Property(bool, lambda s: s._flying, _set_flying, notify=lookChanged)
+
+    @Slot(float, float, float)
+    def expect(self, lat: float, lon: float, zoom: float) -> None:
+        """A flight begins: ask for the tiles of the place it lands on, so that they are there when it does."""
+        if self.tiles is None:
+            return
+        zoom = max(1.5, min(18.0, zoom))
+        s = TILE * 2.0 ** zoom
+        for z, tx, ty, _ in self._grid(self.width(), self.height(), world_x(lon) * s - self.width() / 2, world_y(lat) * s - self.height() / 2, zoom):
+            self.tiles.get(z, tx, ty, self._dark)
+
+    @staticmethod
+    def _grid(w: float, h: float, ox: float, oy: float, zoom: float) -> list[tuple[int, int, int, QRectF]]:
+        """The tiles that cover a view: (level, column, row, where it is drawn)."""
+        z = max(1, min(19, round(zoom + 0.15)))
+        size = TILE * 2.0 ** (zoom - z)
+        n = 2 ** z
+        return [(z, tx % n, ty, QRectF(tx * size - ox, ty * size - oy, size + 0.6, size + 0.6))
+                for ty in range(max(0, math.floor(oy / size)), min(n - 1, math.floor((oy + h) / size)) + 1)
+                for tx in range(math.floor(ox / size), math.floor((ox + w) / size) + 1)]
+
     @Slot(float, float, result=int)
     def markerAt(self, x: float, y: float) -> int:
         best, found = 18.0 ** 2, -1
@@ -421,24 +450,19 @@ class MapView(QQuickPaintedItem):
             self._paint_marker(painter, {"lat": now[2], "lon": now[3], "size": 8.0, "color": self._accent}, True)
 
     def _paint_tiles(self, painter: QPainter, w: float, h: float, ox: float, oy: float) -> None:
-        z = max(1, min(19, round(self._zoom + 0.15)))
-        size = TILE * 2.0 ** (self._zoom - z)
-        n = 2 ** z
-        for ty in range(max(0, math.floor(oy / size)), min(n - 1, math.floor((oy + h) / size)) + 1):
-            for tx in range(math.floor(ox / size), math.floor((ox + w) / size) + 1):
-                target = QRectF(tx * size - ox, ty * size - oy, size + 0.6, size + 0.6)
-                image = self.tiles.get(z, tx % n, ty, self._dark)
-                if image is not None:
-                    painter.drawImage(target, image)
-                    continue
-                for up in range(1, 5):                           # a blurry parent is better than a hole
-                    if z - up < 1:
-                        break
-                    parent = self.tiles.get(z - up, (tx % n) >> up, ty >> up, self._dark, fetch=False)
-                    if parent is not None:
-                        part = TILE / 2 ** up
-                        painter.drawImage(target, parent, QRectF(((tx % n) % 2 ** up) * part, (ty % 2 ** up) * part, part, part))
-                        break
+        for z, tx, ty, target in self._grid(w, h, ox, oy, self._zoom):
+            image = self.tiles.get(z, tx, ty, self._dark, fetch=not self._flying)
+            if image is not None:
+                painter.drawImage(target, image)
+                continue
+            for up in range(1, 5):                               # a blurry parent is better than a hole
+                if z - up < 1:
+                    break
+                parent = self.tiles.get(z - up, tx >> up, ty >> up, self._dark, fetch=False)
+                if parent is not None:
+                    part = TILE / 2 ** up
+                    painter.drawImage(target, parent, QRectF((tx % 2 ** up) * part, (ty % 2 ** up) * part, part, part))
+                    break
 
     def _paint_marker(self, painter: QPainter, m: dict, chosen: bool) -> None:
         p = self.project(m["lat"], m["lon"])

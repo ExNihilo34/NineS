@@ -17,7 +17,10 @@ Item {
         if (q.show === "phone") tab = "phone"
         else if (q.tab) tab = q.tab === "settings" ? "window" : q.tab
     }
-    function shown() { settings.shown(); engine.shown() }
+    function shown() { settings.shown(); engine.shown(); }
+
+    readonly property real room: width - (narrow ? 76 : 320) - 40               // beside the list
+    readonly property var beside: ["health", "news", "learned"].filter(k => k !== tab).slice(0, Math.max(0, Math.floor(room / 900) - 1))
 
     function value(key) { const r = s ? s.settings.find(x => x.key === key) : null; return r ? r.value : undefined }
     function onOff(yes) { return yes ? "On" : "Off" }
@@ -87,14 +90,29 @@ Item {
         }
     }
     Card {
+        id: chosen
         x: list.x + list.width + 12; y: 14
-        width: Math.min(1000, page.width - x - 14)
+        width: page.beside.length ? (page.room - 12 * page.beside.length) / (page.beside.length + 1) : Math.min(1000, page.room)
         height: page.height - 28
         radius: 24; pad: 0; gap: 0
         Item {
             Layout.fillWidth: true; Layout.fillHeight: true
             Settings { id: settings; anchors.fill: parent; app: page.app; visible: !page.about; part: page.about ? "window" : page.tab }
             Engine { id: engine; anchors.fill: parent; app: page.app; visible: page.about; tab: page.about ? page.tab : "health" }
+        }
+    }
+    // A very wide window has room for more than the chosen part: how it is doing, what is new, what it learned.
+    Repeater {
+        id: others
+        model: page.beside
+        Card {
+            required property string modelData
+            required property int index
+            x: chosen.x + (chosen.width + 12) * (index + 1); y: 14
+            width: chosen.width
+            height: page.height - 28
+            radius: 24; pad: 0; gap: 0
+            Item { Layout.fillWidth: true; Layout.fillHeight: true; Engine { anchors.fill: parent; app: page.app; tab: modelData } }
         }
     }
 }

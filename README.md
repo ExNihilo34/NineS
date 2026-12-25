@@ -14,8 +14,15 @@ NineS has its own native window on Windows, dark or light: one map screen for wh
 | --- | --- | --- |
 | ![Cafes nearby, numbered in the list and on the map](docs/pictures/find.jpg) | ![A month of walks](docs/pictures/map.jpg) | ![A trip: every day's stops, numbered on the map](docs/pictures/trips.jpg) |
 | ![The journal: a day's stops and notes beside the walk they belong to](docs/pictures/journal.jpg) | ![The places you kept, in gold](docs/pictures/kept.jpg) | ![The phrasebook: every phrase stays, with its sound](docs/pictures/phrases.jpg) |
+| ![What a trip costs: one line for each cost, and what is left for each day](docs/pictures/money.jpg) | ![One search over everything of yours: bookings, notes, stops, phrases](docs/pictures/search.jpg) | ![Looking back on a very wide screen, with the map beside it](docs/pictures/wide.jpg) |
+
+<img src="docs/pictures/phone.jpg" width="260" align="right" alt="The phone page: where you are, what is close by, and today's plan with the next stop">
+
+**On the phone** there is a page for the home screen, served by your own PC: today's plan with the next stop, what is close by, a cost or a note in one line, and your phrasebook. It opens without a signal, and what you write then is sent later. How a phone talks to NineS: [docs/PHONE_API.md](docs/PHONE_API.md).
 
 Set it up once with `.venv\Scripts\python.exe tools\install_nines.py desktop <NineS folder>`, then double-click **NineS**. How it works: [docs/DESKTOP.md](docs/DESKTOP.md). To look around without your own data: `tools\demo_home.py`. The pictures show an invented traveler; map data © OpenStreetMap contributors.
+
+<br clear="right">
 
 ---
 

@@ -21,7 +21,9 @@ Item {
         { key: "prep", label: "Before a trip", glyph: "\uE8FD", now: "Visas, plugs, money, packing" },
         { key: "report", label: "Report on a place", glyph: "\uE7C3", now: "What it is like there" },
         { key: "offline", label: "Offline pack", glyph: "\uE896", now: "One page for your phone" }]
-    readonly property bool mapped: tool === "emergency" || tool === "hotel"
+    readonly property bool pinned: tool === "emergency" || tool === "hotel"        // what it says has a place in the world
+    readonly property bool going: tool === "prep" || tool === "report"
+    readonly property bool mapped: pinned || width >= 1900                          // a very wide window keeps the map in any case
     readonly property bool narrow: width < 1000
     property var results: ({})
     property var waiting: ({})
@@ -30,9 +32,9 @@ Item {
     property var trips: []
     readonly property var ahead: trips.filter(t => t.status !== "past")
     readonly property var stays: [].concat(...ahead.map(t => t.bookings.filter(b => b.kind === "stay").map(b => ({ trip: t.id, city: t.city || t.title, booking: b.id, title: b.title, day: b.date }))))
-    function loadTrips() { Api.call("trips", {}, d => trips = d.trips, () => {}) }
+    function loadTrips() { Api.call("trips", {}, d => { trips = d.trips; if (going) draw() }, () => {}) }
     function shown() { if (["hotel", "prep", "report"].includes(tool)) loadTrips(); if (tool === "emergency" && !results.emergency && Api.on) run("emergency", "emergency", {}, () => draw()); if (tool === "money" && !results.money) convert(); loadBook() }
-    onToolChanged: { shown(); draw() }
+    onToolChanged: Qt.callLater(() => { shown(); draw() })      // once everything that hangs on the tool has settled
     function run(slot, action, params, then) {
         if (waiting[slot]) return
         waiting = Object.assign({}, waiting, { [slot]: true })
@@ -72,6 +74,7 @@ Item {
         const e = results.emergency, c = results.hotel || hotelNow
         pin = -1
         if (tool === "emergency") pins = e ? e.hospitals.map(p => ({ lat: p.lat, lon: p.lon, size: 11, label: "H", color: String(Theme.bad), p: p })).concat(e.pharmacies.map(p => ({ lat: p.lat, lon: p.lon, size: 9, label: "+", color: String(Theme.good), p: p }))) : []
+        else if (going) pins = ahead.filter(t => t.lat || t.lon).map(t => ({ lat: t.lat, lon: t.lon, size: 12, p: { name: t.title }, trip: t }))
         else pins = tool === "hotel" && c && (c.lat || c.lon) ? [{ lat: c.lat, lon: c.lon, size: 12, color: String(Theme.gold), p: c }] : []
         tm.map.markers = JSON.stringify(pins.map(p => ({ lat: p.lat, lon: p.lon, size: p.size, label: p.label, color: p.color })))
         tm.map.selected = -1
@@ -91,7 +94,7 @@ Item {
         coverLeft: work.x + work.width
         onCoversChanged: settle.restart()
         onWidthChanged: settle.restart()
-        onMarkerPicked: i => { page.pin = i; tm.map.selected = i }
+        onMarkerPicked: i => { page.pin = i; tm.map.selected = i; const t = i >= 0 ? page.pins[i].trip : null; if (t && page.tool === "prep") { prepWhere.text = t.title; prepDay.value = t.start } else if (t) there.text = t.title }
     }
     Timer { id: settle; interval: 200; onTriggered: if (page.mapped && page.pin < 0) page.frame(false) }
 
@@ -125,7 +128,7 @@ Item {
         property string sub
         visible: page.tool === key
         Layout.fillWidth: true
-        Layout.maximumWidth: page.mapped ? -1 : 1120
+        Layout.maximumWidth: page.pinned ? -1 : 1120
         spacing: 16
         Heading { big: true; title: parent.title; sub: parent.sub; Layout.bottomMargin: 2 }
     }
@@ -182,7 +185,7 @@ Item {
         id: work
         glass: true; deep: true; backdrop: page.mapped ? tm : null
         x: list.x + list.width + 12; y: 14
-        width: page.mapped ? Math.min(560, Math.max(420, (page.width - x) * 0.5)) : Math.min(1240, page.width - x - 14)
+        width: page.pinned ? Math.min(560, Math.max(420, (page.width - x) * 0.5)) : Math.min(page.mapped ? 1080 : 1240, page.width - x - 14)
         height: page.height - 28
         radius: 24; pad: 0; gap: 0
         Scroll {

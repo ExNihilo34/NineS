@@ -64,6 +64,7 @@ Item {
     function stopAt(e) { return spots.findIndex(x => x.s && Math.abs(x.s.lat - e.lat) < 0.0008 && Math.abs(x.s.lon - e.lon) < 0.001) }
     function pinOf(key) { const i = spots.findIndex(x => x.key === key); return i >= 0 && spots[i].e && stopAt(spots[i].e) >= 0 ? stopAt(spots[i].e) : i }
     function draw(move) {
+        if (show !== "days") return
         const o = open
         spots = spotsOf(o)
         tm.map.markers = JSON.stringify(spots.map(i => i.s ? { lat: i.s.lat, lon: i.s.lon, size: 11, label: String(i.n) } : { lat: i.e.lat, lon: i.e.lon, size: stopAt(i.e) >= 0 ? 15 : 7, color: String(Theme.gold) }))
@@ -94,22 +95,37 @@ Item {
         tm.map.selected = pinOf(key)
         if (!key || spots.some(x => x.key === key)) look(true)
     }
+    // A very wide window keeps the map beside "Looking back" too: the places where the time went.
+    readonly property bool wide: width >= 1900
+    readonly property bool mapped: show === "days" || (show === "look" && wide)
+    onMappedChanged: Qt.callLater(redraw)
+    onShowChanged: Qt.callLater(redraw)
+    function redraw() { if (show === "days") draw(true); else if (mapped) drawTop(-1) }
+    function drawTop(chosen) {
+        const top = back.d ? back.d.top.filter(t => t.lat || t.lon) : []
+        tm.map.trail = ""
+        tm.map.markers = JSON.stringify(top.map((t, i) => ({ lat: t.lat, lon: t.lon, size: 11, label: String(i + 1) })))
+        tm.map.selected = chosen
+        back.lit = chosen >= 0 ? top[chosen].id : 0
+        if (chosen >= 0) tm.go(top[chosen].lat, top[chosen].lon, Math.max(15, tm.map.zoom))
+        else if (top.length > 1) tm.show(top.map(t => [t.lat, t.lon]), 110, true); else if (top.length) tm.go(top[0].lat, top[0].lon, 14.5)
+    }
     TileMap {
         id: tm
         anchors.fill: parent
-        visible: page.show === "days"
+        visible: page.mapped
         coverLeft: panel.x + panel.width
         onCoversChanged: settle.restart()
         onWidthChanged: settle.restart()
-        onMarkerPicked: i => page.light(page.day, i >= 0 ? page.spots[i].key : "")
+        onMarkerPicked: i => { if (page.show === "look") page.drawTop(i); else page.light(page.day, i >= 0 ? page.spots[i].key : "") }
     }
-    Timer { id: settle; interval: 220; onTriggered: if (page.show === "days") page.look(false) }
+    Timer { id: settle; interval: 220; onTriggered: if (page.show === "days") page.look(false); else if (page.mapped) page.drawTop(-1) }
 
     Card {
         id: panel
-        glass: true; deep: true; backdrop: page.show === "days" ? tm : null
+        glass: true; deep: true; backdrop: page.mapped ? tm : null
         x: 14; y: 14
-        width: page.show !== "days" ? page.width - 28 : page.width < 1000 ? 470 : Math.min(640, Math.max(540, page.width * 0.32))
+        width: page.show !== "days" ? (page.mapped ? Math.min(1320, page.width * 0.5) : page.width - 28) : page.width < 1000 ? 470 : Math.min(640, Math.max(540, page.width * 0.32))
         height: page.height - 28
         radius: 24; pad: 0; gap: 0
         ColumnLayout {
@@ -151,7 +167,7 @@ Item {
             Field { visible: page.show === "days"; glyph: "\uE721"; placeholderText: "Find a place or a word"; Layout.fillWidth: true; onTextChanged: page.find = text }
         }
         Photos { id: photos; app: page.app; visible: page.show === "photos"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.leftMargin: 24; Layout.rightMargin: 10 }
-        LookBack { id: back; app: page.app; visible: page.show === "look"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.leftMargin: 24; Layout.rightMargin: 10 }
+        LookBack { id: back; app: page.app; mapped: page.mapped; onDChanged: if (page.show === "look" && page.mapped) page.drawTop(-1); onPicked: i => page.drawTop(i); visible: page.show === "look"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.leftMargin: 24; Layout.rightMargin: 10 }
         ListView {
             id: list
             visible: page.show === "days"
