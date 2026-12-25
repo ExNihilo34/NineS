@@ -47,8 +47,10 @@ Item {
         const a = from.text.toUpperCase(), b = to.text.toUpperCase()
         if (a.length === 3 && b.length === 3 && !(rates && rates.from === a && rates.to === b)) Api.call("rates", { from: a, to: b }, d => rates = d, () => rates = null)
     }
-    Connections { target: page.app; function onOverviewChanged() { page.draw(); if (page.money && page.money.currency_code && !from.text) { from.text = page.money.currency_code === "USD" ? "EUR" : page.money.currency_code; if (page.tool === "money") page.convert() } } }
-    Component.onCompleted: { if (money && money.currency_code) from.text = money.currency_code === "USD" ? "EUR" : money.currency_code; shown() }
+    Connections { target: page.app; function onOverviewChanged() { page.draw(); if (page.money && page.money.currency_code && page.unsure) { page.local(); if (page.tool === "money") page.convert() } } }
+    property bool unsure: true                             // no place yet: euros stand there until the money of the place is known
+    function local() { unsure = !(money && money.currency_code); from.text = unsure || money.currency_code === "USD" ? "EUR" : money.currency_code }
+    Component.onCompleted: { local(); shown() }
 
 
     // --- the phrasebook ---
@@ -131,6 +133,7 @@ Item {
         Layout.maximumWidth: page.pinned ? -1 : 1120
         spacing: 16
         Heading { big: true; title: parent.title; sub: parent.sub; Layout.bottomMargin: 2 }
+        Txt { visible: Api.state === "off" && parent.key !== "phrase"; text: "This one works while NineS is running. Start it with the button above."; color: Theme.warn; Layout.fillWidth: true }
     }
 
     // --- the list ---

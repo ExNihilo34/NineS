@@ -300,3 +300,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: the map answers "where" on the same page.
 - Tests: 1092 passed.
 
+## 5.12.0 (2026-12-24)
+- Goal: nobody is left in front of an empty panel.
+- Look upgrade: no blank pages, no repeated red messages.
+- Ease-of-use upgrade: each page says the next step.
+- Tests: 1095 passed.
+

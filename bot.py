@@ -428,6 +428,12 @@ WHATS_NEW = {
         '• The NineS page shows its health, what is new and what it learned next to each other, instead of an empty half.\n'
         '• After a jump to another place the map is complete in under a second. It took one to six before.'
     ),
+    "5.12.0": (
+        '🆕 **5.12.0**: clear from the first minute.\n'
+        '• When NineS is off and there is nothing saved yet, every page says so and what to do. Before, there were empty panels and a *One moment…* that never ended.\n'
+        '• The red line at the top says once that NineS is off. The same message no longer pops up on every page.\n'
+        '• *Money* starts with euros and dollars until your place is known. It used to turn 100 dollars into 100 dollars.'
+    ),
 }
 
 

@@ -116,7 +116,7 @@ def build(facts: dict[str, Any], public: bool = False) -> Checkup:
         # Some apps send a serial number instead of a name; that tells a person nothing.
         who = f" from {device}" if device and not re.fullmatch(r"[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", device) else ""
         if age is None:
-            lines.append(Line(WATCH, "Phone", "no location received yet. `/tracker` shows how to connect it"))
+            lines.append(Line(WATCH, "Phone", "no location received yet. Connect it in the window under NineS, Your phone, or with `/tracker` on Discord"))
         elif age > PHONE_QUIET_HOURS * 3600:
             lines.append(Line(WATCH, "Phone", f"last heard{who} {ago(age)}. Is the location app still allowed to run in the background?"))
         else:

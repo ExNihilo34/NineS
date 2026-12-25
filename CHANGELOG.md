@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.12.0
+The first minutes with a new, empty NineS, and a NineS that is off, now explain themselves.
+- Full notes: `docs/CHANGES_5.12.0.md`.
+
 ## 5.11.0
 A very wide window uses its width. After a jump the map is complete when it lands.
 - Full notes: `docs/CHANGES_5.11.0.md`.

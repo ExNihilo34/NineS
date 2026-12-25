@@ -281,6 +281,7 @@ Item {
                     }
                 }
             }
+            Empty { visible: !page.d && Api.state === "off"; anchors.centerIn: parent; width: Math.min(420, list.width - 40); glyph: "\uE82D"; title: "Nothing saved yet"; text: "Your days stand here once NineS has run on this PC, also later when it is off." }
             Empty { visible: !!page.d && page.days.length === 0; anchors.centerIn: parent; width: Math.min(420, list.width - 40); glyph: "\uE82D"; title: page.find ? "Nothing matches" : "A blank page"; text: page.find ? "Try fewer letters or another word." : "Write a line about today, or let NineS write the digest from where you've been." }
         }
     }

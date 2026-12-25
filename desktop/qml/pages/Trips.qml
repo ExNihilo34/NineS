@@ -178,6 +178,7 @@ Item {
                         Ring { Layout.rightMargin: 10; visible: !!row.modelData.ready && row.modelData.ready[1] > 0 && !row.past; done: visible ? row.modelData.ready[0] : 0; all: visible ? row.modelData.ready[1] : 0; size: 34; words: false }
                     }
                 }
+                Empty { visible: !page.loaded && Api.state === "off"; anchors.centerIn: parent; width: list.width - 40; glyph: "\uE709"; title: "Nothing saved yet"; text: "Your trips stand here once NineS has run on this PC, also later when it is off." }
                 Empty { visible: page.loaded && page.trips.length === 0; anchors.centerIn: parent; width: list.width - 40; glyph: "\uE709"; title: "Where to next?"; text: "Save a trip with or without dates. NineS counts down to it, watches the forecast and writes a day-by-day plan with real places."; Btn { kind: "primary"; text: "Plan a trip"; glyph: "\uE710"; enabled: Api.on; onClicked: add.start(null) } }
             }
         }

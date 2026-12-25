@@ -53,8 +53,9 @@ ApplicationWindow {
         const entry = nav.children[pages.findIndex(p => p.key === page)]
         if (entry) entry.forceActiveFocus(Qt.OtherFocusReason)
     }
+    function off(message) { return message.startsWith("NineS isn't running") }      // the red line at the top says it already
     function refresh() {
-        Api.call("overview", {}, (data, saved) => { overview = data; overviewSaved = saved; early = false; if (!saved) Shell.keepScreen(JSON.stringify(data)) }, message => { if (!overview || early) toast(message, "bad") })
+        Api.call("overview", {}, (data, saved) => { overview = data; overviewSaved = saved; early = false; if (!saved) Shell.keepScreen(JSON.stringify(data)) }, message => { if ((!overview || early) && !off(message)) toast(message, "bad") })
     }
     // Places kept for later, for every page: the list as it is read, and which ones are on it.
     property var kept: []
@@ -92,7 +93,8 @@ ApplicationWindow {
         Shell.setPref("window", max ? { x: old.x || 80, y: old.y || 60, w: old.w || 1340, h: old.h || 880, max: true } : { x: x, y: y, w: width, h: height, max: false })
     }
     Connections { target: Theme; function onDarkChanged() { win.applyTint() } }
-    Connections { target: Api; function onProblem(message) { win.toast(message, "bad") } function onOnChanged() { win.refresh() } }
+    Connections { target: Api; function onProblem(message) { if (!win.off(message)) win.toast(message, "bad") }
+                               function onOnChanged() { win.refresh() } }
     Connections { target: Link; function onStateChanged() { if (Link.state === "off" && !win.overview) win.refresh() } }
     Connections { target: Shell; function onToast(text, kind) { win.toast(text, kind) } function onRaiseRequested() { if (win.visibility === Window.Minimized) win.showNormal(); win.raise(); win.requestActivate() }
         function onStartFinished(problem) { starting.busy = false; if (problem) win.toast(problem, "bad"); else win.toast("NineS is starting. This takes a few seconds.", "ok") } }
@@ -209,7 +211,7 @@ ApplicationWindow {
                     anchors { fill: parent; leftMargin: 24; rightMargin: 18 }
                     spacing: 12
                     Dot { level: "problem" }
-                    Txt { text: "NineS is not running. You are looking at what it saved."; Layout.fillWidth: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                    Txt { text: win.overview ? "NineS is not running. You are looking at what it saved." : "NineS is not running."; Layout.fillWidth: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
                     Btn { id: starting; small: true; kind: "primary"; text: busy ? "Starting…" : "Start NineS"; glyph: "\uE768"; onClicked: { busy = true; Shell.startNines() } }
                 }
             }

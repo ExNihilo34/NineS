@@ -17,6 +17,7 @@ Item {
     property bool briefing: false
     property bool showBrief: false
 
+    readonly property bool bare: Api.state === "off" && !o              // off, and nothing on this PC to show
     function writeBrief() {
         if (briefing) return
         briefing = true; showBrief = true
@@ -65,12 +66,13 @@ Item {
                 spacing: 2
                 Txt { text: Fmt.greeting(page.now ? page.now.timezone : "", Fmt.tick) + (page.app.overviewSaved ? ", from what I saved" : page.app.early ? ", one moment" : ""); color: Theme.accent; font.weight: Font.DemiBold }
                 Txt {
-                    text: page.place ? (page.place.neighborhood || page.place.city || page.place.name) : page.o ? "Where are you?" : "One moment…"
+                    text: page.place ? (page.place.neighborhood || page.place.city || page.place.name) : page.o ? "Where are you?" : page.bare ? "Nothing saved yet" : "One moment…"
                     font.family: Theme.display; font.pixelSize: 40; font.weight: Font.Bold; font.letterSpacing: -1.2; lineHeight: 1
                     fontSizeMode: Text.HorizontalFit; minimumPixelSize: 26
                     maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true
                 }
                 Txt { visible: text !== ""; text: page.place ? [page.place.neighborhood ? page.place.city : "", page.place.country].filter(x => x).join(", ") : ""; font.pixelSize: 16; color: Theme.text2; Layout.fillWidth: true }
+                Txt { visible: page.bare; text: "NineS has not run on this PC, or not yet with a place. Press Start NineS above. Then check in with a place name or connect your phone, and this page fills by itself."; soft: true; Layout.fillWidth: true; Layout.topMargin: 6 }
                 Txt { visible: !!page.o && !page.place; text: "Check in with a place name, or connect your phone and NineS follows along."; soft: true; Layout.fillWidth: true }
             }
             RowLayout {
@@ -82,6 +84,7 @@ Item {
             }
             RowLayout {
                 spacing: 8
+                visible: !page.bare
                 Btn { kind: "primary"; text: "Brief me"; glyph: "\uE7C3"; busy: page.briefing; enabled: !!page.place && Api.on && !busy; Layout.fillWidth: true; onClicked: page.writeBrief() }
                 Btn { text: "Check in"; glyph: "\uE707"; enabled: Api.on; Layout.fillWidth: true; onClicked: page.checkIn() }
             }
