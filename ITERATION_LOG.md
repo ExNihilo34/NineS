@@ -252,3 +252,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: plan, costs and notes on the phone, with or without a signal.
 - Tests: 1019 passed.
 
+## 5.4.0 (2026-12-24)
+- Goal: the right words at the counter.
+- Look upgrade: large phrases with their sound, a card to show across a counter.
+- Ease-of-use upgrade: the phrasebook on the phone, without a signal.
+- Tests: 1021 passed.
+

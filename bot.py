@@ -376,6 +376,13 @@ WHATS_NEW = {
         '• **It opens without a signal.** What you write stays on the phone and goes out by itself later, with the time and the place where you wrote it.\n'
         '• Nothing to install: open the icon you already have. No icon yet? `/tracker`, then **iPhone app**.'
     ),
+    "5.4.0": (
+        '🆕 **5.4.0**: your phrasebook on the iPhone.\n'
+        '• **Say it**, new in the bar at the bottom: every sentence in your book, with how it sounds. Tap one to show it big.\n'
+        "• **It works without a signal**, because the book is on the phone. **Hear it** uses the iPhone's own voice.\n"
+        '• With a signal you can write a new sentence there, or add the twelve essentials for your next country.\n'
+        '• *Status* moved: tap the little light at the top right.'
+    ),
 }
 
 

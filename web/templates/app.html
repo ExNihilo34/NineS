@@ -42,7 +42,7 @@
     .brand { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; font-weight: 700; }
     .brand img { width: 32px; height: 32px; border-radius: 9px; }
     .pill {
-      display: inline-flex; align-items: center; gap: 7px; font-size: 0.82rem; font-weight: 600; padding: 6px 12px;
+      display: inline-flex; align-items: center; gap: 7px; font-size: 0.85rem; font-weight: 600; padding: 6px 14px; min-height: 44px;
       border-radius: 999px; border: 1px solid var(--border); color: var(--text2); background: var(--card);
     }
     .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
@@ -151,6 +151,14 @@
     .stars button { border: 0; background: none; padding: 0; width: 44px; min-height: 44px; color: var(--muted); }
     .stars button.lit { color: var(--gold); } .stars button.lit svg { fill: currentColor; }
     .ends { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+    .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -18px 12px; padding: 4px 18px; scrollbar-width: none; } .chips button { flex: none; }
+    .chosen { border-color: var(--accent); color: var(--accent); }
+    .asking { display: flex; gap: 8px; margin-bottom: 8px; } .asking input { font-size: 1.05rem; border-radius: 999px; min-width: 0; } .asking button { flex: none; min-width: 104px; }
+    .phrase { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 14px 0; font-weight: 500; }
+    .phrase:first-child { border-top: 0; } .phrase span { display: block; }
+    .phrase .local { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; } .sound { color: var(--accent); }
+    #big { margin: auto; padding: 24px; } #bigLocal { font-weight: 750; line-height: 1.2; letter-spacing: -0.01em; margin: 14px 0 10px; overflow-wrap: anywhere; }
+    #big .sound { font-size: 1.15rem; font-weight: 600; } #bigTip { margin-top: 10px; } #bigTip:empty { display: none; }
     @media (prefers-reduced-motion: reduce) { .pill.live .dot, dialog[open] { animation: none; } .toast, button, .btn { transition: none; } }
   </style>
 </head>
@@ -158,7 +166,7 @@
   <svg style="display:none" aria-hidden="true">
     <symbol id="i-here" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
     <symbol id="i-trips" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M9 8v12M15 8v12"/></symbol>
-    <symbol id="i-status" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4.5 12 2.5-6H21"/></symbol>
+    <symbol id="i-say" viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-6.5L8 20v-4H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5zM8 9h8M8 12h5"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-go" viewBox="0 0 24 24"><path d="M20 4 4 11l7 2 2 7z"/></symbol>
     <symbol id="i-tick" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
@@ -167,7 +175,7 @@
 
   <header>
     <div class="brand"><img src="/app/icon-180.png" alt="" />NineS</div>
-    <div id="pill" class="pill" role="status"><span class="dot"></span><span id="pillText">Opening…</span></div>
+    <button id="pill" class="pill" type="button" aria-label="Status"><span class="dot"></span><span id="pillText" role="status">Opening…</span></button>
   </header>
   <div id="notice" class="notice" role="alert" hidden></div>
   <div id="install" class="card" hidden>
@@ -203,6 +211,16 @@
     <p class="muted" style="margin-top:16px">Plan or change a trip with <b>/trip</b> in Discord, or on the PC. It shows up here.</p>
   </section>
 
+  <section id="view-say" data-view="say" hidden>
+    <h1 class="page">Say it</h1>
+    <div id="countries" class="chips" role="group" aria-label="Country"></div>
+    <form id="asking" class="asking" novalidate hidden>
+      <input id="ask" placeholder="What do you need to say?" autocomplete="off" enterkeyhint="go" maxlength="200" aria-label="What do you need to say? In English" />
+      <button id="translate" class="main small" type="submit">Translate</button>
+    </form>
+    <div id="phrases"></div>
+  </section>
+
   <section id="view-status" data-view="status" hidden>
     <h1 class="page">Status</h1>
     <div id="verdictCard" class="verdict" aria-live="polite"><div class="lamp" aria-hidden="true"></div>
@@ -221,9 +239,17 @@
       <button class="tab" role="tab" data-tab="here" aria-selected="true"><svg aria-hidden="true"><use href="#i-here"/></svg>Here</button>
       <button class="tab" role="tab" data-tab="trips" aria-selected="false"><svg aria-hidden="true"><use href="#i-trips"/></svg>Trips</button>
       <button id="plus" class="main" type="button" aria-label="Write down a cost or a note"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
-      <button class="tab" role="tab" data-tab="status" aria-selected="false"><svg aria-hidden="true"><use href="#i-status"/></svg>Status</button>
+      <button class="tab" role="tab" data-tab="say" aria-selected="false"><svg aria-hidden="true"><use href="#i-say"/></svg>Say it</button>
     </div>
   </nav>
+
+  <dialog id="big" aria-label="To show or say">
+    <div id="bigSaid" class="muted"></div>
+    <div id="bigLocal"></div>
+    <div id="bigSound" class="sound"></div>
+    <p id="bigTip" class="muted"></p>
+    <div class="ends"><button type="button" id="hear">Hear it</button><button type="button" id="bigClose" class="main">Done</button></div>
+  </dialog>
 
   <dialog id="sheet" aria-label="Write something down">
     <form id="form" method="dialog" novalidate>
@@ -239,7 +265,7 @@
   <script>
     // Nothing from the server is ever put in the page as HTML: textContent only.
     const $ = (id) => document.getElementById(id);
-    const SAVED = "nines_app_link", TAB = "nines_app_tab", LAST = "nines_app_last", WAITING = "nines_app_waiting", DRAFT = "nines_app_draft";
+    const SAVED = "nines_app_link", TAB = "nines_app_tab", LAST = "nines_app_last", WAITING = "nines_app_waiting", DRAFT = "nines_app_draft", BOOK = "nines_app_book", WHERE = "nines_app_country";
     const WORDS = { ok: "All good", watch: "Worth a look", problem: "Needs attention" };
     const memory = {};                              // what stands in when the phone keeps nothing (private mode)
     const kept = {
@@ -283,7 +309,7 @@
       $("toast").textContent = text; $("toast").classList.add("show");
       clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3200);
     }
-    function pill(kind, text) { $("pill").className = "pill " + (kind || ""); $("pillText").textContent = text; }
+    function pill(kind, text) { $("pill").className = "pill " + (kind || ""); $("pillText").textContent = text; $("pill").setAttribute("aria-label", "Status: " + text); }
     function ago(min) {
       if (min < 1) return "just now";
       if (min < 60) return min + " min ago";
@@ -293,8 +319,8 @@
     const money = (n) => "$" + n.toLocaleString("en-US", n < 100 && n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
 
     // One request to NineS. err.refused: the link is wrong; err.said: NineS said no, and why; otherwise it could not be reached.
-    async function talk(path, options) {
-      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
+    async function talk(path, options, patience) {
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), patience || 20000);
       try {
         const res = await fetch(path, Object.assign({ cache: "no-store", signal: stop.signal }, options, { headers: Object.assign({}, options && options.headers, authHeaders()) }));
         if (res.ok) return await res.json();
@@ -319,6 +345,7 @@
       if (loaders[name]) loaders[name]();
     }
     document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
+    $("pill").addEventListener("click", () => showTab("status"));
 
     // ---------- Here + Trips: one answer, kept on the phone for when there is no signal ----------
     let summary = null, savedAt = 0, offline = false, lastSend = 0;
@@ -536,6 +563,79 @@
       put(item).then(() => { if (offline) toast("Safe on this phone. It goes out when there is a signal"); });
     });
 
+    // ---------- Say it: the phrasebook, all of it on the phone ----------
+    let book = kept.get(BOOK, null), bookAt = 0, saying = false, words = null;
+    async function loadBook(force) {
+      if (!force && Date.now() - bookAt < 60000) { renderBook(); return; }
+      try { keepBook(await talk(withUser("/api/app/phrases"))); }
+      catch (err) { if (err.refused) refusedLink(); else { offline = true; showOffline(); } }
+      renderBook();
+    }
+    function keepBook(b) { book = { places: b.places, phrases: b.phrases, essentials: b.essentials }; bookAt = Date.now(); kept.set(BOOK, book); }
+    loaders.say = () => { renderBook(); loadBook(); };
+    const country = () => { const all = (book && book.places) || []; return all.find((p) => p.code === kept.get(WHERE, "")) || all[0]; };
+    function renderBook() {
+      const here = country(), list = $("phrases"), typed_ = $("ask").value.trim().toLowerCase();
+      list.replaceChildren(); $("countries").replaceChildren();
+      ((book && book.places) || []).forEach((p) => {
+        const b = button("small", p.country, () => { kept.set(WHERE, p.code); renderBook(); });
+        b.setAttribute("aria-pressed", String(p === here)); if (p === here) b.classList.add("chosen");
+        $("countries").appendChild(b);
+      });
+      $("countries").hidden = !book || book.places.length < 2;
+      $("asking").hidden = !here;
+      if (!here) { list.appendChild(el("p", "muted", book ? "English will do where you are. For a trip to a country with another language, its phrases appear here." : "Your phrasebook comes onto this phone the first time it has a signal.")); return; }
+      const all = book.phrases.filter((p) => p.code === here.code), hits = typed_ ? all.filter((p) => (p.said + " " + p.local).toLowerCase().includes(typed_)) : all;
+      $("translate").disabled = saying || !typed_;
+      $("translate").textContent = saying ? "Writing…" : "Translate";
+      hits.forEach((p) => {
+        const row = el("button", "phrase"); row.type = "button"; row.addEventListener("click", () => showBig(p));
+        row.appendChild(el("span", "muted", p.said));
+        const local = el("span", "local", p.local); local.lang = p.lang; row.appendChild(local);
+        if (p.sound) row.appendChild(el("span", "sound", p.sound));
+        list.appendChild(row);
+      });
+      if (!hits.length) list.appendChild(el("p", "muted", typed_ ? "Not in your book yet. Translate writes it and keeps it here." : "Nothing in " + here.country + "'s book yet."));
+      if (!typed_ && all.length < book.essentials) {
+        const b = button("small", "Add the " + book.essentials + " essentials", () => ask({ essentials: true })); b.disabled = saying; b.style.marginTop = "18px";
+        list.appendChild(b); list.appendChild(el("p", "muted", "Hello, please, the check, a doctor. Takes about a minute."));
+      }
+    }
+    async function ask(what) {
+      const here = country();
+      if (saying || !here) return;
+      saying = true; renderBook();
+      try {
+        const got = await talk(withUser("/api/app/say"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ code: here.code, country: here.country }, what)) }, 120000);
+        keepBook(got); offline = false;
+        if (what.text) $("ask").value = "";
+        const fresh = book.phrases.find((p) => p.id === got.id);
+        if (fresh) showBig(fresh); else toast(got.added ? got.added + " phrases added" : "They are all there already");
+      } catch (err) { if (err.refused) refusedLink(); else toast(err.said || "A new sentence needs a signal. Your book works without"); }
+      saying = false; renderBook();
+    }
+    $("asking").addEventListener("submit", (e) => { e.preventDefault(); const t = $("ask").value.trim(); if (t) { $("ask").blur(); ask({ text: t }); } });
+    $("ask").addEventListener("input", renderBook);
+
+    // The phone's own voice, which needs no signal. No voice for the language: no button, the words are there to show.
+    function voice(p) {
+      const all = "speechSynthesis" in window ? speechSynthesis.getVoices() : [], tag = (v) => v.lang.replace("_", "-").toLowerCase();
+      return p.lang ? all.find((v) => tag(v) === (p.lang + "-" + p.code).toLowerCase()) || all.find((v) => tag(v).split("-")[0] === p.lang.toLowerCase().split("-")[0]) : null;
+    }
+    function showBig(p) {
+      words = p;
+      $("bigSaid").textContent = p.said; $("bigLocal").textContent = p.local; $("bigLocal").lang = p.lang; $("bigSound").textContent = p.sound; $("bigTip").textContent = p.tip;
+      $("bigLocal").style.fontSize = p.local.length > 90 ? "1.7rem" : p.local.length > 40 ? "2.2rem" : "3rem";
+      $("hear").hidden = !voice(p);
+      if (!$("big").open) $("big").showModal();
+    }
+    if ("speechSynthesis" in window) speechSynthesis.addEventListener("voiceschanged", () => { if (words) $("hear").hidden = !voice(words); });
+    $("hear").addEventListener("click", () => {
+      const u = new SpeechSynthesisUtterance(words.local), v = voice(words);
+      u.voice = v; u.lang = v.lang; u.rate = 0.85; speechSynthesis.cancel(); speechSynthesis.speak(u);
+    });
+    $("bigClose").addEventListener("click", () => $("big").close());
+
     // ---------- sending the location ----------
     let watchId = null, wakeLock = null, lastWatchSend = 0;
     function gpsProblem(err) {
@@ -616,7 +716,7 @@
         $("verdictCard").className = "verdict problem";
         $("verdict").textContent = "I can't reach NineS";
         $("verdictFoot").textContent = "No signal here, or the PC is off or asleep. Try again in a minute.";
-        if (!savedAt) pill("problem", "Offline");
+        offline = true; showOffline();
         return;
       }
       const c = data.checkup;
@@ -649,12 +749,12 @@
     $("forget").addEventListener("click", async () => {
       const left = kept.get(WAITING, []).length;
       if (left && !sure) { sure = true; toast((left === 1 ? "1 thing has" : left + " things have") + " not been sent yet. Tap again to forget them too"); return; }
-      [SAVED, LAST, WAITING, DRAFT].forEach((k) => kept.drop(k));
+      [SAVED, LAST, WAITING, DRAFT, BOOK, WHERE].forEach((k) => kept.drop(k));
       try {
         for (const k of await caches.keys()) await caches.delete(k);
         for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
       } catch (err) { /* this browser keeps none */ }
-      summary = null; link.token = ""; showWaiting();
+      summary = null; book = null; link.token = ""; showWaiting(); renderBook();
       ["plan", "costs"].forEach((id) => { $(id).hidden = true; });
       $("facts").replaceChildren(); $("tripsCard").replaceChildren(); $("place").textContent = "Forgotten"; $("placeSub").textContent = "";
       toast("Forgotten. Open the link from Discord to use NineS again.");
@@ -676,13 +776,14 @@
       let first = "here";
       try { first = localStorage.getItem(TAB) || "here"; } catch (err) { /* fine */ }
       showWaiting();
-      showTab(["here", "trips", "status"].includes(first) ? first : "here");
+      showTab(["here", "trips", "say", "status"].includes(first) ? first : "here");
       send_waiting();
+      if (first !== "say") loadBook();                // so it is on the phone before it is needed
       if (first !== "status") loadStatus();          // the pill shows NineS's health from the start
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) return;
-        const open = document.querySelector(".tab[aria-selected='true']");
-        if (open && loaders[open.dataset.tab]) loaders[open.dataset.tab]();
+        const open = document.querySelector("[data-view]:not([hidden])");
+        if (open && loaders[open.dataset.view]) loaders[open.dataset.view]();
         send_waiting();
       });
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/worker.js", { scope: "/app" }).catch(() => {});

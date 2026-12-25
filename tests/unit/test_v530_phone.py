@@ -148,3 +148,46 @@ def test_every_icon_and_id_the_page_uses_is_there():
     ids = set(re.findall(r'id="([\w-]+)"', html))
     used = set(re.findall(r'\$\("([\w-]+)"\)', html)) | {"i-" + n for n in re.findall(r'icon\("(\w+)"\)', html)} | set(re.findall(r'href="#([\w-]+)"', html))
     assert used <= ids and html.count("fetch(") == 1
+
+
+@pytest.fixture
+def book(tmp_path):
+    from services import phrases
+    phrases.enable(tmp_path / "data")
+    yield phrases
+    phrases.disable()
+
+
+def test_the_phrasebook_comes_to_the_phone(world, book):
+    _trip()
+    row = {"said": "Thank you", "local": "Obrigado", "sound": "oh-bree-GAH-doo", "tip": ""}
+    book.add([row], "Portugal", "PT", "Portuguese", "pt")
+    client = _client(world)
+    assert client.get("/api/app/phrases").status_code == 401 and _client(world, phone=False).get("/api/app/phrases", headers=HEAD).status_code == 404
+    got = client.get("/api/app/phrases", headers=HEAD).json()
+    assert got["places"][0]["code"] == "PT" and got["phrases"][0]["local"] == "Obrigado" and got["phrases"][0]["lang"] == "pt"
+
+
+def test_one_sentence_at_a_time(world, book, monkeypatch):
+    import asyncio
+    _trip()
+    asked = []
+
+    async def write(sentences, country):
+        asked.append(sentences)
+        await asyncio.sleep(0.05)
+        return "Portuguese", [{"said": s, "local": "Bom dia", "sound": "bong DEE-uh", "tip": ""} for s in sentences]
+
+    async def silent(row):
+        return None
+    monkeypatch.setattr(world.agent, "write_phrases", write)
+    monkeypatch.setattr(world.desk, "_sound_of", silent)
+
+    async def both():
+        return await asyncio.gather(*(world.phone.say({"text": "Good morning", "code": "PT", "country": "Portugal"}) for _ in range(2)), return_exceptions=True)
+    first, second = run(both())
+    assert first["phrases"][0]["id"] == first["id"] and isinstance(second, PhoneError) and asked == [["Good morning"]]
+    run(world.phone.say({"text": "good morning", "code": "PT", "country": "Portugal"}))
+    assert len(asked) == 1                                  # already in the book: nothing is asked twice
+    with pytest.raises(PhoneError, match="What do you need"):
+        run(world.phone.say({"text": "", "code": "PT", "country": "Portugal"}))

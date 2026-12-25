@@ -65,5 +65,5 @@ at most 256 MB), an honest program name, the credit always visible. `NINES_TILE_
 
 ## The iPhone page is not the desktop
 `web/templates/app.html` (served at `/app`) is a page on the phone's home screen, reachable from the internet behind the private link. It never gets the
-desktop's actions. `services/phone.py` holds the only four things it may do; a new one goes there, with a test in `tests/unit/test_v530_phone.py` that
+desktop's actions. `services/phone.py` holds the only six things it may do; a new one goes there, with a test in `tests/unit/test_v530_phone.py` that
 says what it must not show. `web/static/app-worker.js` keeps the empty page on the phone: with a signal the page always comes from NineS.

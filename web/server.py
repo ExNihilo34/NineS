@@ -259,16 +259,24 @@ def create_tracker_app(
                 logger.exception("The phone page gets no plan and no costs this time")
         return out
 
+    @app.get("/api/app/phrases")
+    async def app_phrases(request: Request) -> Dict[str, Any]:
+        """5.4.0: the phrasebook, which the phone keeps for when there is no signal."""
+        side = the_phone(app_user(request))
+        if side is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        return await side.book()
+
     written: list[float] = []
 
     @app.post("/api/app/{what}")
     async def app_write(what: str, request: Request) -> Dict[str, Any]:
-        """5.3.0: a cost, a note or a seen stop from the phone (services/phone.py). The link must come in the header, which
+        """5.3.0: a cost, a note, a seen stop or a sentence to translate from the phone (services/phone.py). The link must come in the header, which
         no other web page can send along."""
         if not health_token_ok(request.headers.get("X-NineS-Token")):
             raise HTTPException(status_code=401, detail="Invalid or missing tracker token")
         side = the_phone(app_user(request))
-        if side is None or what not in ("cost", "note", "been"):
+        if side is None or what not in ("cost", "note", "been", "say"):
             raise HTTPException(status_code=404, detail="Not found")
         now = time.monotonic()
         written[:] = [t for t in written if now - t < 60]
@@ -288,7 +296,7 @@ def create_tracker_app(
             raise HTTPException(status_code=400, detail="Invalid JSON payload")
         from services.phone import PhoneError
         try:
-            done = await side.write(what, params)
+            done = await (side.say(params) if what == "say" else side.write(what, params))
         except PhoneError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         metrics.count("desk", f"phone_{what}")

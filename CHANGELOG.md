@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.4.0
+The phrasebook is on the iPhone and works without a signal.
+- Full notes: `docs/CHANGES_5.4.0.md`.
+
 ## 5.3.0
 The iPhone app shows today's plan and takes costs and notes, with or without a signal.
 - Full notes: `docs/CHANGES_5.3.0.md`.

@@ -1,11 +1,13 @@
 """5.3.0: what the iPhone page may ask of NineS.
 
 The phone page is reachable from the internet (behind the private link), the desktop's link is not. So the page does not
-get the desktop's actions: it gets these four, and nothing else can be called from there.
+get the desktop's actions: it gets these six, and nothing else can be called from there.
 
 * `look`: today's plan, what is booked today, the trip's money in four numbers, weather, rate and emergency number.
   Never where the traveler is as coordinates, never a booking's code or notes.
 * `cost`, `note`, `been`: write down a cost, a journal note, or a stop that was seen.
+* `book`: the phrasebook, for reading without a signal (5.4.0). `say`: put one more sentence, or the twelve essentials,
+  into the language of a country; one at a time.
 
 A phone without a signal keeps what was written and sends it later, maybe twice when an answer got lost on the way.
 Every item carries its own key and the time it was written: a key is used once, and late items get the day and the place
@@ -25,6 +27,7 @@ from services import today as today_plan
 from services import trip as trips
 from services.desk import DeskError
 from services.location import build_directions_url
+from services.phrases import PhraseError
 from services.zones import spot
 
 logger = logging.getLogger("nines.phone")
@@ -41,7 +44,7 @@ class PhoneError(ValueError):
 class Phone:
     def __init__(self, desk: Any, folder: Path) -> None:
         self.desk, self._file = desk, Path(folder) / "phone_items.json"
-        self._lock = asyncio.Lock()
+        self._lock, self._saying = asyncio.Lock(), asyncio.Lock()
         try:
             kept = json.loads(self._file.read_text(encoding="utf-8"))
             self._done: dict[str, Any] = kept if isinstance(kept, dict) else {}
@@ -97,6 +100,26 @@ class Phone:
             if country.get("emergency_number"):
                 out["sos"] = str(country["emergency_number"])[:40]
         return out
+
+    # --- the phrasebook ---
+    async def book(self) -> dict:
+        got = await self.desk.phrases({})
+        return {"places": got["places"], "essentials": got["essentials"],
+                "phrases": [{k: p.get(k) or "" for k in ("id", "said", "local", "sound", "tip", "code", "country", "language", "lang")} for p in got["phrases"]]}
+
+    async def say(self, params: dict) -> dict:
+        if self._saying.locked():
+            raise PhoneError("One at a time. The last one is still being written.")
+        async with self._saying:
+            wanted = {"text": params.get("text"), "code": params.get("code"), "country": params.get("country")}
+            try:
+                if params.get("essentials") is True:
+                    done = {"id": "", "added": (await self.desk.phrase_essentials(wanted))["added"]}
+                else:
+                    done = {"id": (await self.desk.phrase(wanted))["phrase"]["id"], "added": 1}
+            except (DeskError, PhraseError) as exc:
+                raise PhoneError(str(exc)) from exc
+        return {**done, **await self.book()}
 
     # --- writing ---
     async def write(self, what: str, params: dict) -> dict:
