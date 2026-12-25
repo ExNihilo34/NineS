@@ -172,5 +172,11 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Goal: one place for where am I, what is around me, and what do you think of it.
 - Look upgrade: a full-window map with a glass panel; labeled navigation; answers as plain text.
 - Ease-of-use upgrade: one box for finding and asking; Esc always goes one step back.
-- Tests: 867 passed.
+- Tests: 866 passed.
+
+## 4.1.0 (2026-12-24)
+- Goal: see a day, not a page of cards.
+- Look upgrade: numbered stops joined on a full-window map; countdown list on a world map; the timeline's colors work.
+- Ease-of-use upgrade: one click opens a day's route; days and preparations side by side on wide screens.
+- Tests: 868 passed.
 

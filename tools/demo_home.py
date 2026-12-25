@@ -31,18 +31,36 @@ CHAT = [("Where do people here actually eat lunch?", "Walk uphill, away from the
          "extra; say **não, obrigado** if you don't want them\n- Many close on Sunday evening"),
         ("Is it a good evening for a viewpoint?", "Yes. It stays dry, and the sun goes down behind the bridge.\n\n**Miradouro da Graça** is a 12 minute climb from "
          "where you are. Take a jacket, the wind picks up after dark.")]
-PLAN = """**Day 1: {0}**
-- **Morning:** Jerónimos Monastery, before the tour buses
-- **Afternoon:** Belém Tower and the river walk
-- **Evening:** Dinner in Campo de Ourique market
-**Day 2: {1}**
-- **Morning:** Tram 28 up to Graça
-- **Afternoon:** National Tile Museum
-- **Evening:** Fado in Alfama
-**Day 3: {2}**
-- **Morning:** Train to Sintra, Pena Palace first
-- **Afternoon:** Quinta da Regaleira
-- **Evening:** Sunset at Miradouro de São Pedro de Alcântara"""
+SIGHTS = {"Jerónimos Monastery": (38.6979, -9.2068), "Belém Tower": (38.6916, -9.2160), "Campo de Ourique Market": (38.7175, -9.1655),
+          "Miradouro da Graça": (38.7166, -9.1310), "National Tile Museum": (38.7247, -9.1137), "Fado Museum": (38.7112, -9.1274),
+          "Rossio Station": (38.7143, -9.1408), "Pena Palace": (38.7876, -9.3906), "Quinta da Regaleira": (38.7963, -9.3960),
+          "Miradouro de São Pedro de Alcântara": (38.7152, -9.1443)}
+PLAN = """**{0} — Belém and the river**
+**Morning:** {{Jerónimos Monastery}} before the tour buses. Buy the ticket online, the line at the door is the slow one.
+**Afternoon:** Along the water to {{Belém Tower}}, then tram 15 back.
+**Evening:** Dinner standing up in {{Campo de Ourique Market}}.
+
+**{1} — Hills and tiles**
+**Morning:** Tram 28 up to {{Miradouro da Graça}}, early enough for a seat.
+**Afternoon:** {{National Tile Museum}}. Keep the long city view for last.
+**Evening:** {{Fado Museum}}, then a small house in Alfama.
+
+**{2} — A day in Sintra**
+**Morning:** Train from {{Rossio Station}} (40 minutes), {{Pena Palace}} first.
+**Afternoon:** {{Quinta da Regaleira}} and its well.
+**Evening:** Back for the sunset at {{Miradouro de São Pedro de Alcântara}}.
+
+**Before you go**
+- Book the palace and the monastery with a time
+- Bring shoes for cobblestones"""
+
+
+def plan(days: list) -> str:
+    """The invented plan with map links, written the way NineS writes them."""
+    text = PLAN.format(*[f"{d:%a %b} {d.day}" for d in days[:3]])
+    for name, (lat, lon) in SIGHTS.items():
+        text = text.replace("{" + name + "}", f"**[{name}](<https://www.google.com/maps/search/?api=1&query={lat}%2C{lon}>)**")
+    return text
 
 
 def fill(data: Path) -> None:
@@ -94,7 +112,8 @@ def fill(data: Path) -> None:
         item["done"] = True
     lisbon = trips.save_trip(USER, trips.Trip.from_dict({
         "destination": "Lisbon", "city": "Lisbon", "country": "Portugal", "country_code": "PT", "lat": 38.7115, "lon": -9.137, "start": days[0].isoformat(),
-        "end": days[3].isoformat(), "itinerary": PLAN.format(*[f"{d:%A, %B} {d.day}" for d in days])}))
+        "end": days[3].isoformat(), "itinerary": plan(days),
+        "places": [{"name": n, "lat": a, "lon": o} for n, (a, o) in SIGHTS.items()]}))
     trips.update_trip(USER, lisbon.id, todo=todo)
     trips.save_trip(USER, trips.Trip.from_dict({"destination": "Kyoto", "city": "Kyoto", "country": "Japan", "country_code": "JP", "lat": 35.0116, "lon": 135.7681,
                                                 "start": (first + timedelta(days=60)).isoformat(), "end": (first + timedelta(days=67)).isoformat()}))

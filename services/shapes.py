@@ -185,7 +185,7 @@ def lookback(points: list[dict], stops: list[Any], notes: int, days: int, now: f
             "best": {"d": best[0], "miles": round(best[1], 1)} if best and best[1] >= 0.1 else None, "far": far}
 
 
-_PART = re.compile(r"^\s*(?:#{2,5}\s*)?\*{0,2}\s*(?:[^\w*#>|-]+\s*)?((?:early |late )?(?:morning|midday|noon|lunch|afternoon|evening|night|dinner))"
+_PART = re.compile(r"^\s*(?P<dash>[-•]\s+)?(?:#{2,5}\s*)?\*{0,2}\s*(?:[^\w*#>|-]+\s*)?((?:early |late )?(?:morning|midday|noon|lunch|afternoon|evening|night|dinner))"
                    r"\b([^*\n:]{0,60})[:\s]*\*{0,2}[:\s]*(.*)$", re.I)
 _PIN = re.compile(r"\[([^\]\n]{1,120})\]\(<?https://www\.google\.com/maps/search/[^)>\s]*?(-?\d{1,2}\.\d{3,})(?:%2C|,)(-?\d{1,3}\.\d{3,})[^)>\s]*>?\)")
 # "**Dom José I** (statue) · [🧭](...destination=38.70,-9.13...)": the name in bold, only the directions linked.
@@ -208,10 +208,14 @@ def plan_parts(text: str) -> dict:
             continue
         m = _PART.match(line)
         # "**Morning**" or "**Morning:** walk to..." starts a part; "Morning trains are full" does not.
-        if m and ("**" in line[:6] or line.lstrip().startswith("#") or not (m.group(2) + m.group(3)).strip()):
-            when = f"{m.group(1)}{m.group(2).rstrip(' .,-—–')}".strip()
-            kind = "afternoon" if "afternoon" in m.group(1).lower() else next((k for w, k in _KINDS if w in m.group(1).lower()), "")
-            parts.append({"when": when[0].upper() + when[1:], "kind": kind, "lines": [m.group(3)] if m.group(3) else []})
+        # So does "- **Morning:** walk to...", but "- **Morning tip:** ..." is a tip.
+        if m and m["dash"] and (m.group(3).strip() or "**" not in line[:6]):
+            m = None
+        if m and ("**" in line[:6] or line.lstrip().startswith("#") or not (m.group(3) + m.group(4)).strip()):
+            word, rest = m.group(2), m.group(4)
+            when = f"{word}{m.group(3).rstrip(' .,-—–')}".strip()
+            kind = "afternoon" if "afternoon" in word.lower() else next((k for w, k in _KINDS if w in word.lower()), "")
+            parts.append({"when": when[0].upper() + when[1:], "kind": kind, "lines": [rest] if rest else []})
         else:
             parts[-1]["lines"].append(line)
     out, places, seen = [], [], {}

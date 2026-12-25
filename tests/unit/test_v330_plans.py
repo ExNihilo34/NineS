@@ -121,3 +121,9 @@ def test_plugs_and_voltage_are_never_guessed():
     assert "higher than at home" in power("PH")[0] and "depending on the city" in power("BR")[1]
     assert power("SA") is None and power("") is None
     assert all(power(cc) for cc in POWER)
+
+
+def test_a_day_written_as_a_list_is_a_timeline_too():
+    d = plan_parts("**Fri Jan 15 — Hills**\n- **Morning:** up the hill\n- **Evening** down again\n- **Morning tip:** bring water\n- Night buses are rare")
+    assert [(p["when"], p["kind"]) for p in d["parts"]] == [("Morning", "morning"), ("Evening", "evening")]
+    assert "Morning tip" in d["parts"][1]["text"] and "Night buses are rare" in d["parts"][1]["text"]

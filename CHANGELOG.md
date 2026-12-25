@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 4.1.0
+The Trips page now works like Here: the map stays, and a panel beside it shows all trips or one of them.
+- Full notes: `docs/CHANGES_4.1.0.md`.
+
 ## 4.0.0
 The desktop program is rebuilt around one map that stays. Finding a place, asking about it and looking at your day used to be four pages; now they are one.
 - Full notes: `docs/CHANGES_4.0.0.md`.

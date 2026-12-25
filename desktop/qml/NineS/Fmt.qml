@@ -19,6 +19,16 @@ QtObject {
         if (days > 1 && days < 7) return Qt.formatDate(d, "dddd")
         return Qt.formatDate(d, d.getFullYear() === now.getFullYear() ? "MMMM d" : "MMMM d, yyyy")
     }
+    function apart(a, b) {
+        const r = Math.PI / 180, h = Math.pow(Math.sin((b.lat - a.lat) * r / 2), 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.pow(Math.sin((b.lon - a.lon) * r / 2), 2)
+        return 7917.5 * Math.asin(Math.sqrt(h))
+    }
+    // The stops of a day, in order, as one route in Google Maps (which takes nine stops between the first and the last).
+    function route(stops) {
+        const at = p => p.lat + "%2C" + p.lon, some = stops.slice(0, 11), all = some.map(at)
+        const near = some.every((p, i) => i === 0 || apart(some[i - 1], p) < 1.6)
+        return "https://www.google.com/maps/dir/?api=1&origin=" + all[0] + "&destination=" + all[all.length - 1] + (all.length > 2 ? "&waypoints=" + all.slice(1, -1).join("%7C") : "") + (near ? "&travelmode=walking" : "")
+    }
     function month(ts, zone) { return stamp(ts, zone, "MMMM yyyy") }
     function ago(ts, tick) {
         const s = Date.now() / 1000 - ts

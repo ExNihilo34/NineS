@@ -284,6 +284,13 @@ WHATS_NEW = {
         "• Five pages instead of nine: Here, Trips, Journal, Toolkit, NineS (settings, health, what's new).\n"
         '• On a wide screen the conversation has its own column.'
     ),
+    "4.1.0": (
+        '🆕 **4.1.0**: trips moved onto the map.\n'
+        '• Every stop of a day has its number on the map, joined in the order you see them. **All** shows the whole trip, numbered by day.\n'
+        "• **Open the day's route** puts a day's stops into Google Maps as one route.\n"
+        '• The days, the list to get ready and what is good to know each have their own tab. On a wide screen you see the days and the list side by side.\n'
+        '• All trips sit on a world map with the days left until each one.'
+    ),
 }
 
 

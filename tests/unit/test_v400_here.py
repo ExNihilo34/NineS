@@ -107,3 +107,32 @@ def test_one_slow_answer_is_not_an_outage():
         assert run(server.server_port) == "0"
     finally:
         server.server_close()
+
+
+@qt
+def test_a_route_and_a_plan_without_times_reach_the_map():
+    """4.1.0: the stops of a day are joined on the map (a plan has no clock times) and open as one route."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtQml import QQmlComponent, QQmlEngine
+    from desktop.mapview import MapView
+    app = QGuiApplication.instance() or QGuiApplication(["test"])
+    m = MapView()
+    m.setProperty("trail", "[[[38.70, -9.20], [38.71, -9.13]]]")
+    assert m.property("trail") and len(m._lines) == 1
+    engine = QQmlEngine()
+    engine.rootContext().setContextProperty("Shell", None)
+    text = (ROOT / "desktop" / "qml" / "NineS" / "Fmt.qml").read_text(encoding="utf-8")
+    body = text[text.index("    function apart("):text.index("    function month(")]
+    part = QQmlComponent(engine)
+    part.setData(("import QtQml\nQtObject {\n" + body + '''
+        property string near: route([{lat: 38.70, lon: -9.13}, {lat: 38.71, lon: -9.13}, {lat: 38.715, lon: -9.13}])
+        property string far: route([{lat: 38.70, lon: -9.13}, {lat: 38.79, lon: -9.39}])
+        property real gap: apart({lat: 0, lon: 0}, {lat: 1, lon: 0})
+    }''').encode(), QUrl())
+    made = part.create()
+    assert made is not None, part.errorString()
+    assert "waypoints=38.71%2C-9.13" in made.property("near") and made.property("near").endswith("travelmode=walking")
+    assert "travelmode" not in made.property("far") and "waypoints" not in made.property("far")
+    assert abs(made.property("gap") - 69.1) < 0.2
+    del made, part, engine, app

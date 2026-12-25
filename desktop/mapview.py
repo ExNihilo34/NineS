@@ -200,6 +200,7 @@ class MapView(QQuickPaintedItem):
             lines = json.loads(value) if value else []
         except ValueError:
             lines = []
+        lines = [[(*p, 0.0) if len(p) == 2 else p for p in line] for line in lines]      # a plan has no times
         self._lines = [line for line in lines if len(line) > 1]
         self._pace = self._paced()
         newest = max((line[-1][2] for line in lines if line), default=0.0)

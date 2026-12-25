@@ -3,9 +3,15 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import NineS
 
+// Trips the way they are looked at: the map stays, the panel beside it shows all trips or one of them. On a wide window
+// what to prepare has a panel of its own on the right, so the days and the preparations are seen together.
 Item {
     id: page
     property var app
+    readonly property bool twin: width >= 1400
+    property bool listing: false                          // all trips instead of one
+    property string part: "days"                          // days, ready or about
+    readonly property bool all: listing || !t
     property var trips: []
     property bool loaded: false
     property string chosen: ""
@@ -16,7 +22,10 @@ Item {
     property bool stale: false
     property bool keeping: false
 
-    function receive(q) { if (q.id) pick(q.id); if (q.add) add.start(null) }
+    function receive(q) { if (q.id) { listing = false; pick(q.id) } if (q.part) part = q.part; if (q.day) { wanted = q.day; const i = t ? t.days.findIndex(x => x.date === q.day) : -1; if (i >= 0) day = i + 1 } if (q.add) add.start(null) }
+    property string wanted: ""
+    function enter(id) { listing = false; if (id !== chosen) { day = 0; pick(id) } }
+    onAllChanged: { pins(); frame(true) }
     function shown() { load() }
     Component.onCompleted: load()
     property var usual: null
@@ -25,7 +34,7 @@ Item {
             trips = d.trips; loaded = true
             const want = select || chosen
             const hit = trips.find(x => x.id === want) || trips.find(x => x.focus) || trips[0]
-            if (hit) pick(hit.id); else { chosen = ""; t = null }
+            if (hit) pick(hit.id); else { chosen = ""; t = null; pins(); frame() }
         })
     }
     function pick(id) {
@@ -37,213 +46,320 @@ Item {
             t = d
             if (!d.forecast && d.start) Api.call("trip_usual", { id: id }, u => { if (chosen === id) usual = u }, () => {})     // looked up apart: it can take a moment
             else usual = null
-            if (fresh) { const today = Qt.formatDate(new Date(), "yyyy-MM-dd"); day = d.days.findIndex(x => x.date === today) + 1; stale = false }
+            if (fresh) { const today = wanted || Qt.formatDate(new Date(), "yyyy-MM-dd"); wanted = ""; day = d.days.findIndex(x => x.date === today) + 1; stale = false }
             if (day > d.days.length) day = 0
             pins(); Qt.callLater(frame)
         })
     }
     // With one day open, the map carries that day's numbers; with all of them, every place of the trip.
     readonly property var oneDay: t && day > 0 && t.days[day - 1] ? t.days[day - 1] : null
-    onOneDayChanged: { pins(); frame() }
+    onOneDayChanged: { pins(); frame(true) }
+    // The whole plan at once: every place wears the number of its day.
+    readonly property var whole: t ? t.days.reduce((all, d, i) => all.concat((d.places || []).map(p => ({ lat: p.lat, lon: p.lon, day: i + 1 }))), []) : []
+    readonly property var placed: trips.filter(x => x.lat || x.lon)
     function pins() {
-        if (!t) return
         tm.map.selected = -1
-        tm.map.markers = JSON.stringify(oneDay && oneDay.places ? oneDay.places.map(p => ({ lat: p.lat, lon: p.lon, size: 11, label: "" + p.n })) : t.places.map(p => ({ lat: p.lat, lon: p.lon, size: 6 })))
+        tm.map.markers = JSON.stringify(all ? placed.map(x => ({ lat: x.lat, lon: x.lon, size: x.focus ? 10 : 8 }))
+            : oneDay && oneDay.places ? oneDay.places.map(p => ({ lat: p.lat, lon: p.lon, size: 11, label: "" + p.n })) : whole.length ? whole.map(p => ({ lat: p.lat, lon: p.lon, size: 11, label: "" + p.day })) : t.places.map(p => ({ lat: p.lat, lon: p.lon, size: 6 })))
+        tm.map.trail = !all && oneDay && oneDay.places && oneDay.places.length > 1 ? JSON.stringify([oneDay.places.map(p => [p.lat, p.lon])]) : ""
     }
-    function showPlace(p) { if (p) { detail.contentY = 0; tm.map.selected = p.n - 1; tm.go(p.lat, p.lon, 16.2) } }
-    function frame() { if (!t) return; const spots = (oneDay && oneDay.places && oneDay.places.length ? oneDay.places : t.places).filter(p => p.lat || p.lon).map(p => [p.lat, p.lon]); if (spots.length > 1) { tm.show(spots, 56, false); tm.map.pan(0, -34) } else if (t.lat || t.lon) tm.jump(t.lat, t.lon, 11) }
+    function showPlace(p) { if (p) { tm.map.selected = p.n - 1; tm.go(p.lat, p.lon, 16.2) } }
+    function frame(slow) {
+        if (all) { if (placed.length > 1) tm.show(placed.map(x => [x.lat, x.lon]), 90, slow === true); else if (placed.length) tm.jump(placed[0].lat, placed[0].lon, 5); return }
+        const spots = (oneDay && oneDay.places && oneDay.places.length ? oneDay.places : whole.length ? whole : t.places).filter(p => p.lat || p.lon).map(p => [p.lat, p.lon])
+        if (spots.length > 1) tm.show(spots, 70, slow === true)
+        else if (t.lat || t.lon) { if (slow) tm.go(t.lat, t.lon, 11.5); else tm.jump(t.lat, t.lon, 11.5) }
+    }
     function plan(request) {
         if (planning) return
         planning = true; planningId = chosen
         Api.call("trip_plan", { id: chosen, request: request || "" }, d => {
             planning = false; stale = false
             if (!d.changed) app.toast(Shell.plain(d.message) || "The plan stayed as it was.", "bad"); else app.toast("The plan is ready", "ok")
-            change.clear(); load(d.id)
+            load(d.id)
         }, m => { planning = false; app.toast(m, "bad") })
     }
 
-    RowLayout {
-        anchors { fill: parent; margins: 28; topMargin: 24 }
-        spacing: 22
-        // --- the list ---
+    TileMap {
+        id: tm
+        anchors.fill: parent
+        coverLeft: panel.x + panel.width
+        coverRight: second.visible ? page.width - second.x : 0
+        onCoversChanged: settle.restart()
+        onWidthChanged: settle.restart()
+        onMarkerPicked: i => { if (i < 0) return; if (page.all) page.enter(page.placed[i].id); else if (page.oneDay) page.showPlace(page.oneDay.places[i]); else if (page.whole.length) page.day = page.whole[i].day }
+    }
+    Timer { id: settle; interval: 80; onTriggered: page.frame() }
+
+    Card {
+        id: panel
+        glass: true; deep: true; backdrop: tm
+        x: 14; y: 14
+        width: page.width < 1000 ? 408 : page.twin ? 500 : 472
+        height: page.height - 28
+        radius: 24; pad: 0; gap: 0
+
+        // --- all trips ---
         ColumnLayout {
-            Layout.preferredWidth: 292
-            Layout.maximumWidth: 292
-            Layout.fillHeight: true
+            visible: page.all
+            Layout.margins: 24
+            Layout.topMargin: 20
+            Layout.bottomMargin: 8
             spacing: 14
-            Heading { big: true; title: "Trips"; IconBtn { glyph: "\uE7A7"; tip: "Bring back the trip removed last"; enabled: Api.on; onClicked: Api.call("trip_restore", {}, d => { page.app.toast(d.title + " is back", "ok"); page.load(d.id) }) } }
-            Btn { kind: "primary"; text: "New trip"; glyph: "\uE710"; enabled: Api.on; Layout.fillWidth: true; onClicked: add.start(null) }
+            Heading {
+                big: true; title: "Trips"
+                sub: page.trips.length ? Fmt.many(page.trips.filter(x => x.status !== "past").length, "trip") + " ahead" : ""
+                IconBtn { glyph: "\uE7A7"; tip: "Bring back the trip removed last"; enabled: Api.on; onClicked: Api.call("trip_restore", {}, d => { page.app.toast(d.title + " is back", "ok"); page.load(d.id) }, m => page.app.toast(m, "bad")) }
+                Btn { kind: "primary"; text: "New trip"; glyph: "\uE710"; enabled: Api.on; onClicked: add.start(null) }
+            }
             ListView {
                 id: list
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 10
+                Layout.leftMargin: -10; Layout.rightMargin: -10
                 clip: true
+                spacing: 4
+                bottomMargin: 16
                 boundsBehavior: Flickable.StopAtBounds
                 model: page.trips
-                delegate: Card {
+                delegate: AbstractButton {
                     id: row
                     required property var modelData
+                    readonly property bool past: modelData.status === "past"
                     width: list.width
-                    pad: 16
-                    hoverable: true
-                    opacity: modelData.status === "past" ? 0.65 : 1
-                    tint: page.chosen === modelData.id ? Theme.wash(Theme.accent, 0.15) : "transparent"
-                    onClicked: page.pick(modelData.id)
-                    ColumnLayout {
-                        spacing: 4
-                        RowLayout {
-                            Txt { text: row.modelData.title; font.pixelSize: 16; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; maximumLineCount: 2 }
-                            Icon { visible: row.modelData.focus && page.trips.length > 1; glyph: "\uE735"; size: 13; color: Theme.gold }
-                            Ring { visible: !!row.modelData.ready && row.modelData.ready[1] > 0 && row.modelData.status !== "past"; done: visible ? row.modelData.ready[0] : 0; all: visible ? row.modelData.ready[1] : 0; size: 32; words: false }
+                    implicitHeight: 74
+                    text: modelData.title + ", " + modelData.dates + (modelData.countdown ? ", " + modelData.countdown : "")
+                    focusPolicy: Qt.TabFocus
+                    hoverEnabled: true
+                    onClicked: page.enter(modelData.id)
+                    onActiveFocusChanged: if (activeFocus) list.positionViewAtIndex(index, ListView.Contain)
+                    required property int index
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    background: Rectangle { radius: 14; color: row.hovered ? Theme.wash(Theme.accent, 0.12) : "transparent"; border.width: row.visualFocus ? 2 : 0; border.color: Theme.accent }
+                    contentItem: RowLayout {
+                        spacing: 14
+                        // The number people look for: how many days until it starts.
+                        ColumnLayout {
+                            Layout.leftMargin: 10
+                            Layout.preferredWidth: 46; Layout.maximumWidth: 46
+                            spacing: 0
+                            Txt { Layout.alignment: Qt.AlignHCenter; text: row.modelData.status === "active" ? "Now" : row.past ? "\u2713" : row.modelData.days_until === null ? "–" : row.modelData.days_until; font.family: Theme.display; font.pixelSize: row.modelData.status === "active" ? 17 : 24; font.weight: Font.Bold; color: row.past ? Theme.muted : Theme.accent }
+                            Txt { Layout.alignment: Qt.AlignHCenter; visible: !row.past && row.modelData.status !== "active" && row.modelData.days_until !== null; text: row.modelData.days_until === 1 ? "day" : "days"; soft: true; font.pixelSize: 11 }
                         }
-                        Txt { text: row.modelData.dates; soft: true; font.pixelSize: 12; Layout.fillWidth: true }
-                        RowLayout {
-                            Layout.topMargin: 4
-                            spacing: 8
-                            Txt { visible: row.modelData.countdown !== "" && row.modelData.status !== "undated"; text: row.modelData.countdown; color: Theme.accent; font.pixelSize: 12; font.weight: Font.DemiBold }
-                            Txt { text: row.modelData.planned ? "Planned" : "No plan yet"; color: row.modelData.planned ? Theme.good : Theme.muted; font.pixelSize: 12 }
+                        ColumnLayout {
+                            spacing: 2
+                            Txt { text: row.modelData.title; font.pixelSize: 16; font.weight: Font.DemiBold; color: row.past ? Theme.text2 : Theme.text; Layout.fillWidth: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                            Txt { text: row.modelData.dates + (row.past ? "" : row.modelData.planned ? "  ·  planned" : "  ·  no plan yet"); soft: true; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
                         }
+                        Icon { visible: row.modelData.focus && page.trips.length > 1; glyph: "\uE735"; size: 14; color: Theme.gold }
+                        Ring { Layout.rightMargin: 10; visible: !!row.modelData.ready && row.modelData.ready[1] > 0 && !row.past; done: visible ? row.modelData.ready[0] : 0; all: visible ? row.modelData.ready[1] : 0; size: 34; words: false }
                     }
                 }
+                Empty { visible: page.loaded && page.trips.length === 0; anchors.centerIn: parent; width: list.width - 40; glyph: "\uE709"; title: "Where to next?"; text: "Save a trip with or without dates. NineS counts down to it, watches the forecast and writes a day-by-day plan with real places."; Btn { kind: "primary"; text: "Plan a trip"; glyph: "\uE710"; enabled: Api.on; onClicked: add.start(null) } }
             }
         }
-        // --- nothing yet ---
-        Item {
-            visible: !page.t
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Empty { visible: page.loaded && page.trips.length === 0; anchors.centerIn: parent; width: Math.min(460, parent.width); glyph: "\uE709"; title: "Where to next?"; text: "Save a trip with or without dates. NineS counts down to it, watches the forecast and writes a day-by-day plan with real places."; Btn { kind: "primary"; text: "Plan a trip"; glyph: "\uE710"; enabled: Api.on; onClicked: add.start(null) } }
-        }
+
         // --- one trip ---
+        ColumnLayout {
+            visible: !page.all
+            Layout.margins: 24
+            Layout.topMargin: 14
+            Layout.bottomMargin: 12
+            spacing: 4
+            RowLayout {
+                Layout.leftMargin: -10; Layout.rightMargin: -8
+                spacing: 4
+                Btn { small: true; kind: "ghost"; text: "All trips"; glyph: "\uE72B"; onClicked: page.listing = true }
+                Item { Layout.fillWidth: true }
+                IconBtn { glyph: page.t && page.t.focus ? "\uE735" : "\uE734"; ink: page.t && page.t.focus ? Theme.gold : Theme.text2; tip: page.t && page.t.focus ? "This is your main trip" : "Make it my main trip"; enabled: Api.on; onClicked: if (!page.t.focus) Api.call("trip_use", { id: page.chosen }, () => page.load()) }
+                IconBtn { glyph: "\uE70F"; tip: "Edit the trip"; enabled: Api.on; onClicked: add.start(page.t) }
+                IconBtn { glyph: "\uE74D"; tip: "Remove the trip"; enabled: Api.on; onClicked: Api.call("trip_remove", { id: page.chosen }, d => { page.app.toast(d.title + " removed. The arrow beside New trip brings it back.", "ok"); page.chosen = ""; page.listing = true; page.load() }, m => page.app.toast(m, "bad")) }
+            }
+            Txt { text: page.t ? page.t.title : ""; font.family: Theme.display; font.pixelSize: 32; font.weight: Font.Bold; font.letterSpacing: -0.8; Layout.fillWidth: true; elide: Text.ElideRight; maximumLineCount: 1; Accessible.role: Accessible.Heading; Accessible.name: text }
+            RowLayout {
+                spacing: 10
+                Txt { text: page.t ? page.t.dates : ""; color: Theme.text2 }
+                Txt { visible: !!page.t && page.t.status !== "undated"; text: page.t ? page.t.countdown : ""; color: Theme.accent; font.weight: Font.DemiBold }
+            }
+            Segmented { visible: !page.twin; Layout.topMargin: 10; options: [{ key: "days", label: "Days" }, { key: "ready", label: page.t && page.t.ready && page.t.ready[1] ? "Get ready " + page.t.ready[0] + "/" + page.t.ready[1] : "Get ready" }, { key: "about", label: "Good to know" }]; value: page.part; onPicked: k => page.part = k }
+        }
         Scroll {
             id: detail
-            visible: !!page.t
+            visible: !page.all
             Layout.fillWidth: true
             Layout.fillHeight: true
-            contentHeight: body.implicitHeight + 28
+            contentHeight: body.implicitHeight + 40
+            Connections { target: page; function onDayChanged() { detail.contentY = 0 } function onPartChanged() { detail.contentY = 0 } }
             ColumnLayout {
                 id: body
-                width: parent.width - 8
-                spacing: 18
-                Item {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 252
-                    Rectangle { anchors.fill: parent; radius: 22; color: Theme.inset; border.color: Theme.line }
-                    TileMap { id: tm; anchors { fill: parent; margins: 1 } radius: 21; controls: false; creditRight: 12; creditTop: true; onWidthChanged: page.frame() }
-                    Rectangle { anchors { fill: parent; margins: 1 } radius: 21; gradient: Gradient { GradientStop { position: 0.15; color: "transparent" } GradientStop { position: 1; color: Theme.wash(Theme.card, 0.97) } } }
-                    ColumnLayout {
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24; bottomMargin: 20 }
-                        spacing: 4
-                        Txt { text: page.t ? page.t.title : ""; font.family: Theme.display; font.pixelSize: 36; font.weight: Font.Bold; font.letterSpacing: -0.9; Layout.fillWidth: true; elide: Text.ElideRight; maximumLineCount: 1 }
-                        RowLayout {
-                            spacing: 10
-                            Txt { text: page.t ? page.t.dates : ""; color: Theme.text2 }
-                            Txt { visible: !!page.t && page.t.status !== "undated"; text: page.t ? page.t.countdown : ""; color: Theme.accent; font.weight: Font.DemiBold }
-                            Item { Layout.fillWidth: true }
-                            Btn { small: true; visible: !!page.t && !page.t.focus; text: "Make it my main trip"; glyph: "\uE734"; onClicked: Api.call("trip_use", { id: page.chosen }, () => page.load()) }
-                            Btn { small: true; text: "Edit"; glyph: "\uE70F"; enabled: Api.on; onClicked: add.start(page.t) }
-                            Btn { small: true; kind: "danger"; text: "Remove"; glyph: "\uE74D"; enabled: Api.on; onClicked: Api.call("trip_remove", { id: page.chosen }, d => { page.app.toast(d.title + " removed. The arrow above brings it back.", "ok"); page.chosen = ""; page.load() }) }
-                        }
-                    }
-                }
-                Card {
-                    visible: !!page.t && !!page.t.forecast
-                    Layout.fillWidth: true
-                    Heading { icon: "\uE753"; title: "Forecast" }
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 22
-                        Repeater { model: page.t && page.t.forecast ? page.t.forecast : []; Row { required property var modelData; spacing: 8; Weather { size: 32; condition: modelData.condition } Column { Txt { text: Fmt.weekday(modelData.date, 1); font.pixelSize: 12; soft: true } Txt { text: modelData.high_f + "° / " + modelData.low_f + "°"; font.pixelSize: 13; font.weight: Font.DemiBold } } } }
-                    }
-                }
-                Expect { usual: page.usual; Layout.fillWidth: true }
-                GetReady {
-                    visible: !!page.t && page.t.status !== "past"
-                    Layout.fillWidth: true
-                    trip: page.t
-                    onChanged: ready => { page.trips = page.trips.map(x => x.id === page.chosen ? Object.assign({}, x, { ready: ready }) : x); page.app.refresh() }
-                    onWrong: message => page.app.toast(message, "bad")
-                }
-                Card {
-                    Layout.fillWidth: true
-                    Heading {
-                        icon: "\uE787"; title: "Day by day"
-                        sub: page.stale ? "Written before your last change. Write it again to match." : ""
-                        Btn { small: true; visible: !!page.t && page.t.can_undo && !page.planning; text: "Earlier plan"; glyph: "\uE7A7"; onClicked: Api.call("trip_undo", { id: page.chosen }, () => { page.pick(page.chosen); page.app.toast("Switched to the plan before this one", "ok") }) }
-                        IconBtn { visible: !!page.t && page.t.planned; glyph: "\uE8F2"; tip: "Keep a copy in its own Discord thread"; enabled: Api.on && !page.keeping; onClicked: { page.keeping = true; Api.call("trip_thread", { id: page.chosen }, d => { page.keeping = false; page.app.toast("Saved in Discord as " + d.title, "ok") }, m => { page.keeping = false; page.app.toast(m, "bad") }) } }
-                        IconBtn { visible: !!page.t && page.t.planned; glyph: "\uE8C8"; tip: "Copy the plan"; onClicked: Shell.copy(Shell.plain(page.t.itinerary), "Plan copied") }
-                        Btn { small: true; kind: page.t && page.t.planned ? "quiet" : "primary"; text: page.t && page.t.planned ? "Write it again" : "Write the plan"; busy: page.planning; enabled: Api.on && !busy; onClicked: page.plan("") }
-                    }
-                    Thinking { visible: page.planning && page.planningId === page.chosen; job: "trip_plan"; what: "Searching places and events there, then writing the days. About a minute"; lines: 5; Layout.fillWidth: true }
-                    Txt { visible: !!page.t && !page.t.planned && !page.planning; text: "No plan yet. NineS looks up real places and events there and fits them to your dates and interests."; soft: true; Layout.fillWidth: true }
-                    ColumnLayout {
-                        visible: !!page.t && page.t.planned && !(page.planning && page.planningId === page.chosen)
-                        Layout.fillWidth: true
-                        spacing: 14
-                        Flow {
-                            visible: !!page.t && page.t.days.length > 1
-                            Layout.fillWidth: true
-                            spacing: 8
-                            Chip { text: "Whole plan"; on: page.day === 0; onClicked: page.day = 0 }
-                            Repeater { model: page.t ? page.t.days : []; Chip { required property var modelData; required property int index; text: modelData.label; on: page.day === index + 1; onClicked: page.day = index + 1 } }
-                        }
-                        PlanDay { visible: !!page.oneDay; Layout.fillWidth: true; Layout.maximumWidth: 860; Layout.topMargin: 6; d: page.oneDay && page.oneDay.parts ? page.oneDay : ({ parts: [], places: [], title: "" }); onPlacePicked: p => page.showPlace(p) }
-                        Rich { visible: !page.oneDay; Layout.fillWidth: true; Layout.maximumWidth: 860; source: page.t && !page.oneDay ? page.t.itinerary : "" }
-                        RowLayout {
-                            visible: !!page.oneDay
-                            spacing: 10
-                            Btn { small: true; text: "Day before"; glyph: "\uE76B"; enabled: page.day > 1; onClicked: page.day-- }
-                            Btn { small: true; text: "Next day"; glyph: "\uE76C"; enabled: !!page.t && page.day < page.t.days.length; onClicked: page.day++ }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            Field { id: change; Layout.fillWidth: true; glyph: "\uE70F"; placeholderText: "Change something: swap Thursday for something indoors"; onAccepted: if (text.trim()) page.plan(text) }
-                            Btn { text: "Change it"; busy: page.planning; enabled: Api.on && !busy && change.text.trim() !== ""; onClicked: page.plan(change.text) }
-                        }
-                    }
-                }
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: detail.width > 700 ? 2 : 1
-                    columnSpacing: 16; rowSpacing: 18
-                    Card {
-                        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
-                        Heading { icon: "\uE70B"; title: "Notes for the plan"; sub: "NineS works these into the days it writes." }
-                        Repeater {
-                            model: page.t ? page.t.notes : []
-                            RowLayout {
-                                required property string modelData
-                                spacing: 10
-                                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 7; width: 6; height: 6; radius: 3; color: Theme.accent }
-                                Txt { text: modelData; Layout.fillWidth: true }
-                                IconBtn { size: 26; glyph: "\uE73E"; tip: "Done, take it off"; enabled: Api.on; onClicked: Api.call("trip_note_remove", { id: page.chosen, text: modelData }, () => page.load()) }
-                            }
-                        }
-                        RowLayout {
-                            spacing: 8
-                            Field { id: note; Layout.fillWidth: true; placeholderText: "One slow morning, a day by the sea…"; onAccepted: if (text.trim()) Api.call("trip_note", { id: page.chosen, text: text }, () => { clear(); page.load() }) }
-                            IconBtn { size: 40; glyph: "\uE710"; tip: "Add the note"; enabled: Api.on && note.text.trim() !== ""; onClicked: note.accepted() }
-                        }
-                        Item { Layout.fillHeight: true }
-                    }
-                    Card {
-                        id: facts
-                        readonly property var m: page.t ? page.t.money : null
-                        visible: !!m && !!m.currency_code
-                        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
-                        Heading { icon: "\uE8C7"; title: "Before you go" }
-                        Repeater {
-                            model: facts.m ? [["Money", facts.m.currency_code + (facts.m.usd_to_local_rate && facts.m.currency_code !== "USD" ? ", $1 = " + Fmt.money(facts.m.usd_to_local_rate) : "")], ["Paying", facts.m.payment_norm], ["Tipping", facts.m.tipping_norm], ["Plugs", facts.m.plug_types], ["Emergency", facts.m.emergency_number]] : []
-                            RowLayout { required property var modelData; spacing: 12; Txt { text: modelData[0]; color: Theme.accent; font.pixelSize: 13; font.weight: Font.DemiBold; Layout.preferredWidth: 78; Layout.alignment: Qt.AlignTop } Txt { text: modelData[1] || "–"; font.pixelSize: 13; color: Theme.text2; Layout.fillWidth: true } }
-                        }
-                        Item { Layout.fillHeight: true }
-                        Btn { small: true; text: "Visas, packing and customs"; glyph: "\uE8FD"; onClicked: page.app.open("toolkit", { tool: "prep", place: page.t.title, date: page.t.start }) }
-                    }
-                }
+                x: 24; y: 8; width: parent.width - 48
+                spacing: 16
+                Days { visible: page.twin || page.part === "days"; Layout.fillWidth: true }
+                Loader { active: !page.twin && !!page.t; visible: page.part === "ready"; Layout.fillWidth: true; sourceComponent: preparing }
+                Loader { active: !page.twin && !!page.t; visible: page.part === "about"; Layout.fillWidth: true; sourceComponent: knowing }
             }
         }
     }
+    Card {
+        id: second
+        visible: page.twin && !page.all
+        glass: true; deep: true; backdrop: tm
+        y: 14; x: page.width - width - 14
+        width: Math.min(520, Math.max(420, page.width * 0.27))
+        height: page.height - 28
+        radius: 24; pad: 0
+        Scroll {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentHeight: aside.implicitHeight + 44
+            ColumnLayout {
+                id: aside
+                x: 24; y: 22; width: parent.width - 48
+                spacing: 22
+                Loader { active: second.visible; Layout.fillWidth: true; sourceComponent: preparing }
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+                Loader { active: second.visible; Layout.fillWidth: true; sourceComponent: knowing }
+            }
+        }
+    }
+
+    // --- the plan ---
+    component Days: ColumnLayout {
+        spacing: 14
+        Txt { visible: page.stale; text: "Written before your last change. Write it again to match."; color: Theme.warn; font.pixelSize: 13; Layout.fillWidth: true }
+        Thinking { visible: page.planning && page.planningId === page.chosen; job: "trip_plan"; what: "Searching places and events there, then writing the days. About a minute"; lines: 5; Layout.fillWidth: true }
+        ColumnLayout {
+            visible: !!page.t && !page.t.planned && !page.planning
+            spacing: 12
+            Txt { text: "No plan yet. NineS looks up real places and events there and fits them to your dates and interests."; soft: true; Layout.fillWidth: true }
+            Btn { kind: "primary"; text: "Write the plan"; glyph: "\uE787"; enabled: Api.on && !page.planning; onClicked: page.plan("") }
+        }
+        ColumnLayout {
+            visible: !!page.t && page.t.planned && !(page.planning && page.planningId === page.chosen)
+            Layout.fillWidth: true
+            spacing: 16
+            Flow {
+                visible: !!page.t && page.t.days.length > 1
+                Layout.fillWidth: true
+                spacing: 7
+                Chip { text: "All"; on: page.day === 0; onClicked: page.day = 0 }
+                Repeater { model: page.t ? page.t.days : []; Chip { required property var modelData; required property int index; text: modelData.label; on: page.day === index + 1; onClicked: page.day = index + 1 } }
+            }
+            PlanDay { visible: !!page.oneDay; Layout.fillWidth: true; d: page.oneDay && page.oneDay.parts ? page.oneDay : ({ parts: [], places: [], title: "" }); onPlacePicked: p => page.showPlace(p) }
+            RowLayout {
+                readonly property var stops: page.oneDay && page.oneDay.places ? page.oneDay.places : []
+                visible: stops.length > 1
+                spacing: 12
+                Btn { small: true; text: "Open the day's route"; glyph: "\uE816"; onClicked: Shell.openLink(Fmt.route(parent.stops)) }
+                Txt { text: { let m = 0; for (let i = 1; i < parent.stops.length; i++) m += Fmt.apart(parent.stops[i - 1], parent.stops[i]); return m.toFixed(m < 10 ? 1 : 0) + " miles from stop to stop, as the crow flies" } soft: true; font.pixelSize: 12; Layout.fillWidth: true }
+            }
+            // All days at a glance; a plan that has no days to tell apart is shown as it was written.
+            Rich { visible: source !== ""; Layout.fillWidth: true; source: !page.t || page.oneDay ? "" : page.t.days.length ? page.t.before || "" : page.t.itinerary }
+            Repeater {
+                model: page.t && !page.oneDay ? page.t.days : []
+                AbstractButton {
+                    id: glance
+                    required property var modelData
+                    required property int index
+                    readonly property string stops: (modelData.places || []).map(p => p.name).join(", ")
+                    Layout.fillWidth: true
+                    Layout.leftMargin: -10; Layout.rightMargin: -10; Layout.topMargin: index ? -8 : 0
+                    implicitHeight: said.implicitHeight + 22
+                    text: modelData.label + ", " + modelData.title + ": " + stops
+                    focusPolicy: Qt.TabFocus
+                    hoverEnabled: true
+                    onClicked: page.day = index + 1
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    background: Rectangle { radius: 14; color: glance.hovered ? Theme.wash(Theme.accent, 0.12) : "transparent"; border.width: glance.visualFocus ? 2 : 0; border.color: Theme.accent }
+                    contentItem: Item {
+                        Rectangle { x: 10; y: 2; width: 26; height: 26; radius: 13; color: Theme.accent2; Txt { anchors.centerIn: parent; text: glance.index + 1; color: "white"; font.pixelSize: 13; font.weight: Font.Bold } }
+                        ColumnLayout {
+                            id: said
+                            x: 50; width: parent.width - 60
+                            spacing: 2
+                            Txt { text: glance.modelData.title || glance.modelData.label; font.pixelSize: 16; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                            Txt { visible: glance.modelData.title !== ""; text: glance.modelData.label; color: Theme.accent; font.pixelSize: 12; font.weight: Font.DemiBold }
+                            Txt { text: glance.stops || Shell.plain((glance.modelData.parts || []).map(p => p.text).join(" ")); color: Theme.text2; font.pixelSize: 13; Layout.fillWidth: true; maximumLineCount: 3; elide: Text.ElideRight }
+                        }
+                    }
+                }
+            }
+            Rich { visible: source !== ""; Layout.fillWidth: true; source: page.t && !page.oneDay && page.t.days.length ? page.t.after || "" : "" }
+            RowLayout {
+                spacing: 8
+                Field { id: change; Layout.fillWidth: true; glyph: "\uE70F"; placeholderText: "Change it: swap Thursday for something indoors"; onAccepted: if (text.trim()) page.plan(text); Connections { target: page; function onPlanningChanged() { if (!page.planning) change.clear() } } }
+                Btn { text: "Change"; busy: page.planning; enabled: Api.on && !busy && change.text.trim() !== ""; onClicked: page.plan(change.text) }
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+                Btn { small: true; text: "Write it again"; glyph: "\uE72C"; busy: page.planning; enabled: Api.on && !busy; onClicked: page.plan("") }
+                Btn { small: true; visible: !!page.t && page.t.can_undo && !page.planning; text: "Earlier plan"; glyph: "\uE7A7"; onClicked: Api.call("trip_undo", { id: page.chosen }, () => { page.pick(page.chosen); page.app.toast("Switched to the plan before this one", "ok") }) }
+                Btn { small: true; text: "Copy"; glyph: "\uE8C8"; onClicked: Shell.copy(Shell.plain(page.t.itinerary), "Plan copied") }
+                Btn { small: true; text: "To Discord"; glyph: "\uE8F2"; busy: page.keeping; enabled: Api.on && !busy; onClicked: { page.keeping = true; Api.call("trip_thread", { id: page.chosen }, d => { page.keeping = false; page.app.toast("Saved in Discord as " + d.title, "ok") }, m => { page.keeping = false; page.app.toast(m, "bad") }) } }
+            }
+        }
+        Heading { Layout.topMargin: 8; title: "Notes for the plan"; sub: "NineS works these into the days it writes." }
+        Repeater {
+            model: page.t ? page.t.notes : []
+            RowLayout {
+                required property string modelData
+                spacing: 10
+                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 7; width: 6; height: 6; radius: 3; color: Theme.accent }
+                Txt { text: modelData; Layout.fillWidth: true }
+                IconBtn { size: 26; glyph: "\uE73E"; tip: "Done, take it off"; enabled: Api.on; onClicked: Api.call("trip_note_remove", { id: page.chosen, text: modelData }, () => page.load()) }
+            }
+        }
+        RowLayout {
+            spacing: 8
+            Field { id: note; Layout.fillWidth: true; placeholderText: "One slow morning, a day by the sea…"; onAccepted: if (text.trim()) Api.call("trip_note", { id: page.chosen, text: text }, () => { clear(); page.load() }) }
+            IconBtn { size: 40; glyph: "\uE710"; tip: "Add the note"; enabled: Api.on && note.text.trim() !== ""; onClicked: note.accepted() }
+        }
+    }
+    Component {
+        id: preparing
+        ColumnLayout {
+            GetReady {
+                flat: true; pad: 0
+                visible: !!page.t && page.t.status !== "past"
+                Layout.fillWidth: true
+                trip: page.t
+                onChanged: ready => { page.t = Object.assign({}, page.t, { ready: ready, todo: items }); page.trips = page.trips.map(x => x.id === page.chosen ? Object.assign({}, x, { ready: ready }) : x); page.app.refresh() }
+                onWrong: message => page.app.toast(message, "bad")
+            }
+            Txt { visible: !!page.t && page.t.status === "past"; text: "This trip is over. Nothing left to prepare."; soft: true; Layout.fillWidth: true }
+        }
+    }
+    Component {
+        id: knowing
+        ColumnLayout {
+            spacing: 22
+            ColumnLayout {
+                visible: !!page.t && !!page.t.forecast
+                spacing: 12
+                Heading { icon: "\uE753"; title: "Forecast" }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 18
+                    Repeater { model: page.t && page.t.forecast ? page.t.forecast : []; Row { required property var modelData; spacing: 8; Weather { size: 32; condition: modelData.condition } Column { Txt { text: Fmt.weekday(modelData.date, 1); font.pixelSize: 12; soft: true } Txt { text: modelData.high_f + "° / " + modelData.low_f + "°"; font.pixelSize: 13; font.weight: Font.DemiBold } } } }
+                }
+            }
+            Expect { flat: true; pad: 0; usual: page.usual; Layout.fillWidth: true }
+            ColumnLayout {
+                id: facts
+                readonly property var m: page.t ? page.t.money : null
+                visible: !!m && !!m.currency_code
+                spacing: 10
+                Heading { icon: "\uE8C7"; title: "Before you go" }
+                Repeater {
+                    model: facts.m ? [["Money", facts.m.currency_code + (facts.m.usd_to_local_rate && facts.m.currency_code !== "USD" ? ", $1 = " + Fmt.money(facts.m.usd_to_local_rate) : "")], ["Paying", facts.m.payment_norm], ["Tipping", facts.m.tipping_norm], ["Plugs", facts.m.plug_types], ["Emergency", facts.m.emergency_number]] : []
+                    RowLayout { required property var modelData; spacing: 12; Txt { text: modelData[0]; color: Theme.accent; font.pixelSize: 13; font.weight: Font.DemiBold; Layout.preferredWidth: 78; Layout.alignment: Qt.AlignTop } Txt { text: modelData[1] || "–"; font.pixelSize: 13; color: Theme.text2; Layout.fillWidth: true } }
+                }
+                Btn { Layout.topMargin: 6; small: true; text: "Visas, packing and customs"; glyph: "\uE8FD"; onClicked: page.app.open("toolkit", { tool: "prep", place: page.t.title, date: page.t.start }) }
+            }
+        }
+    }
+    Shortcut { sequence: "Escape"; enabled: page.app.page === "trips" && !page.all && Theme.sheets === 0; onActivated: page.listing = true }
 
     Sheet {
         id: add
@@ -259,7 +375,7 @@ Item {
             busy = true
             const p = { destination: dest.text, start: first, end: last, interests: likes.text }
             if (old) p.id = old.id; else p.note = extra.text
-            Api.call(old ? "trip_edit" : "trip_add", p, d => { busy = false; close(); page.load(d.id); if (d.stale_plan) page.stale = true; page.app.toast("Saved", "ok"); page.app.refresh() }, m => { busy = false; page.app.toast(m, "bad") })
+            Api.call(old ? "trip_edit" : "trip_add", p, d => { busy = false; close(); page.listing = false; page.load(d.id); if (d.stale_plan) page.stale = true; page.app.toast("Saved", "ok"); page.app.refresh() }, m => { busy = false; page.app.toast(m, "bad") })
         }
         Txt { text: "Where"; soft: true; font.pixelSize: 13 }
         Field { id: dest; Layout.fillWidth: true; glyph: "\uE707"; placeholderText: "City and country"; onAccepted: add.save() }

@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import NineS
 
 // One day of a trip plan as a timeline: the time of day on a rail, what to do beside it, and the day's numbered
-// places, which are the numbers on the map above.
+// places, which are the numbers on the map beside it.
 ColumnLayout {
     id: day
     property var d: ({ parts: [], places: [], title: "" })

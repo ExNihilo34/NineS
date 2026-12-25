@@ -27,15 +27,15 @@ Nothing was retired. Older names ("nearby", "map") still open the right place fr
 - `desktop/qml/pages/`: `Here.qml` (map, box, panel), `Glance.qml`, `Finds.qml`, `Trail.qml`, `Talk.qml`, `Nines.qml`, `intent.js` (find or ask? and "ramen in Kyoto") replace `Today`, `Nearby`, `MapPage` and `Ask`.
 - `desktop/mapview.py`: the map knows which part a panel covers and centers on the free part.
 - `desktop/qml/Main.qml`: five pages with names under the icons.
-- `Fmt.qml`: "Today" and "Yesterday" go by the calendar of the place, not of this PC (a stop at 12:07 AM in Lisbon stood under the wrong day).
+- `Fmt.qml`: "Today" and "Yesterday" go by the calendar of the place, not of this PC (just after midnight in Lisbon, the evening before still stood under "Today").
 - `windows/ops_status.ps1`: one slow answer from the phone server is no longer reported as an outage; it asks three times.
 
 ## Checked
 - The whole task by mouse and keyboard, playback, dark and light, 960 x 640, 1340 x 880, 3440 x 1440, and 960 x 640 at 150 percent scaling; Tab key through every page: 0 things to fix.
-- 867 passed.
+- 866 passed.
 
 ## Iteration log entry
 - Goal: one place for where am I, what is around me, and what do you think of it.
 - Look upgrade: a full-window map with a glass panel; labeled navigation; answers as plain text.
 - Ease-of-use upgrade: one box for finding and asking; Esc always goes one step back.
-- Tests: 867 passed.
+- Tests: 866 passed.

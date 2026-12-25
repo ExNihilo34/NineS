@@ -13,6 +13,7 @@ Item {
     property bool glass: false
     property bool deep: false                            // glass to read long text on: less of what is behind comes through
     property real gap: 12
+    property bool flat: false                            // no surface of its own: for use inside another panel
     property Item backdrop: null
     readonly property bool frosted: glass && !!backdrop
     property color tint: "transparent"
@@ -27,7 +28,7 @@ Item {
         anchors.topMargin: 6; anchors.bottomMargin: -5; anchors.leftMargin: 5; anchors.rightMargin: 5
         radius: card.radius
         color: Theme.dark ? "#40000000" : "#0f1b3a6b"
-        visible: !card.glass
+        visible: !card.glass && !card.flat
     }
     Loader {
         active: card.frosted && card.visible
@@ -47,6 +48,7 @@ Item {
     }
     Rectangle {
         id: face
+        visible: !card.flat
         anchors.fill: parent
         radius: card.radius
         border.width: 1
@@ -59,7 +61,7 @@ Item {
         Rectangle { anchors.fill: parent; radius: parent.radius; color: card.tint }
     }
     Rectangle {
-        height: 1; y: 1
+        height: 1; y: 1; visible: !card.flat
         anchors { left: parent.left; right: parent.right; leftMargin: card.radius; rightMargin: card.radius }
         gradient: Gradient {
             orientation: Gradient.Horizontal
