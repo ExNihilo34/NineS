@@ -1165,13 +1165,17 @@ class TravelCompanionAgent:
             use_web_search=True, remember=False,
         )
 
-    async def make_hotel_card(self, user_id: int, hotel_query: str) -> dict[str, Any] | None:
-        """Find and save the hotel (home base) and lay out the card for the driver from the map's own data."""
+    async def make_hotel_card(self, user_id: int, hotel_query: str, name: str = "",
+                              near: tuple[float, float] | None = None, km: float = 80.0) -> dict[str, Any] | None:
+        """Find and save the hotel (home base) and lay out the card for the driver from the map's own data. `name` is what
+        the booking calls it; `near` and `km` say where its trip is: a hotel of the same name somewhere else is no answer."""
         detail = await self.location_service.geocode_detail(hotel_query)
         geo = detail.place if detail else await self.location_service.geocode(hotel_query)
         if not geo or (detail and detail.scope in ("city", "region", "country", "neighborhood")):
             return None                                    # "Lisbon" is not an address a driver can take you to
-        name = (detail.name if detail else "") or hotel_query.split(",")[0].strip()
+        if near and haversine_meters(near[0], near[1], geo.latitude, geo.longitude) > km * 1000:
+            return None
+        name = name or (detail.name if detail else "") or hotel_query.split(",")[0].strip()
         address = without_name(geo.formatted_address, name)
         await self.storage.set_hotel_base(user_id=user_id, hotel_name=name, hotel_address=address,
                                           hotel_lat=geo.latitude, hotel_lon=geo.longitude)

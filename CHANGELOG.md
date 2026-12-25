@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.10.0
+The tools offer what your trips already say. The taxi card leads to the address in the booking.
+- Full notes: `docs/CHANGES_5.10.0.md`.
+
 ## 5.9.0
 Today's plan, costs and the search over everything work on Discord.
 - Full notes: `docs/CHANGES_5.9.0.md`.

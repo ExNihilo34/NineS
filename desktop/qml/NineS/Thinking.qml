@@ -14,9 +14,10 @@ ColumnLayout {
     onVisibleChanged: seconds = 0
     Timer { interval: 1000; repeat: true; running: t.visible; onTriggered: t.seconds++ }
     RowLayout {
+        Layout.fillWidth: true
         spacing: 10
-        Spinner { size: 18 }
-        Txt { text: (t.draft ? "Writing" : t.what) + (t.seconds > 3 ? "  ·  " + t.seconds + " s" : ""); soft: true; font.pixelSize: 13 }
+        Spinner { size: 18; Layout.alignment: Qt.AlignTop }
+        Txt { text: (t.draft ? "Writing" : t.what) + (t.seconds > 3 ? "  ·  " + t.seconds + " s" : ""); soft: true; font.pixelSize: 13; Layout.fillWidth: true }
     }
     Rich { visible: t.draft !== ""; source: t.draft; Layout.fillWidth: true }
     Repeater {

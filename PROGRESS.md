@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 5.9.0 (run 36). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 5.10.0 (run 37). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -65,6 +65,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 34 | 5.7.0 | Near me on the phone: places around, and the kept places without a signal | 1050 passed |
 | 35 | 5.8.0 | The NineS page as a list that shows how things stand, settings in Ctrl+K | 1053 passed |
 | 36 | 5.9.0 | Today's plan, costs and the search on Discord; money by its name | 1083 passed |
+| 37 | 5.10.0 | The tools offer your bookings and trips; a taxi card in one click | 1088 passed |
 
 ## Open problems
 - Phone photos (digests since 2.11.0, the Photos page since 3.6.0) stay empty until the owner allows it on the Mac: System

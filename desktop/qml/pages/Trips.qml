@@ -130,7 +130,8 @@ Item {
             spacing: 14
             Heading {
                 big: true; title: "Trips"
-                sub: page.trips.length ? Fmt.many(page.trips.filter(x => x.status !== "past").length, "trip") + " ahead" : ""
+                sub: { const now = page.trips.filter(x => x.status === "now").length, next = page.trips.filter(x => !["now", "past"].includes(x.status)).length
+                       return [now ? now === 1 ? "One going on now" : now + " going on now" : "", next ? Fmt.many(next, "trip") + " ahead" : ""].filter(x => x).join(", ") }
                 IconBtn { glyph: "\uE7A7"; tip: "Bring back the trip removed last"; enabled: Api.on; onClicked: Api.call("trip_restore", {}, d => { page.app.toast(d.title + " is back", "ok"); page.load(d.id) }, m => page.app.toast(m, "bad")) }
                 Btn { kind: "primary"; text: "New trip"; glyph: "\uE710"; enabled: Api.on; onClicked: add.start(null) }
             }
@@ -165,8 +166,8 @@ Item {
                             Layout.leftMargin: 10
                             Layout.preferredWidth: 46; Layout.maximumWidth: 46
                             spacing: 0
-                            Txt { Layout.alignment: Qt.AlignHCenter; text: row.modelData.status === "active" ? "Now" : row.past ? "\u2713" : row.modelData.days_until === null ? "–" : row.modelData.days_until; font.family: Theme.display; font.pixelSize: row.modelData.status === "active" ? 17 : 24; font.weight: Font.Bold; color: row.past ? Theme.muted : Theme.accent }
-                            Txt { Layout.alignment: Qt.AlignHCenter; visible: !row.past && row.modelData.status !== "active" && row.modelData.days_until !== null; text: row.modelData.days_until === 1 ? "day" : "days"; soft: true; font.pixelSize: 11 }
+                            Txt { Layout.alignment: Qt.AlignHCenter; text: row.modelData.status === "now" ? "Now" : row.past ? "\u2713" : row.modelData.days_until === null ? "–" : row.modelData.days_until; font.family: Theme.display; font.pixelSize: row.modelData.status === "now" ? 17 : 24; font.weight: Font.Bold; color: row.past ? Theme.muted : Theme.accent }
+                            Txt { Layout.alignment: Qt.AlignHCenter; visible: !row.past && row.modelData.status !== "now" && row.modelData.days_until !== null; text: row.modelData.days_until === 1 ? "day" : "days"; soft: true; font.pixelSize: 11 }
                         }
                         ColumnLayout {
                             spacing: 2

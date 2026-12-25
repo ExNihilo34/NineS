@@ -26,7 +26,12 @@ Item {
     property var results: ({})
     property var waiting: ({})
     function receive(q) { if (typeof q === "string") tool = q; else { tool = q.tool; if (q.tool === "prep") { prepWhere.text = q.place; prepDay.value = q.date || "" } } shown() }
-    function shown() { if (tool === "emergency" && !results.emergency && Api.on) run("emergency", "emergency", {}, () => draw()); if (tool === "money" && !results.money) convert(); loadBook() }
+    // What your trips already say: the stays you booked, where you are going, and the towns you may ask about.
+    property var trips: []
+    readonly property var ahead: trips.filter(t => t.status !== "past")
+    readonly property var stays: [].concat(...ahead.map(t => t.bookings.filter(b => b.kind === "stay").map(b => ({ trip: t.id, city: t.city || t.title, booking: b.id, title: b.title, day: b.date }))))
+    function loadTrips() { Api.call("trips", {}, d => trips = d.trips, () => {}) }
+    function shown() { if (["hotel", "prep", "report"].includes(tool)) loadTrips(); if (tool === "emergency" && !results.emergency && Api.on) run("emergency", "emergency", {}, () => draw()); if (tool === "money" && !results.money) convert(); loadBook() }
     onToolChanged: { shown(); draw() }
     function run(slot, action, params, then) {
         if (waiting[slot]) return
@@ -105,6 +110,14 @@ Item {
             Rich { source: page.results[answer.slot] && page.results[answer.slot].text || ""; Layout.fillWidth: true }
             IconBtn { glyph: "\uE8C8"; tip: "Copy"; Layout.alignment: Qt.AlignTop; onClicked: Shell.copy(Shell.plain(page.results[answer.slot].text), "Copied") }
         }
+    }
+    component Known: ColumnLayout {                         // what NineS knows already, so nobody types it a second time
+        property string label
+        default property alias chips: row.data
+        Layout.fillWidth: true
+        spacing: 8
+        Txt { text: parent.label; soft: true; font.pixelSize: 13 }
+        Flow { id: row; Layout.fillWidth: true; spacing: 8 }
     }
     component Tool: ColumnLayout {                          // one tool's page: a title and what belongs to it
         property string key
@@ -400,8 +413,12 @@ Item {
                 // hotel
                 Tool {
                     key: "hotel"; title: "Taxi card"; sub: page.hotelNow ? "Your base now: " + page.hotelNow.name : "Saves your hotel as home base and writes its address in the local script."
-                    RowLayout { spacing: 10; Field { id: hotel; Layout.fillWidth: true; glyph: "\uE80F"; placeholderText: "Hotel and city, or its address"; onAccepted: go(); function go() { if (text.trim()) { page.results = Object.assign({}, page.results, { hotelTips: null }); page.run("hotel", "hotel", { place: text }, d => { page.draw(); page.app.refresh(); page.run("hotelTips", "hotel_tips", { name: d.name, address: d.address, city: d.city, country: d.country }) }) } } } Btn { kind: "primary"; text: "Make the card"; busy: !!page.waiting.hotel; enabled: Api.on && !busy && hotel.text.trim() !== ""; onClicked: hotel.go() } }
-                    Btn { visible: !!page.hotelNow && !page.results.hotel && !page.waiting.hotel; text: "Make it for " + (page.hotelNow ? page.hotelNow.name : ""); glyph: "\uE804"; enabled: Api.on; onClicked: { hotel.text = page.hotelNow.name + (page.hotelNow.address ? ", " + page.hotelNow.address : ""); hotel.go() } }
+                    RowLayout { spacing: 10; Field { id: hotel; Layout.fillWidth: true; glyph: "\uE80F"; placeholderText: "Hotel and city, or its address"; onAccepted: go(); function go() { if (text.trim()) make({ place: text }) } function make(what) { { page.results = Object.assign({}, page.results, { hotelTips: null }); page.run("hotel", "hotel", what, d => { page.draw(); page.app.refresh(); page.run("hotelTips", "hotel_tips", { name: d.name, address: d.address, city: d.city, country: d.country }) }) } } } Btn { kind: "primary"; text: "Make the card"; busy: !!page.waiting.hotel; enabled: Api.on && !busy && hotel.text.trim() !== ""; onClicked: hotel.go() } }
+                    Known {
+                        visible: page.stays.length > 0; label: "In your bookings"
+                        Repeater { model: page.stays; Chip { required property var modelData; text: modelData.title + ", " + modelData.city; glyph: "\uE804"; enabled: Api.on && !page.waiting.hotel; on: !!page.results.hotel && page.results.hotel.name === modelData.title; onClicked: hotel.make({ id: modelData.trip, booking: modelData.booking }) } }
+                    }
+                    Btn { visible: !!page.hotelNow && !page.stays.some(s => s.title === page.hotelNow.name) && !page.results.hotel && !page.waiting.hotel; text: "Make it for " + (page.hotelNow ? page.hotelNow.name : ""); glyph: "\uE804"; enabled: Api.on; onClicked: { hotel.text = page.hotelNow.name + (page.hotelNow.address ? ", " + page.hotelNow.address : ""); hotel.go() } }
                     Thinking { visible: !!page.waiting.hotel; what: "Finding the exact address on the map"; Layout.fillWidth: true }
                     ColumnLayout {
                         id: taxi
@@ -412,7 +429,6 @@ Item {
                         Txt { text: taxi.c ? taxi.c.please : ""; font.pixelSize: 21; color: Theme.accent; font.weight: Font.DemiBold; Layout.fillWidth: true }
                         Txt { text: taxi.c ? taxi.c.name : ""; font.family: Theme.display; font.pixelSize: 40; font.weight: Font.Bold; font.letterSpacing: -0.8; Layout.fillWidth: true }
                         Txt { text: taxi.c ? taxi.c.address : ""; font.pixelSize: 24; lineHeight: 1.2; Layout.fillWidth: true }
-                        Txt { visible: !!taxi.c && taxi.c.english !== ""; text: taxi.c ? taxi.c.english : ""; soft: true; Layout.fillWidth: true; Layout.topMargin: 6 }
                         Flow {
                             Layout.fillWidth: true
                             Layout.topMargin: 8
@@ -422,7 +438,8 @@ Item {
                             Btn { small: true; text: "Open in Google Maps"; glyph: "\uE8A7"; onClicked: Shell.openLink(taxi.c.maps) }
                             Txt { visible: !!taxi.c && taxi.c.miles !== undefined; text: taxi.c && taxi.c.miles !== undefined ? Fmt.miles(taxi.c.miles) + " miles from you" : ""; soft: true }
                         }
-                        Txt { text: "The address comes straight from the map. Compare it once with your booking."; soft: true; font.pixelSize: 12; Layout.fillWidth: true }
+                        Txt { visible: !!taxi.c && taxi.c.english !== ""; text: taxi.c ? taxi.c.english : ""; soft: true; Layout.fillWidth: true; Layout.topMargin: 6 }
+                        Txt { text: taxi.c && taxi.c.booked ? "In your booking it says: " + taxi.c.booked + ". The address above comes from the map." : "The address comes straight from the map. Compare it once with your booking."; soft: true; font.pixelSize: 12; Layout.fillWidth: true }
                     }
                     Answer { slot: "hotelTips"; what: "Looking up how to get back at night" }
                 }
@@ -434,13 +451,21 @@ Item {
                     RowLayout { spacing: 10
                         Field { id: prepNotes; Layout.fillWidth: true; glyph: "\uE70B"; placeholderText: "Anything special: 10 days, prescription meds, remote work" }
                         Btn { kind: "primary"; text: "Get me ready"; busy: !!page.waiting.prep; enabled: Api.on && !busy && prepWhere.text.trim() !== ""; onClicked: page.run("prep", "prep", { destination: prepWhere.text, date: prepDay.value, notes: prepNotes.text }) } }
+                    Known {
+                        visible: page.ahead.length > 0; label: "Your trips"
+                        Repeater { model: page.ahead; Chip { required property var modelData; text: modelData.title + (modelData.start ? ", " + Qt.formatDate(new Date(modelData.start + "T12:00:00"), "MMM d") : ""); glyph: "\uE709"; on: prepWhere.text === modelData.title; onClicked: { prepWhere.text = modelData.title; prepDay.value = modelData.start } } }
+                    }
                     Answer { slot: "prep"; what: "Checking the rules and packing for you"; Layout.maximumWidth: 780 }
                 }
 
                 // report
                 Tool {
-                    key: "report"; title: "What is it like there?"; sub: "The full report on a place you are not at: character, weather, spots, what's on."
+                    key: "report"; title: "Report on a place"; sub: "What it is like there: character, weather, spots and what's on."
                     RowLayout { spacing: 10; Field { id: there; Layout.fillWidth: true; glyph: "\uE707"; placeholderText: "Shibuya, Tokyo"; onAccepted: go(); function go() { if (text.trim()) page.run("report", "briefing", { place: text }) } } Btn { kind: "primary"; text: "Write it"; busy: !!page.waiting.report; enabled: Api.on && !busy && there.text.trim() !== ""; onClicked: there.go() } }
+                    Known {
+                        visible: page.ahead.length > 0; label: "Where you are going"
+                        Repeater { model: page.ahead; Chip { required property var modelData; text: modelData.title; glyph: "\uE707"; enabled: Api.on && !page.waiting.report; on: there.text === modelData.title; onClicked: { there.text = modelData.title; there.go() } } }
+                    }
                     Answer { slot: "report"; what: "Reading up on it"; Layout.maximumWidth: 780 }
                 }
 

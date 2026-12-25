@@ -919,7 +919,8 @@ class Desk:
                                            revise=bool(request and t.itinerary), trip_id=t.id)
         now = trips.find_trip(self.uid, t.id)
         changed = bool(now and now.itinerary and now.itinerary != before)
-        return {"id": t.id, "changed": changed, "message": "" if changed else text}
+        same = bool(now and now.itinerary and now.itinerary.strip() in text)           # written, and word for word what it was
+        return {"id": t.id, "changed": changed, "message": "" if changed else "The new plan came out the same. Say what should be different." if same else text}
 
     @action("trip_thread")
     async def trip_thread(self, params: dict) -> dict:
@@ -1285,12 +1286,36 @@ class Desk:
 
     @action("hotel")
     async def hotel(self, params: dict) -> dict:
+        if params.get("booking"):
+            return await self._booked_hotel(params)
         card = await self.agent.make_hotel_card(self.uid, _text(params, "place", 200, "Type the hotel's name and city, "
                                                                 "or its address."))
         if card is None:
             raise DeskError("I couldn't find an exact address for that. Try the hotel's name and city, or the full "
                             "street address.")
         return card
+
+    async def _booked_hotel(self, params: dict) -> dict:
+        """The card for a stay that is already in a trip. The address in the booking decides; only a booking without one is looked up by its name,
+        and then close to the trip: a hotel of the same name one town over is the wrong door."""
+        t = self._need_trip(params)
+        stay = next((b for b in t.bookings if b["id"] == str(params["booking"]) and b["kind"] == "stay"), None)
+        if stay is None:
+            raise DeskError("That booking isn't in the trip any more.")
+        town, at = known(t.city) or t.destination, (t.lat, t.lon) if t.lat or t.lon else None
+        if stay["place"]:
+            tries = [(stay["place"], 80.0), (f"{stay['place']}, {town}", 80.0)] if town.lower() in stay["place"].lower() else [(f"{stay['place']}, {town}", 80.0)]
+        else:
+            tries = [(f"{stay['title']}, {town}", 12.0)]
+        for query, km in tries:
+            card = await self.agent.make_hotel_card(self.uid, query[:200], stay["title"], at, km)
+            if card is None:
+                continue
+            if stay["place"] and card["name"] != stay["title"]:      # found by its street: that belongs into the address, and the hotel on top
+                street = "" if card["name"].casefold() in card["address"].casefold() else card["name"] + ", "
+                card = {**card, "name": stay["title"], "address": street + card["address"]}
+            return {**card, "booked": stay["place"]}
+        raise DeskError(f"The map doesn't know the address of {stay['title']}. Type it here, as it stands in your booking.")
 
     @action("hotel_tips")
     async def hotel_tips(self, params: dict) -> dict:

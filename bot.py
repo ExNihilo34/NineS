@@ -415,6 +415,13 @@ WHATS_NEW = {
         '• `/find` looks through everything of yours: bookings, notes, stops, costs, phrases. Only you see the answer.\n'
         '• *1500 yen ramen* is yen now. The word was read past, and the amount was taken for the local money.'
     ),
+    "5.10.0": (
+        '🆕 **5.10.0**: the tools know your trips.\n'
+        '• A taxi card for a hotel you booked is one click. It goes to the address in your booking, never to a hotel that only has the same name.\n'
+        '• *Before a trip* and *Report on a place* offer the places you are going to, with the day filled in.\n'
+        '• A trip that is going on says "Now" in the list. It said "-1 days".\n'
+        '• A plan that comes out the same as before is said in one line, no longer as a wall of red text.'
+    ),
 }
 
 

@@ -288,3 +288,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: a cost in one plain sentence.
 - Tests: 1083 passed.
 
+## 5.10.0 (2026-12-24)
+- Goal: never ask for what NineS knows.
+- Look upgrade: the empty tools have something to click; the running trip stands out.
+- Ease-of-use upgrade: a taxi card in one click.
+- Tests: 1088 passed.
+
