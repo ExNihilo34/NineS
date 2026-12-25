@@ -936,7 +936,7 @@ class Desk:
             if s is None:
                 raise DeskError("That stop is not on record any more.")
             label = place_label(s.neighborhood, s.city, s.country)
-            extra = {"when": s.arrived_at + 1, "place": PlaceFocus(query=label, label=label, lat=s.latitude, lon=s.longitude, scope="spot", radius_m=500, neighborhood=known(s.neighborhood),
+            extra = {"when": max(s.arrived_at + 1, _int(params, "at", 0, 0, int(time.time()))), "place": PlaceFocus(query=label, label=label, lat=s.latitude, lon=s.longitude, scope="spot", radius_m=500, neighborhood=known(s.neighborhood),
                                                                   city=known(s.city), country=known(s.country), country_code=s.country_code or "")}
             where = when = ""
         if where:

@@ -415,6 +415,7 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
     if bot is not None:
         bot.status_report = status_report      # 2.1.0: the /health command shows the same facts
 
+    phone_side: dict = {}                       # 5.3.0: filled below, once the desktop's half is there
     app = create_tracker_app(
         config=cfg,
         storage=storage,
@@ -423,6 +424,7 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
         on_proactive_alert=handle_proactive_alert,
         status_provider=status_report,
         checkup_provider=bot.health_facts if bot is not None else None,      # 2.7.0: the status page
+        phone=lambda: phone_side.get("is"),
     )
 
     uv_config = uvicorn.Config(
@@ -457,6 +459,8 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
                         version=NINES_VERSION, notes=WHATS_NEW,
                         restart=restart_soon if RUNNING_AS_SERVICE else None)
             desk_link = DeskLink(desk, cfg.db_path.parent, cfg.desk_port)
+            from services.phone import Phone
+            phone_side["is"] = Phone(desk, cfg.db_path.parent)
         except Exception:
             logger.exception("The desktop link could not be set up (NineS keeps working)")
 

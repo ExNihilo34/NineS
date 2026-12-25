@@ -246,3 +246,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: one choice in the settings instead of a Windows-wide change.
 - Tests: 1006 passed.
 
+## 5.3.0 (2026-12-24)
+- Goal: the trip in your pocket.
+- Look upgrade: the phone page in the look of the desktop program.
+- Ease-of-use upgrade: plan, costs and notes on the phone, with or without a signal.
+- Tests: 1019 passed.
+

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import json
 import logging
 import math
 import time
@@ -24,6 +25,9 @@ TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "tracker.html"
 STATUS_TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "status.html"     # 2.7.0
 APP_TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "app.html"           # 2.10.0
 STATIC_PATH = Path(__file__).resolve().parent / "static"
+APP_WORKER_PATH = Path(__file__).resolve().parent / "static" / "app-worker.js"            # 5.3.0: opens without a signal
+LARGEST_ITEM = 24_000                    # bytes of one thing written on the phone (a long note)
+ITEMS_A_MINUTE = 60
 APP_ICONS = {180: "icon-180.png", 512: "icon-512.png"}
 
 
@@ -95,6 +99,7 @@ def create_tracker_app(
     on_proactive_alert: Optional[ProactiveAlertCallback] = None,
     status_provider: Optional[Callable[[], Awaitable[Dict[str, Any]]]] = None,
     checkup_provider: Optional[Callable[[], Awaitable[Dict[str, Any]]]] = None,
+    phone: Optional[Callable[[], Any]] = None,
 ) -> FastAPI:
     """Create the FastAPI server for mobile browser GPS tracking and iOS Shortcuts / OwnTracks webhooks."""
     # The server is reachable from the internet through the tunnel: no /docs, /redoc or /openapi.json pages.
@@ -191,7 +196,9 @@ def create_tracker_app(
         # Same rule as the other pages: the private link stays in the browser's address, never in the HTML.
         return HTMLResponse(
             content=APP_TEMPLATE_PATH.read_text(encoding="utf-8"),
-            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
+                     "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
+                                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"},
         )
 
     @app.get("/app/manifest.webmanifest")
@@ -207,6 +214,13 @@ def create_tracker_app(
         return JSONResponse(manifest, media_type="application/manifest+json",
                             headers={"Cache-Control": "public, max-age=3600"})
 
+    @app.get("/app/worker.js")
+    async def app_worker() -> Response:
+        """5.3.0: keeps a copy of the page on the phone, so it opens in a tunnel. With a signal the page always comes from
+        here, so a new version is there the next time it is opened. The version in the file makes the phone drop old copies."""
+        return Response(APP_WORKER_PATH.read_text(encoding="utf-8").replace("{{VERSION}}", RUNTIME_VERSION), media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/app"})
+
     @app.get("/app/{name}")
     async def app_icon(name: str) -> Response:
         if name not in APP_ICONS.values():
@@ -214,10 +228,8 @@ def create_tracker_app(
         return Response((STATIC_PATH / name).read_bytes(), media_type="image/png",
                         headers={"Cache-Control": "public, max-age=86400"})
 
-    @app.get("/api/app/summary")
-    async def app_summary(request: Request) -> Dict[str, Any]:
-        """What the app's Here and Trips tabs show: the place name NineS last heard (never coordinates)
-        and the saved trips. Needs the private link, like /api/location."""
+    def app_user(request: Request) -> int:
+        """Who the private link belongs to, or a refusal."""
         if not any(health_token_ok(c) for c in health_candidates(request)):
             raise HTTPException(status_code=401, detail="Invalid or missing tracker token")
         raw_uid = request.query_params.get("user_id") or config.discord_default_user_id
@@ -227,7 +239,60 @@ def create_tracker_app(
             raise HTTPException(status_code=400, detail="Missing or invalid user_id")
         if config.allowed_discord_user_ids and user_id not in config.allowed_discord_user_ids:
             raise HTTPException(status_code=403, detail="This user_id is not allowed on this server")
-        return await build_app_summary(storage, user_id)
+        return user_id
+
+    def the_phone(user_id: int) -> Any:
+        """What the page may read and write beyond place and trips; only for the traveler NineS belongs to."""
+        return phone() if phone is not None and user_id == config.discord_default_user_id else None
+
+    @app.get("/api/app/summary")
+    async def app_summary(request: Request) -> Dict[str, Any]:
+        """What the app shows: the place name NineS last heard (never coordinates), the saved trips and, since 5.3.0,
+        today's plan and the trip's money. Needs the private link, like /api/location."""
+        user_id = app_user(request)
+        out = await build_app_summary(storage, user_id)
+        side = the_phone(user_id)
+        if side is not None:
+            try:
+                out.update(await side.look())
+            except Exception:
+                logger.exception("The phone page gets no plan and no costs this time")
+        return out
+
+    written: list[float] = []
+
+    @app.post("/api/app/{what}")
+    async def app_write(what: str, request: Request) -> Dict[str, Any]:
+        """5.3.0: a cost, a note or a seen stop from the phone (services/phone.py). The link must come in the header, which
+        no other web page can send along."""
+        if not health_token_ok(request.headers.get("X-NineS-Token")):
+            raise HTTPException(status_code=401, detail="Invalid or missing tracker token")
+        side = the_phone(app_user(request))
+        if side is None or what not in ("cost", "note", "been"):
+            raise HTTPException(status_code=404, detail="Not found")
+        now = time.monotonic()
+        written[:] = [t for t in written if now - t < 60]
+        if len(written) >= ITEMS_A_MINUTE:
+            raise HTTPException(status_code=429, detail="Too many at once. NineS takes the rest in a minute.")
+        written.append(now)
+        raw = b""
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > LARGEST_ITEM:
+                raise HTTPException(status_code=413, detail="That is too long for one note.")
+        try:
+            params = json.loads(raw)
+        except ValueError:
+            params = None
+        if not isinstance(params, dict):
+            raise HTTPException(status_code=400, detail="Invalid JSON payload")
+        from services.phone import PhoneError
+        try:
+            done = await side.write(what, params)
+        except PhoneError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        metrics.count("desk", f"phone_{what}")
+        return done
 
     @app.get("/tracker", response_class=HTMLResponse)
     async def tracker_page() -> HTMLResponse:

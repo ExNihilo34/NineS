@@ -369,6 +369,13 @@ WHATS_NEW = {
         '• Only sizes that fit your screen are offered.\n'
         '• The window can be made lower than before, so it fits small laptop screens.'
     ),
+    "5.3.0": (
+        '🆕 **5.3.0**: the iPhone app, rebuilt.\n'
+        '• **Today\'s plan** with the next stop, "Take me there" and "Been there", what is booked today, and what the trip costs.\n'
+        '• **+** writes down a cost ("12.50 lunch") or a journal note with stars.\n'
+        '• **It opens without a signal.** What you write stays on the phone and goes out by itself later, with the time and the place where you wrote it.\n'
+        '• Nothing to install: open the icon you already have. No icon yet? `/tracker`, then **iPhone app**.'
+    ),
 }
 
 
@@ -532,8 +539,8 @@ def tracker_message(url: str, api_url: str, owntracks_url: str, uid: int, token:
     return (
         "📍 **Connect your phone's location**\n"
         "Only you can see this message. Pick one way:\n\n"
-        "📱 **New: the NineS app.** Tap **iPhone app** below, open it in Safari, then Share › *Add to Home "
-        "Screen*. It puts check-in, your trips and my status behind one icon.\n\n"
+        "📱 **The NineS app.** Tap **iPhone app** below, open it in Safari, then Share › *Add to Home "
+        "Screen*. Today's plan, costs, notes and check-in behind one icon, also without a signal.\n\n"
         "**1 · Easiest: the location page**\n"
         f"Tap the button below (or [open it here](<{url}>)), then **Start live tracking**. "
         "It works while the page is open. Tip: *Add to Home Screen* makes it one tap next time.\n\n"

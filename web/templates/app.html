@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer" />
-  <meta name="theme-color" content="#0b1220" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1220" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f6fb" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -15,211 +16,249 @@
   <title>NineS</title>
   <style>
     :root {
-      --bg: #0b1220; --card: #131c2e; --inset: #0e1626; --border: #24314a; --bar: rgba(13, 20, 35, 0.86);
-      --text: #e8eefb; --muted: #8fa0bd; --accent: #6ea8ff; --accent-ink: #06122a; --violet: #9b7bff;
-      --green: #41c98a; --amber: #e3b341; --red: #ff6b6b;
-      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      color-scheme: dark light;
+      --bg: #0b1220; --card: #131c2e; --inset: #0e1626; --border: #24314a; --bar: rgba(10, 16, 28, 0.88);
+      --text: #e8eefb; --text2: #b9c6e0; --muted: #8fa0bd; --accent: #6ea8ff; --accent2: #9b7bff; --accent-ink: #071022;
+      --good: #41c98a; --warn: #e3b341; --gold: #e3b341; --bad: #ff6b6b; --glow: rgba(110, 168, 255, 0.16);
     }
     @media (prefers-color-scheme: light) {
       :root {
-        --bg: #f3f6fb; --card: #ffffff; --inset: #f3f6fb; --border: #d9e1ee; --bar: rgba(255, 255, 255, 0.9);
-        --text: #14203a; --muted: #5d6c88; --accent: #2563eb; --accent-ink: #ffffff; --violet: #7c5cf0;
-        --green: #12925a; --amber: #a86a00; --red: #cf2f2f;
-        --shadow: 0 8px 24px rgba(20, 32, 58, 0.08);
+        --bg: #f3f6fb; --card: #ffffff; --inset: #eef2f9; --border: #dbe3f0; --bar: rgba(255, 255, 255, 0.92);
+        --text: #16213a; --text2: #3d4b68; --muted: #5d6c8a; --accent: #2563eb; --accent2: #7c4dff; --accent-ink: #ffffff;
+        --good: #0b7343; --warn: #8a5600; --gold: #f0a11a; --bad: #c22b2b; --glow: rgba(37, 99, 235, 0.10);
       }
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body { background: var(--bg); }
     [hidden] { display: none !important; }
+    html { background: var(--bg); }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--text);
-      padding: calc(14px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
-      max-width: 540px; margin: 0 auto; line-height: 1.45; -webkit-text-size-adjust: 100%;
+      font: 1rem/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--text);
+      background: radial-gradient(120% 340px at 50% -60px, var(--glow), transparent) no-repeat; min-height: 100vh;
+      padding: calc(12px + env(safe-area-inset-top)) 18px calc(104px + env(safe-area-inset-bottom));
+      max-width: 540px; margin: 0 auto; -webkit-text-size-adjust: 100%;
     }
-    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 750; }
-    .brand img { width: 34px; height: 34px; border-radius: 9px; }
+    svg { width: 1.35em; height: 1.35em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; font-weight: 700; }
+    .brand img { width: 32px; height: 32px; border-radius: 9px; }
     .pill {
-      display: inline-flex; align-items: center; gap: 7px; font-size: 0.8rem; font-weight: 600; padding: 6px 12px;
-      border-radius: 999px; border: 1px solid var(--border); color: var(--muted); background: var(--card);
+      display: inline-flex; align-items: center; gap: 7px; font-size: 0.82rem; font-weight: 600; padding: 6px 12px;
+      border-radius: 999px; border: 1px solid var(--border); color: var(--text2); background: var(--card);
     }
     .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-    .pill.ok { color: var(--green); } .pill.ok .dot { background: var(--green); }
-    .pill.watch { color: var(--amber); } .pill.watch .dot { background: var(--amber); }
-    .pill.problem { color: var(--red); } .pill.problem .dot { background: var(--red); }
-    .pill.live .dot { background: var(--green); animation: pulse 1.6s ease-in-out infinite; }
+    .pill.ok .dot, .pill.live .dot { background: var(--good); } .pill.watch .dot { background: var(--warn); } .pill.problem .dot { background: var(--bad); }
+    .pill.live .dot { animation: pulse 1.6s ease-in-out infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(1.5); } }
-    h2 { font-size: 1.6rem; font-weight: 750; letter-spacing: -0.01em; margin: 4px 2px 12px; }
-    .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
-      padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow);
+    h1 { font-size: 2.3rem; font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; overflow-wrap: anywhere; }
+    h2 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
+    h1.page { font-size: 1.9rem; margin-bottom: 16px; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 16px 0 18px; }
+    .facts div, .facts a { color: inherit; text-decoration: none; font-weight: 650; }
+    .facts span { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 500; }
+    .facts a { color: var(--accent); }
+    .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    section > .block { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--border); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px; margin-bottom: 14px; }
+    .eyebrow { font-size: 0.85rem; font-weight: 650; color: var(--muted); margin-bottom: 8px; }
+    .title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .due { color: var(--warn); font-size: 0.9rem; font-weight: 650; margin-top: 2px; }
+    button, .btn {
+      appearance: none; border: 1px solid var(--border); background: var(--card); color: var(--text); text-decoration: none;
+      font: inherit; font-weight: 650; padding: 12px 16px; border-radius: 999px; min-height: 48px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform 0.06s ease, opacity 0.15s ease;
     }
-    .hero { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--card)), color-mix(in srgb, var(--violet) 18%, var(--card))); }
-    .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
-    .big { font-size: 1.5rem; font-weight: 750; line-height: 1.2; overflow-wrap: anywhere; }
-    .muted { color: var(--muted); font-size: 0.88rem; }
-    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-    .metric { background: var(--inset); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
-    .metric .muted { font-size: 0.74rem; }
-    .metric b { display: block; font-size: 1rem; margin-top: 2px; overflow-wrap: anywhere; }
-    .actions { display: grid; gap: 10px; }
-    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    button {
-      appearance: none; border: 1px solid transparent; background: var(--accent); color: var(--accent-ink);
-      font: inherit; font-weight: 700; font-size: 1rem; padding: 14px 16px; border-radius: 14px;
-      width: 100%; min-height: 52px; cursor: pointer; transition: transform 0.06s ease, opacity 0.15s ease;
-    }
-    button:active { transform: scale(0.98); }
-    button:disabled { opacity: 0.55; }
-    button.ghost { background: var(--inset); color: var(--text); border-color: var(--border); font-weight: 600; }
-    button.on { background: var(--green); color: #04160d; }
-    button:focus-visible, .tab:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
-    .notice {
-      margin-bottom: 14px; padding: 12px 14px; border-radius: 14px; font-size: 0.92rem;
-      border: 1px solid color-mix(in srgb, var(--amber) 50%, transparent);
-      background: color-mix(in srgb, var(--amber) 12%, var(--card));
-    }
+    button:active, .btn:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; }
+    .main { background: linear-gradient(100deg, var(--accent), var(--accent2)); color: var(--accent-ink); border-color: transparent; }
+    .small { min-height: 44px; padding: 8px 14px; font-size: 0.92rem; }
+    .plain { background: none; border-color: transparent; color: var(--accent); padding: 8px 4px; }
+    button.on { border-color: var(--good); color: var(--good); }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .notice { margin-bottom: 18px; padding: 12px 14px; border-radius: 14px; font-size: 0.92rem; border: 1px solid var(--warn); background: var(--card); }
     .toast {
-      position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(12px);
-      background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 0.9rem; font-weight: 600;
-      opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; max-width: 90vw; text-align: center;
+      position: fixed; left: 50%; bottom: calc(98px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(12px); z-index: 3;
+      background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 22px; font-size: 0.92rem; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; width: max-content; max-width: 88vw; text-align: center;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    .trip { display: flex; gap: 12px; align-items: flex-start; }
-    .trip + .trip { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
-    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--inset); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
-    .badge.now { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
-    .badge.upcoming { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-    .trip .name { font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
-    .trip .grow { flex: 1; min-width: 0; }
-    .star { color: var(--amber); }
-    .row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--border); }
-    .row:first-child { border-top: 0; padding-top: 0; }
+    /* today's plan: a line of numbered stops, like the pins on the desktop's map */
+    .stops { list-style: none; margin-top: 16px; }
+    .stops li { position: relative; padding: 0 0 18px 44px; min-height: 48px; }
+    .stops li:not(:last-child)::before { content: ""; position: absolute; left: 14px; top: 30px; bottom: 0; width: 2px; background: var(--border); }
+    .num { position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 0.88rem; font-weight: 750; border: 2px solid var(--border); color: var(--text2); background: var(--card); }
+    li.next .num { background: var(--gold); border-color: var(--gold); color: #0b1220; }
+    li.seen .num { color: var(--good); border-color: var(--good); }
+    li.seen .name { color: var(--muted); }
+    .stops .name { font-weight: 650; padding-top: 3px; overflow-wrap: anywhere; }
+    li.next .name { font-size: 1.2rem; font-weight: 700; padding-top: 0; }
+    .stops .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .tickbtn { position: absolute; right: 0; top: -8px; }
+    .stops li:not(.next) .name, .stops li:not(.next) .muted { padding-right: 96px; }
+    .booked { display: flex; gap: 14px; margin-top: 14px; }
+    .booked b { min-width: 72px; flex: none; max-width: 92px; color: var(--accent); font-weight: 650; }
+    .booked div { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+    .sum { font-size: 1.9rem; font-weight: 750; letter-spacing: -0.02em; }
+    .bar { height: 10px; border-radius: 5px; background: var(--inset); border: 1px solid var(--border); overflow: hidden; margin: 10px 0 12px; }
+    .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 5px; }
+    .bar.over i { background: var(--bad); }
+    .line { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; font-size: 0.95rem; }
+    .line span:first-child { overflow-wrap: anywhere; min-width: 0; } .line span:last-child { color: var(--muted); white-space: nowrap; }
+    .wait { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+    .wait > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .wait .why { color: var(--bad); font-size: 0.88rem; }
+    .trip { display: flex; gap: 12px; align-items: flex-start; padding: 16px 0; border-top: 1px solid var(--border); }
+    .trip:first-child { border-top: 0; padding-top: 0; }
+    .badge { font-size: 0.8rem; font-weight: 650; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--text2); white-space: nowrap; }
+    .badge.now { color: var(--good); border-color: var(--good); } .badge.upcoming { color: var(--accent); border-color: var(--accent); }
+    .trip .name { font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; } .trip .grow { flex: 1; min-width: 0; }
+    .star { color: var(--warn); }
+    .row2 { display: flex; gap: 12px; align-items: flex-start; padding: 11px 0; border-top: 1px solid var(--border); }
+    .row2:first-child { border-top: 0; padding-top: 0; }
     .tick { width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; flex: none; background: var(--muted); }
-    .tick.ok { background: var(--green); } .tick.watch { background: var(--amber); } .tick.problem { background: var(--red); }
-    .lamp { width: 44px; height: 44px; border-radius: 50%; flex: none; background: var(--muted); }
-    .verdict { display: flex; align-items: center; gap: 14px; }
-    .verdict.ok .lamp { background: var(--green); box-shadow: 0 0 0 6px color-mix(in srgb, var(--green) 22%, transparent); }
-    .verdict.watch .lamp { background: var(--amber); box-shadow: 0 0 0 6px color-mix(in srgb, var(--amber) 22%, transparent); }
-    .verdict.problem .lamp { background: var(--red); box-shadow: 0 0 0 6px color-mix(in srgb, var(--red) 22%, transparent); }
-    .week { font-size: 0.95rem; padding: 4px 0; }
-    .week code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.08em; color: var(--accent); }
-    .empty { text-align: center; padding: 18px 6px; }
-    .empty .icon { font-size: 2rem; margin-bottom: 6px; }
-    .steps { margin: 8px 0 0 20px; } .steps li { margin: 4px 0; }
+    .tick.ok { background: var(--good); } .tick.watch { background: var(--warn); } .tick.problem { background: var(--bad); }
+    .verdict { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .lamp { width: 40px; height: 40px; border-radius: 50%; flex: none; background: var(--muted); }
+    .verdict.ok .lamp { background: var(--good); } .verdict.watch .lamp { background: var(--warn); } .verdict.problem .lamp { background: var(--bad); }
+    .week { font-size: 0.95rem; padding: 4px 0; } .week code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.08em; color: var(--accent); }
+    .steps { margin: 8px 0 12px 20px; } .steps li { margin: 4px 0; }
     nav {
-      position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center;
-      background: var(--bar); border-top: 1px solid var(--border);
-      -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
-      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; background: var(--bar); border-top: 1px solid var(--border);
+      -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px); padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     }
-    nav .inner { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 540px; }
-    .tab {
-      appearance: none; background: none; border: 0; color: var(--muted); font: inherit; font-size: 0.72rem; font-weight: 600;
-      display: grid; justify-items: center; gap: 2px; padding: 6px 0; min-height: 52px; cursor: pointer; border-radius: 12px;
-    }
-    .tab .ico { font-size: 1.35rem; line-height: 1.2; filter: grayscale(1); opacity: 0.75; }
+    nav .inner { display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; justify-items: center; width: 100%; max-width: 540px; }
+    .tab { background: none; border: 0; color: var(--muted); font-size: 0.78rem; font-weight: 600; flex-direction: column; gap: 3px; padding: 4px 0; min-height: 54px; width: 100%; border-radius: 14px; }
     .tab[aria-selected="true"] { color: var(--accent); }
-    .tab[aria-selected="true"] .ico { filter: none; opacity: 1; }
-    footer { text-align: center; font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
-    footer button { display: inline; width: auto; min-height: 0; padding: 4px 6px; background: none; color: var(--muted); text-decoration: underline; font-weight: 500; font-size: 0.78rem; }
-    @media (prefers-reduced-motion: reduce) { .pill.live .dot { animation: none; } .toast, button { transition: none; } }
+    #plus { width: 56px; height: 56px; padding: 0; } #plus svg { width: 26px; height: 26px; stroke-width: 2.2; }
+    footer { text-align: center; font-size: 0.82rem; color: var(--muted); margin-top: 30px; }
+    footer button { font-size: 0.82rem; font-weight: 500; color: var(--muted); text-decoration: underline; min-height: 44px; }
+    /* the sheet stays in the upper half: the keyboard needs the lower one */
+    dialog {
+      border: 1px solid var(--border); border-radius: 24px; background: var(--card); color: var(--text); padding: 18px;
+      width: calc(100% - 24px); max-width: 516px; margin: calc(12px + env(safe-area-inset-top)) auto auto;
+    }
+    dialog::backdrop { background: rgba(5, 9, 18, 0.62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    dialog[open] { animation: come 0.2s ease; } @keyframes come { from { opacity: 0; transform: translateY(-14px); } }
+    .kinds { display: grid; grid-template-columns: 1fr 1fr; background: var(--inset); border: 1px solid var(--border); border-radius: 999px; padding: 4px; margin-bottom: 14px; }
+    .kinds button { border: 0; background: none; color: var(--text2); min-height: 44px; }
+    .kinds button[aria-pressed="true"] { background: linear-gradient(100deg, var(--accent), var(--accent2)); color: var(--accent-ink); }
+    input, textarea {
+      width: 100%; font: inherit; font-size: 1.15rem; color: var(--text); background: var(--inset); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; resize: none;
+    }
+    input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+    input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+    .stars { display: flex; margin: 6px 0 0 -8px; }
+    .stars button { border: 0; background: none; padding: 0; width: 44px; min-height: 44px; color: var(--muted); }
+    .stars button.lit { color: var(--gold); } .stars button.lit svg { fill: currentColor; }
+    .ends { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+    @media (prefers-reduced-motion: reduce) { .pill.live .dot, dialog[open] { animation: none; } .toast, button, .btn { transition: none; } }
   </style>
 </head>
 <body>
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="i-here" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-trips" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M9 8v12M15 8v12"/></symbol>
+    <symbol id="i-status" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4.5 12 2.5-6H21"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-go" viewBox="0 0 24 24"><path d="M20 4 4 11l7 2 2 7z"/></symbol>
+    <symbol id="i-tick" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.8l-5.3 2.9 1.1-5.9L3.5 9.7l5.9-.8z"/></symbol>
+  </svg>
+
   <header>
     <div class="brand"><img src="/app/icon-180.png" alt="" />NineS</div>
     <div id="pill" class="pill" role="status"><span class="dot"></span><span id="pillText">Opening…</span></div>
   </header>
-
   <div id="notice" class="notice" role="alert" hidden></div>
-
   <div id="install" class="card" hidden>
-    <div class="eyebrow">Put NineS on your home screen</div>
+    <h2>Put NineS on your home screen</h2>
     <ol class="steps">
-      <li>Tap the <b>Share</b> button <span aria-hidden="true">⬆︎</span> at the bottom of Safari.</li>
+      <li>Tap the <b>Share</b> button at the bottom of Safari.</li>
       <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
       <li>Open NineS from its new icon. It opens full screen, like any app.</li>
     </ol>
-    <div class="two" style="margin-top:12px"><button id="installDone" class="ghost" type="button">Done, hide this</button></div>
+    <button id="installDone" class="small" type="button">Done, hide this</button>
   </div>
+  <div id="waiting" class="card" hidden><h2 id="waitTitle"></h2><div id="waitSub" class="muted" style="margin-bottom:8px"></div><div id="waitList"></div></div>
 
-  <!-- HERE -->
+  <main>
   <section id="view-here" data-view="here">
-    <h2>Here</h2>
-    <div class="card hero">
-      <div class="eyebrow">Where NineS thinks you are</div>
-      <div id="place" class="big">…</div>
-      <div id="placeSub" class="muted"></div>
-      <div class="metrics" id="metrics" hidden>
-        <div class="metric"><span class="muted">Weather</span><b id="weather">–</b></div>
-        <div class="metric"><span class="muted">Exchange rate</span><b id="money">–</b></div>
-        <div class="metric"><span class="muted">Emergency number</span><b id="sos">–</b></div>
-        <div class="metric"><span class="muted">GPS accuracy</span><b id="acc">–</b></div>
-      </div>
+    <h1 id="place">…</h1>
+    <div id="placeSub" class="muted" style="margin-top:4px"></div>
+    <div class="facts" id="facts"></div>
+    <div class="three">
+      <button id="briefBtn" class="main small" type="button" aria-label="Brief me here">Brief me</button>
+      <button id="onceBtn" class="small" type="button">Check in</button>
+      <button id="liveBtn" class="small" type="button" aria-pressed="false" aria-label="Live while this app is open">Live</button>
     </div>
-    <div class="actions">
-      <button id="briefBtn" type="button">🧭  Brief me here</button>
-      <div class="two">
-        <button id="onceBtn" class="ghost" type="button">📍 Check in</button>
-        <button id="liveBtn" class="ghost" type="button">Live while open</button>
-      </div>
-      <p class="muted"><b>Brief me here</b> sends a neighborhood briefing to Discord. <b>Check in</b> only tells NineS where you are.
-        For tracking when the app is closed, keep using OwnTracks.</p>
-    </div>
+    <p class="muted" id="how" style="margin-top:14px" hidden><b>Brief me</b> sends a neighborhood briefing to Discord. <b>Check in</b> only tells NineS where you are.
+      <b>Live</b> keeps telling it while this app is open. With the app closed, OwnTracks does that.</p>
+    <div id="plan" class="block" hidden></div>
+    <div id="costs" class="block" hidden></div>
   </section>
 
-  <!-- TRIPS -->
   <section id="view-trips" data-view="trips" hidden>
-    <h2>Trips</h2>
-    <div id="tripsCard" class="card"><div class="muted">Loading your trips…</div></div>
-    <p class="muted">Plan, change or add notes to a trip with <b>/trip</b> in Discord. They show up here.</p>
+    <h1 class="page">Trips</h1>
+    <div id="tripsCard"><div class="muted">Loading your trips…</div></div>
+    <p class="muted" style="margin-top:16px">Plan or change a trip with <b>/trip</b> in Discord, or on the PC. It shows up here.</p>
   </section>
 
-  <!-- STATUS -->
   <section id="view-status" data-view="status" hidden>
-    <h2>Status</h2>
-    <div id="verdictCard" class="card verdict" aria-live="polite">
-      <div class="lamp" aria-hidden="true"></div>
-      <div><div id="verdict" class="big" style="font-size:1.3rem">Checking…</div><div id="verdictFoot" class="muted"></div></div>
-    </div>
-    <div class="card" id="checksCard" hidden><div class="eyebrow">Checks</div><div id="checks"></div></div>
+    <h1 class="page">Status</h1>
+    <div id="verdictCard" class="verdict" aria-live="polite"><div class="lamp" aria-hidden="true"></div>
+      <div><h2 id="verdict">Checking…</h2><div id="verdictFoot" class="muted"></div></div></div>
+    <div class="card" id="checksCard" hidden><div id="checks"></div></div>
     <div class="card" id="weekCard" hidden><div class="eyebrow">Last 7 days</div><div id="week"></div></div>
-    <button id="againBtn" class="ghost" type="button">Check again</button>
+    <button id="againBtn" type="button" style="width:100%">Check again</button>
   </section>
+  </main>
 
-  <footer>Only your own NineS sees what this app sends.<br><button id="forget" type="button">Forget this link on this phone</button></footer>
+  <footer>Only your own NineS sees what this app sends.<br><span id="version"></span> <button id="forget" class="plain" type="button">Forget this link on this phone</button></footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <nav aria-label="NineS">
     <div class="inner" role="tablist">
-      <button class="tab" role="tab" data-tab="here" aria-selected="true"><span class="ico" aria-hidden="true">📍</span>Here</button>
-      <button class="tab" role="tab" data-tab="trips" aria-selected="false"><span class="ico" aria-hidden="true">🧳</span>Trips</button>
-      <button class="tab" role="tab" data-tab="status" aria-selected="false"><span class="ico" aria-hidden="true">🩺</span>Status</button>
+      <button class="tab" role="tab" data-tab="here" aria-selected="true"><svg aria-hidden="true"><use href="#i-here"/></svg>Here</button>
+      <button class="tab" role="tab" data-tab="trips" aria-selected="false"><svg aria-hidden="true"><use href="#i-trips"/></svg>Trips</button>
+      <button id="plus" class="main" type="button" aria-label="Write down a cost or a note"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
+      <button class="tab" role="tab" data-tab="status" aria-selected="false"><svg aria-hidden="true"><use href="#i-status"/></svg>Status</button>
     </div>
   </nav>
+
+  <dialog id="sheet" aria-label="Write something down">
+    <form id="form" method="dialog" novalidate>
+      <div class="kinds"><button type="button" id="kCost" aria-pressed="true">Cost</button><button type="button" id="kNote" aria-pressed="false">Note</button></div>
+      <input id="cost" placeholder="12.50 lunch" autocomplete="off" enterkeyhint="done" maxlength="200" aria-label="What it cost and what it was" />
+      <textarea id="note" rows="4" placeholder="The tiny ramen place, the view…" maxlength="4000" aria-label="Your note" hidden></textarea>
+      <div id="stars" class="stars" role="group" aria-label="Rating" hidden></div>
+      <p id="hint" class="muted" style="margin-top:8px"></p>
+      <div class="ends"><button type="button" id="later">Later</button><button type="submit" id="save" class="main">Save</button></div>
+    </form>
+  </dialog>
 
   <script>
     // Nothing from the server is ever put in the page as HTML: textContent only.
     const $ = (id) => document.getElementById(id);
-    const SAVED = "nines_app_link";
-    const TAB = "nines_app_tab";
+    const SAVED = "nines_app_link", TAB = "nines_app_tab", LAST = "nines_app_last", WAITING = "nines_app_waiting", DRAFT = "nines_app_draft";
     const WORDS = { ok: "All good", watch: "Worth a look", problem: "Needs attention" };
+    const memory = {};                              // what stands in when the phone keeps nothing (private mode)
+    const kept = {
+      get(key, none) { try { return JSON.parse(localStorage.getItem(key)) ?? memory[key] ?? none; } catch (err) { return memory[key] ?? none; } },
+      set(key, value) { memory[key] = value; try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* memory has it */ } },
+      drop(key) { delete memory[key]; try { localStorage.removeItem(key); } catch (err) { /* fine */ } },
+    };
 
     // The private link: from the address (and remembered), or what this phone remembered last time.
     // A home-screen app keeps its own storage, so the address it was added from carries the link too.
     function readLink() {
       const q = new URLSearchParams(window.location.search);
-      let link = { token: q.get("token"), user_id: q.get("user_id") };
-      try {
-        if (link.token) localStorage.setItem(SAVED, JSON.stringify(link));
-        else link = JSON.parse(localStorage.getItem(SAVED) || "{}");
-      } catch (err) { /* private mode: the address still works */ }
-      return link;
+      const link = { token: q.get("token"), user_id: q.get("user_id") };
+      if (link.token) { kept.set(SAVED, link); return link; }
+      return kept.get(SAVED, {});
     }
     const link = readLink();
     const authHeaders = () => ({ "X-NineS-Token": link.token || "" });
-    const withUser = (path) => path + (link.user_id ? (path.includes("?") ? "&" : "?") + "user_id=" + encodeURIComponent(link.user_id) : "");
+    const withUser = (path) => path + (link.user_id ? "?user_id=" + encodeURIComponent(link.user_id) : "");
 
     function el(tag, cls, text) {
       const n = document.createElement(tag);
@@ -227,11 +266,22 @@
       if (text !== undefined) n.textContent = text;
       return n;
     }
+    function icon(name) {
+      const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use");
+      s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#i-" + name); s.appendChild(u);
+      return s;
+    }
+    function button(cls, text, run, ico) {
+      const b = el("button", cls); b.type = "button";
+      if (ico) b.appendChild(icon(ico));
+      b.appendChild(document.createTextNode(text)); b.addEventListener("click", run);
+      return b;
+    }
     function notice(text) { $("notice").textContent = text || ""; $("notice").hidden = !text; }
     let toastTimer = null;
     function toast(text) {
       $("toast").textContent = text; $("toast").classList.add("show");
-      clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2800);
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3200);
     }
     function pill(kind, text) { $("pill").className = "pill " + (kind || ""); $("pillText").textContent = text; }
     function ago(min) {
@@ -240,11 +290,19 @@
       if (min < 48 * 60) return Math.round(min / 60) + " h ago";
       return Math.round(min / 1440) + " days ago";
     }
-    async function getJSON(path) {
-      const res = await fetch(path, { headers: authHeaders(), cache: "no-store" });
-      if (res.status === 401 || res.status === 403) { const e = new Error("refused"); e.refused = true; throw e; }
-      if (!res.ok) throw new Error("status " + res.status);
-      return res.json();
+    const money = (n) => "$" + n.toLocaleString("en-US", n < 100 && n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
+
+    // One request to NineS. err.refused: the link is wrong; err.said: NineS said no, and why; otherwise it could not be reached.
+    async function talk(path, options) {
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
+      try {
+        const res = await fetch(path, Object.assign({ cache: "no-store", signal: stop.signal }, options, { headers: Object.assign({}, options && options.headers, authHeaders()) }));
+        if (res.ok) return await res.json();
+        const err = new Error("status " + res.status);
+        err.refused = res.status === 401 || res.status === 403;
+        if ([400, 413, 422].includes(res.status)) err.said = String((await res.json().catch(() => ({}))).detail || "NineS could not use this.");
+        throw err;
+      } finally { clearTimeout(timer); }
     }
     function refusedLink() {
       notice("NineS did not accept this link. Type /tracker in Discord and tap the iPhone app button for a fresh one.");
@@ -262,58 +320,224 @@
     }
     document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
 
-    // ---------- Here + Trips (one summary call) ----------
-    let summary = null;
+    // ---------- Here + Trips: one answer, kept on the phone for when there is no signal ----------
+    let summary = null, savedAt = 0, offline = false, lastSend = 0;
     async function loadSummary() {
       try {
-        summary = await getJSON(withUser("/api/app/summary"));
+        const got = await talk(withUser("/api/app/summary"));
+        summary = got; savedAt = Date.now(); offline = false;
+        kept.set(LAST, { at: savedAt, data: got });
+        if ($("pillText").textContent.startsWith("Offline")) pill("", "Ready");
       } catch (err) {
-        if (err.refused) refusedLink(); else pill("problem", "Offline");
-        return null;
+        if (err.refused) { refusedLink(); return; }
+        offline = true;
+        showOffline();
       }
-      const h = summary.here;
-      if (!lastSend) {
-        $("place").textContent = h ? h.place : "No location yet";
-        $("placeSub").textContent = h ? "Last heard " + ago(h.minutes_ago) + (h.country ? " · " + h.country : "")
-                                      : "Tap Check in to tell NineS where you are.";
-      }
-      renderTrips(summary.trips || []);
-      return summary;
+      render();
+    }
+    function showOffline() {
+      const at = new Date(savedAt), today = new Date().toDateString() === at.toDateString();
+      pill("problem", savedAt ? "Offline, saved " + (today ? at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : at.toLocaleDateString([], { month: "short", day: "numeric" })) : "Offline");
     }
     loaders.here = loadSummary;
     loaders.trips = loadSummary;
 
+    function render() {
+      if (!summary) { if (offline) $("place").textContent = "No signal yet"; return; }
+      const h = summary.here;
+      if (!lastSend) {
+        const parts = h ? h.place.split(", ") : [];
+        $("place").textContent = h ? parts[0] : "No location yet";
+        const age = h ? h.minutes_ago + Math.round((Date.now() - savedAt) / 60000) : 0;
+        $("placeSub").textContent = h ? [...parts.slice(1), h.country].filter((x, i, a) => x && a.indexOf(x) === i && x !== parts[0]).join(", ") + " · heard " + ago(age) : "Tap Check in to tell NineS where you are.";
+      }
+      renderFacts(summary.facts || {});
+      renderPlan(summary.today);
+      renderCosts(summary.costs);
+      renderTrips(summary.trips || []);
+      $("version").textContent = summary.version ? "NineS " + summary.version : "";
+    }
+
+    function renderFacts(f) {
+      const box = $("facts"); box.replaceChildren();
+      const add = (label, value, href) => { const d = el(href ? "a" : "div"); if (href) d.href = href; d.appendChild(el("span", "", label)); d.appendChild(document.createTextNode(value)); box.appendChild(d); };
+      if (f.weather && !offline) add(f.sky || "Weather", f.weather);
+      if (f.rate) add("Exchange rate", f.rate);
+      const number = /\d[\d ]*/.exec(f.sos || "");
+      if (number) add("Emergency", f.sos, "tel:" + number[0].replace(/ /g, ""));
+    }
+
+    function renderPlan(t) {
+      const box = $("plan"); box.replaceChildren(); box.hidden = !t; $("how").hidden = !!t;
+      if (!t) return;
+      // Stops ticked without a signal count here at once.
+      const ticks = {};
+      kept.get(WAITING, []).forEach((w) => { if (w.what === "been" && w.trip === t.id && w.date === t.date) ticks[w.name] = w.been; });
+      const places = t.places.map((p) => Object.assign({}, p, p.name in ticks ? { been: ticks[p.name] } : {}));
+      const next = (places.find((p) => !p.been) || {}).n;
+      const head = el("div", "title"); head.appendChild(el("h2", "", t.title || t.trip)); box.appendChild(head);
+      box.appendChild(el("div", "due", t.label + (places.length ? " · " + places.filter((p) => p.been).length + " of " + places.length + " seen" : "")));
+      t.booked.forEach((b) => {
+        const row = el("div", "booked");
+        row.appendChild(el("b", "", b.now === "stay" ? (b.kind === "stay" ? "Tonight" : "All day") : b.now === "leave" ? (b.until ? "By " + b.until : "Last day") : b.at || "Today"));
+        const what = el("div", "", b.name);
+        if (b.place) what.appendChild(el("div", "muted", b.place));
+        row.appendChild(what); box.appendChild(row);
+      });
+      const list = el("ol", "stops");
+      places.forEach((p) => {
+        const li = el("li", p.been ? "seen" : p.n === next ? "next" : "");
+        const num = el("span", "num"); if (p.been) num.appendChild(icon("tick")); else num.textContent = p.n; li.appendChild(num);
+        li.appendChild(el("div", "name", p.name));
+        if (p.when) li.appendChild(el("div", "muted", p.when));
+        const mark = (been) => { put({ what: "been", trip: t.id, date: t.date, name: p.name, been }); render(); };
+        if (p.n === next) {
+          const row = el("div", "row");
+          if (/^https:\/\//.test(p.go)) { const a = el("a", "btn main small"); a.href = p.go; a.target = "_blank"; a.rel = "noopener noreferrer"; a.appendChild(icon("go")); a.appendChild(document.createTextNode("Take me there")); row.appendChild(a); }
+          row.appendChild(button("small", "Been there", () => mark(true), "tick"));
+          li.appendChild(row);
+        } else {
+          const b = button("plain small tickbtn", p.been ? "Undo" : "Been there", () => mark(!p.been));
+          b.setAttribute("aria-label", (p.been ? "Not seen after all: " : "Been there: ") + p.name);
+          li.appendChild(b);
+        }
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+    }
+
+    function renderCosts(c) {
+      const box = $("costs"); box.replaceChildren(); box.hidden = !c || !(c.total || c.budget || c.latest.length);
+      if (box.hidden) return;
+      box.appendChild(el("div", "eyebrow", c.trip));
+      const top = el("div", "title");
+      top.appendChild(el("div", "sum", c.each !== null ? money(c.today) + " today" : money(c.total)));
+      top.appendChild(el("div", "muted", c.each !== null ? "of " + money(Math.max(0, c.each)) : c.budget ? "of " + money(c.budget) : "so far"));
+      box.appendChild(top);
+      const share = c.each !== null ? (c.each > 0 ? c.today / c.each : 1) : c.budget ? c.total / c.budget : 0;
+      if (c.budget) { const bar = el("div", "bar" + (share > 1 ? " over" : "")), i = el("i"); i.style.width = Math.min(100, Math.round(share * 100)) + "%"; bar.appendChild(i); box.appendChild(bar); }
+      if (c.each !== null) box.appendChild(el("div", "muted", money(c.total) + " of " + money(c.budget) + " for the whole trip"));
+      c.latest.forEach((r) => {
+        const row = el("div", "line"); row.appendChild(el("span", "", r.what || "Cost"));
+        row.appendChild(el("span", "", r.currency === "USD" ? money(r.amount) : r.amount.toLocaleString("en-US", r.amount % 1 ? { minimumFractionDigits: 2 } : {}) + " " + r.currency + (r.usd !== null ? " · " + money(r.usd) : "")));
+        box.appendChild(row);
+      });
+    }
+
     function renderTrips(trips) {
-      const card = $("tripsCard");
-      card.replaceChildren();
+      const card = $("tripsCard"); card.replaceChildren();
       if (!trips.length) {
-        const box = el("div", "empty");
-        box.appendChild(el("div", "icon", "🧳"));
-        box.appendChild(el("div", "", "No trips saved yet."));
-        box.appendChild(el("div", "muted", "Tell NineS in Discord, for example: “plan a trip to Lisbon May 3–9”."));
-        card.appendChild(box);
+        card.appendChild(el("h2", "", "No trips saved yet"));
+        card.appendChild(el("p", "muted", "Tell NineS in Discord, for example: “plan a trip to Lisbon May 3–9”."));
         return;
       }
       trips.forEach((t) => {
-        const row = el("div", "trip");
-        const grow = el("div", "grow");
-        const name = el("div", "name", t.title);
+        const row = el("div", "trip"), grow = el("div", "grow"), name = el("div", "name", t.title);
         if (t.focus) { const s = el("span", "star", " ★"); s.title = "The trip NineS is focused on"; name.appendChild(s); }
-        grow.appendChild(name);
-        grow.appendChild(el("div", "muted", t.dates));
+        grow.appendChild(name); grow.appendChild(el("div", "muted", t.dates));
         const bits = [];
         if (t.planned) bits.push("day-by-day plan");
         if (t.places) bits.push(t.places + (t.places === 1 ? " place" : " places"));
         if (t.notes) bits.push(t.notes + (t.notes === 1 ? " note" : " notes"));
         if (bits.length) grow.appendChild(el("div", "muted", bits.join(" · ")));
-        row.appendChild(grow);
-        row.appendChild(el("span", "badge " + t.state, t.countdown));
-        card.appendChild(row);
+        row.appendChild(grow); row.appendChild(el("span", "badge " + t.state, t.countdown)); card.appendChild(row);
       });
     }
 
+    // ---------- writing down: kept on the phone first, then sent. Nothing is lost without a signal ----------
+    const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+    function put(item) {
+      const all = kept.get(WAITING, []).filter((w) => !(item.what === "been" && w.what === "been" && w.trip === item.trip && w.date === item.date && w.name === item.name));
+      kept.set(WAITING, [...all, Object.assign({ key: newKey(), at: Date.now() / 1000 }, item)]);
+      return send_waiting();
+    }
+    let sending = false;
+    async function send_waiting() {
+      if (sending || !link.token) return;
+      sending = true;
+      let said = "", done = 0, tried = new Set();
+      try {
+        for (;;) {
+          const item = kept.get(WAITING, []).find((w) => !w.refused && !tried.has(w.key));
+          if (!item) break;
+          tried.add(item.key);
+          try {
+            const got = await talk(withUser("/api/app/" + item.what), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item) });
+            kept.set(WAITING, kept.get(WAITING, []).filter((w) => w.key !== item.key));
+            said = item.what === "been" ? said : got.said; done += 1; offline = false;
+          } catch (err) {
+            if (err.said) kept.set(WAITING, kept.get(WAITING, []).map((w) => w.key === item.key ? Object.assign(w, { refused: err.said }) : w));
+            else { if (err.refused) refusedLink(); else { offline = true; showOffline(); } break; }
+          }
+        }
+      } finally { sending = false; }
+      if (said) toast(done > 1 ? done + " things written down" : said);
+      showWaiting();
+      if (done) await loadSummary();
+    }
+    const label = (w) => w.what === "been" ? (w.been ? "Been there: " : "Not seen: ") + w.name : w.text;
+    function showWaiting() {
+      const all = kept.get(WAITING, []), no = all.filter((w) => w.refused).length, box = $("waitList");
+      $("waiting").hidden = !all.length || (sending && !offline && !no);
+      $("waitTitle").textContent = no === all.length ? "NineS could not use this" : all.length === 1 ? "1 thing waits for a signal" : all.length + " things wait for a signal";
+      $("waitSub").textContent = no === all.length ? "Change it, or take it out." : "Safe on this phone. It goes out by itself, with the time you wrote it.";
+      box.replaceChildren();
+      all.forEach((w) => {
+        const row = el("div", "wait"), text = el("div", "", label(w));
+        if (w.refused) text.appendChild(el("div", "why", w.refused));
+        row.appendChild(text);
+        const out = () => { kept.set(WAITING, kept.get(WAITING, []).filter((x) => x.key !== w.key)); showWaiting(); render(); };
+        if (w.refused && w.what !== "been") row.appendChild(button("small", "Change", () => { out(); openSheet(w.what, w.text, w.rating); }));
+        const x = button("small plain", "Take out", out); x.setAttribute("aria-label", "Take out: " + label(w)); row.appendChild(x);
+        box.appendChild(row);
+      });
+    }
+    window.addEventListener("online", send_waiting);
+    setInterval(() => { if (!document.hidden && kept.get(WAITING, []).some((w) => !w.refused)) send_waiting(); }, 20000);
+
+    // ---------- the sheet ----------
+    let kind = "cost", rating = 0;
+    for (let i = 1; i <= 5; i += 1) {
+      const b = button("", "", () => { rating = rating === i ? 0 : i; stars(); }, "star");
+      b.setAttribute("aria-label", i + (i === 1 ? " star" : " stars")); $("stars").appendChild(b);
+    }
+    function stars() { [...$("stars").children].forEach((b, i) => { b.className = i < rating ? "lit" : ""; b.setAttribute("aria-pressed", String(i + 1 === rating)); }); }
+    function pick(which) {
+      kind = which;
+      const c = summary && summary.costs, isCost = kind === "cost";
+      $("kCost").setAttribute("aria-pressed", String(isCost)); $("kNote").setAttribute("aria-pressed", String(!isCost));
+      $("cost").hidden = !isCost; $("note").hidden = $("stars").hidden = isCost;
+      $("hint").textContent = isCost ? (c ? "Goes to " + c.trip + ". Without a currency it is " + c.currency + "." : "Costs belong to a trip. Save one first, with /trip add in Discord.") : "Goes into your journal, with the place and the time.";
+      (isCost ? $("cost") : $("note")).focus();
+      ready();
+    }
+    const typed = () => (kind === "cost" ? $("cost") : $("note")).value.trim();
+    function ready() { $("save").disabled = !typed() || (kind === "cost" && !/\d/.test(typed())); }
+    function openSheet(which, text, stars_) {
+      const d = kept.get(DRAFT, {});
+      $("cost").value = which === "cost" && text ? text : d.cost || ""; $("note").value = which === "note" && text ? text : d.note || "";
+      rating = stars_ || d.rating || 0; stars();
+      if (!$("sheet").open) $("sheet").showModal();
+      pick(which || d.kind || (summary && summary.costs ? "cost" : "note"));
+    }
+    $("sheet").addEventListener("close", () => kept.set(DRAFT, { kind, cost: $("cost").value, note: $("note").value, rating }));
+    $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) $("sheet").close(); });
+    $("kCost").addEventListener("click", () => pick("cost"));
+    $("kNote").addEventListener("click", () => pick("note"));
+    $("cost").addEventListener("input", ready); $("note").addEventListener("input", ready);
+    $("later").addEventListener("click", () => $("sheet").close());
+    $("plus").addEventListener("click", () => openSheet());
+    $("form").addEventListener("submit", (e) => {
+      e.preventDefault(); ready();
+      if ($("save").disabled) return;
+      const item = kind === "cost" ? { what: "cost", text: typed() } : { what: "note", text: typed(), rating };
+      if (kind === "cost") $("cost").value = ""; else { $("note").value = ""; rating = 0; stars(); }
+      $("sheet").close();
+      put(item).then(() => { if (offline) toast("Safe on this phone. It goes out when there is a signal"); });
+    });
+
     // ---------- sending the location ----------
-    let lastSend = 0, watchId = null, wakeLock = null, lastWatchSend = 0;
+    let watchId = null, wakeLock = null, lastWatchSend = 0;
     function gpsProblem(err) {
       if (err && err.code === 1) return "Location is off for NineS. iPhone Settings › Privacy & Security › Location Services › Safari Websites › While Using.";
       if (err && err.code === 3) return "No GPS fix yet. Step outside or near a window and try again.";
@@ -321,55 +545,53 @@
     }
     async function send(pos, brief) {
       const c = pos.coords;
+      let data;
       try {
-        const res = await fetch("/api/location", {
-          method: "POST",
-          headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
-          body: JSON.stringify({ user_id: link.user_id, lat: c.latitude, lon: c.longitude, accuracy: c.accuracy,
-                                 force_briefing: !!brief, device: "NineS app" }),
+        data = await talk("/api/location", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: link.user_id, lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, force_briefing: !!brief, device: "NineS app" }),
         });
-        if (res.status === 401 || res.status === 403) { refusedLink(); return false; }
-        const data = await res.json();
-        if (!res.ok) { toast("NineS said no: " + (data.detail || res.status)); return false; }
-        lastSend = Date.now();
-        notice("");
-        const hood = data.neighborhood || data.city || "Unknown area";
-        $("place").textContent = data.city && data.city !== hood ? hood + ", " + data.city : hood;
-        $("placeSub").textContent = "Sent just now" + (data.country ? " · " + data.country : "") + (data.in_transit ? " · on the move" : "");
-        $("metrics").hidden = false;
-        $("acc").textContent = c.accuracy ? "±" + Math.round(c.accuracy) + " m" : "–";
-        if (data.weather) $("weather").textContent = data.weather.temp_f + "°F · " + data.weather.temp_c + "°C";
-        if (data.currency_rate_str) $("money").textContent = data.currency_rate_str;
-        if (data.emergency_number) $("sos").textContent = data.emergency_number;
-        if (watchId === null) pill("ok", "Sent");
-        if (brief) toast(data.briefing_sent ? "Your briefing is on its way to Discord" : "Sent. A briefing is already being written");
-        return true;
       } catch (err) {
-        pill("problem", "Offline");
-        toast("Can't reach NineS right now");
+        if (err.refused) refusedLink();
+        else if (err.said) toast("NineS said no: " + err.said);
+        else { pill("problem", "Offline"); toast("Can't reach NineS right now"); }
         return false;
       }
+      lastSend = Date.now();
+      notice("");
+      const hood = data.neighborhood || data.city || "Unknown area";
+      $("place").textContent = hood;
+      $("placeSub").textContent = [data.city !== hood && data.city, data.country].filter(Boolean).join(", ") + " · sent just now" +
+        (c.accuracy ? ", within " + Math.round(c.accuracy) + " m" : "") + (data.in_transit ? " · on the move" : "");
+      const facts = Object.assign({}, summary && summary.facts);
+      if (data.weather) { facts.weather = data.weather.temp_f + "°F · " + data.weather.temp_c + "°C"; facts.sky = data.weather.condition || ""; }
+      if (data.currency_rate_str) facts.rate = data.currency_rate_str;
+      if (data.emergency_number) facts.sos = data.emergency_number;
+      offline = false; renderFacts(facts);
+      if (watchId === null) pill("ok", "Sent");
+      if (brief) toast(data.briefing_sent ? "Your briefing is on its way to Discord" : "Sent. A briefing is already being written");
+      return true;
     }
     function once(btn, brief) {
       if (!navigator.geolocation) { notice("This browser cannot share its location."); return; }
-      const label = btn.textContent;
-      btn.disabled = true; btn.textContent = "Finding you…";
-      const done = () => { btn.disabled = false; btn.textContent = label; };
+      const label_ = btn.textContent;
+      btn.disabled = true; btn.textContent = "Looking…";
+      const done = () => { btn.disabled = false; btn.textContent = label_; };
       navigator.geolocation.getCurrentPosition(
         async (pos) => { const ok = await send(pos, brief); if (ok && !brief) toast("Checked in"); done(); },
         (err) => { notice(gpsProblem(err)); done(); },
         { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
     }
     function toggleLive() {
-      const btn = $("liveBtn");
-      if (watchId !== null) {
+      const btn = $("liveBtn"), on = watchId === null;
+      if (!on) {
         navigator.geolocation.clearWatch(watchId); watchId = null;
         if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
-        btn.textContent = "Live while open"; btn.classList.remove("on"); pill("", "Standby");
+        btn.textContent = "Live"; btn.classList.remove("on"); btn.setAttribute("aria-pressed", "false"); pill("", "Standby");
         return;
       }
       if (!navigator.geolocation) { notice("This browser cannot share its location."); return; }
-      btn.textContent = "Stop live"; btn.classList.add("on"); pill("live", "Live");
+      btn.textContent = "Stop"; btn.classList.add("on"); btn.setAttribute("aria-pressed", "true"); pill("live", "Live");
       if ("wakeLock" in navigator) navigator.wakeLock.request("screen").then((w) => { wakeLock = w; }).catch(() => {});
       watchId = navigator.geolocation.watchPosition(
         (pos) => { const now = Date.now(); if (now - lastWatchSend < 15000) return; lastWatchSend = now; send(pos, false); },
@@ -389,25 +611,27 @@
     async function loadStatus() {
       $("verdict").textContent = "Checking…";
       let data;
-      try { data = await getJSON("/health"); }
+      try { data = await talk("/health"); }
       catch (err) {
-        $("verdictCard").className = "card verdict problem";
+        $("verdictCard").className = "verdict problem";
         $("verdict").textContent = "I can't reach NineS";
-        $("verdictFoot").textContent = "The PC may be off or asleep. Try again in a minute.";
-        pill("problem", "Offline");
+        $("verdictFoot").textContent = "No signal here, or the PC is off or asleep. Try again in a minute.";
+        if (!savedAt) pill("problem", "Offline");
         return;
       }
       const c = data.checkup;
+      if (!c && data.status) {                         // the link is fine, NineS runs without its Discord half
+        $("verdictCard").className = "verdict watch"; $("verdict").textContent = "NineS is running"; $("verdictFoot").textContent = "It has no check-up to show right now."; return;
+      }
       if (!c) { $("verdict").textContent = "This link has no access"; $("verdictFoot").textContent = "Get a fresh one with /tracker in Discord."; return; }
-      $("verdictCard").className = "card verdict " + c.level;
+      $("verdictCard").className = "verdict " + c.level;
       $("verdict").textContent = WORDS[c.level] || c.level;
       $("verdictFoot").textContent = c.footer || "";
-      if (watchId === null) pill(c.level, WORDS[c.level] || c.level);
+      if (watchId === null && !offline) pill(c.level, WORDS[c.level] || c.level);
       const checks = $("checks"); checks.replaceChildren();
       (c.lines || []).forEach((line) => {
-        const row = el("div", "row");
+        const row = el("div", "row2"), body = el("div");
         row.appendChild(el("span", "tick " + line.level));
-        const body = el("div");
         body.appendChild(el("div", "", line.label)).style.fontWeight = "650";
         body.appendChild(el("div", "muted", line.text));
         row.appendChild(body); checks.appendChild(row);
@@ -421,35 +645,47 @@
     $("againBtn").addEventListener("click", loadStatus);
 
     // ---------- start ----------
-    $("forget").addEventListener("click", () => {
-      try { localStorage.removeItem(SAVED); } catch (err) { /* fine */ }
+    let sure = false;
+    $("forget").addEventListener("click", async () => {
+      const left = kept.get(WAITING, []).length;
+      if (left && !sure) { sure = true; toast((left === 1 ? "1 thing has" : left + " things have") + " not been sent yet. Tap again to forget them too"); return; }
+      [SAVED, LAST, WAITING, DRAFT].forEach((k) => kept.drop(k));
+      try {
+        for (const k of await caches.keys()) await caches.delete(k);
+        for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+      } catch (err) { /* this browser keeps none */ }
+      summary = null; link.token = ""; showWaiting();
+      ["plan", "costs"].forEach((id) => { $(id).hidden = true; });
+      $("facts").replaceChildren(); $("tripsCard").replaceChildren(); $("place").textContent = "Forgotten"; $("placeSub").textContent = "";
       toast("Forgotten. Open the link from Discord to use NineS again.");
     });
     const standalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
     const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    let installHidden = false;
-    try { installHidden = localStorage.getItem("nines_app_install_hidden") === "1"; } catch (err) { /* fine */ }
-    $("install").hidden = standalone || !iphone || installHidden;
-    $("installDone").addEventListener("click", () => {
-      $("install").hidden = true;
-      try { localStorage.setItem("nines_app_install_hidden", "1"); } catch (err) { /* fine */ }
-    });
+    $("install").hidden = standalone || !iphone || !!kept.get("nines_app_install_hidden", 0);
+    $("installDone").addEventListener("click", () => { $("install").hidden = true; kept.set("nines_app_install_hidden", 1); });
 
     if (!link.token) {
       notice("This app needs your private link. In Discord type /tracker and tap the “iPhone app” button.");
       pill("problem", "No link");
-      ["briefBtn", "onceBtn", "liveBtn", "againBtn"].forEach((id) => { $(id).disabled = true; });
+      $("place").textContent = "NineS";
+      ["briefBtn", "onceBtn", "liveBtn", "againBtn", "plus"].forEach((id) => { $(id).disabled = true; });
     } else {
       pill("", "Ready");
+      const last = kept.get(LAST, null);              // what the phone saw last is there at once; the fresh answer replaces it
+      if (last && last.data) { summary = last.data; savedAt = last.at; render(); }
       let first = "here";
       try { first = localStorage.getItem(TAB) || "here"; } catch (err) { /* fine */ }
+      showWaiting();
       showTab(["here", "trips", "status"].includes(first) ? first : "here");
-      if (first !== "status") loadStatus();     // the pill shows NineS's health from the start
+      send_waiting();
+      if (first !== "status") loadStatus();          // the pill shows NineS's health from the start
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) return;
         const open = document.querySelector(".tab[aria-selected='true']");
         if (open && loaders[open.dataset.tab]) loaders[open.dataset.tab]();
+        send_waiting();
       });
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/worker.js", { scope: "/app" }).catch(() => {});
     }
   </script>
 </body>

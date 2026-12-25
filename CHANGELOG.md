@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.3.0
+The iPhone app shows today's plan and takes costs and notes, with or without a signal.
+- Full notes: `docs/CHANGES_5.3.0.md`.
+
 ## 5.2.0
 Everything in the window can be larger: 110, 125 or 150 percent.
 - Full notes: `docs/CHANGES_5.2.0.md`.
