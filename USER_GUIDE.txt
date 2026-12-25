@@ -215,6 +215,11 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 5.9.0 (see docs\CHANGES_5.9.0.md)
+==============================================================================
+Today's plan, costs and the search over everything work on Discord.
+
+==============================================================================
 WHAT CHANGED IN 5.8.0 (see docs\CHANGES_5.8.0.md)
 ==============================================================================
 The NineS page became a list that shows how each thing stands, with one part

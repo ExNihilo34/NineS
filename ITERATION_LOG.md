@@ -282,3 +282,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: the state of everything at a glance; settings in Ctrl+K.
 - Tests: 1053 passed.
 
+## 5.9.0 (2026-12-24)
+- Goal: the day and the money where the traveler already is.
+- Look upgrade: compact cards with one marked next step and a bar for the budget.
+- Ease-of-use upgrade: a cost in one plain sentence.
+- Tests: 1083 passed.
+

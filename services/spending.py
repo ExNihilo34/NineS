@@ -24,6 +24,10 @@ SIGNS = {"€": "EUR", "£": "GBP", "¥": "JPY", "₩": "KRW", "₹": "INR", "�
 DOLLARS = {"USD", "CAD", "AUD", "NZD", "SGD", "HKD", "TWD", "MXN", "ARS", "CLP", "COP", "BBD", "BSD", "BZD", "BMD", "FJD", "JMD", "NAD", "TTD", "XCD"}
 CODES = DOLLARS | set(SIGNS.values()) | set("CNY CHF SEK NOK DKK ISK HUF RON BGN RSD ALL MKD BAM GEL AMD AZN KZT UZS AED SAR QAR OMR BHD KWD JOD EGP MAD TND DZD ZAR KES TZS UGX RWF "
                                             "ETB GHS NGN XOF XAF MUR SCR MGA BWP MZN ZMW LKR NPR PKR BDT MMK LAK KHR MYR IDR BND MOP MNT PEN BOB UYU PYG CRC GTQ HNL NIO PAB DOP CUP XPF UAH MDL".split())
+# Money by its name, right after the amount: the first code is meant, unless the traveler is where one of the others is the money.
+NAMES = {"euro": "EUR", "yen": "JPY", "dollar": "USD " + " ".join(sorted(DOLLARS - {"USD"})), "buck": "USD CAD AUD NZD", "pound": "GBP EGP", "quid": "GBP", "won": "KRW", "baht": "THB", "dong": "VND",
+         "lira": "TRY", "zloty": "PLN", "peso": "MXN PHP ARS CLP COP UYU DOP CUP", "rupee": "INR LKR NPR PKR", "franc": "CHF XOF XAF XPF", "dirham": "AED MAD", "real": "BRL", "reais": "BRL",
+         "yuan": "CNY", "rand": "ZAR", "ringgit": "MYR", "shekel": "ILS", "forint": "HUF"}
 MOST = 1000
 LARGEST = 1e10
 _AMOUNT = re.compile(r"(?<![\w.,])\d[\d.,' \u00a0\u202f]*(?<=\d)")
@@ -83,6 +87,10 @@ def _sign(line: str, hit: re.Match, local: str) -> Optional[tuple[str, int, int]
     left, right = re.search(r"(?:^|\s)([A-Za-z]{3})\s?$", before), re.match(r"\s?([A-Za-z]{3})(?!\w)", after)
     if right and _code(right[1], local):
         return right[1].upper(), hit.start(), hit.end() + right.end()
+    name = re.match(r"\s?([A-Za-z]{3,8}?)s?(?!\w)(?!\s+of\b)", after)       # "2 pounds of cherries" is a weight
+    if name and name[1].lower() in NAMES:
+        codes = NAMES[name[1].lower()].split()
+        return local if local in codes else codes[0], hit.start(), hit.end() + name.end()
     if left and _code(left[1], local):
         return left[1].upper(), left.start(1), hit.end()
     return None

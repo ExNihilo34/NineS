@@ -23,7 +23,7 @@ from services.agent import TravelCompanionAgent
 from services.location import LocationService, extract_shared_location
 from services.fleet_gate import OWNER, PEER
 from services.llm import usage_scope
-from services import checklist, notices, meeting as meeting_room
+from services import checklist, notices, on_discord, meeting as meeting_room
 from services import metrics
 from services import partners
 from services import trip as trips
@@ -408,6 +408,13 @@ WHATS_NEW = {
         '• Click a line and only that part opens beside it. No more scrolling past everything to reach one switch.\n'
         '• **Ctrl+K finds a setting.** Type "radius" or "countdown" and it opens at the right line.'
     ),
+    "5.9.0": (
+        '🆕 **5.9.0**: your day and your money, here on Discord.\n'
+        '• `/today` shows today\'s plan: what is next with the way there, what is booked, and the money left for the day. One tap says "been there".\n'
+        '• Write *spent 12.50 on lunch* and it is in your trip. `/spent` does the same and shows the sum so far.\n'
+        '• `/find` looks through everything of yours: bookings, notes, stops, costs, phrases. Only you see the answer.\n'
+        '• *1500 yen ramen* is yen now. The word was read past, and the amount was taken for the local money.'
+    ),
 }
 
 
@@ -595,7 +602,7 @@ def tracker_message(url: str, api_url: str, owntracks_url: str, uid: int, token:
 HELP_START = (            # 2.8.0: the "start here" card of /help
     ("💬 Ask anything", "*Where should I eat?* · *Is it safe to walk here at night?* · *What's on tonight?* A photo of a menu or sign works too."),
     ("📍 Share your location", "`/tracker` connects your phone once. After that I know where you are and brief you on new places."),
-    ("✈️ Plan a trip", "*I'm going to Tokyo March 3 to 10* saves it. *Plan my Tokyo trip* builds it day by day. `/trip list` shows all."),
+    ("✈️ Plan a trip", "*I'm going to Tokyo March 3 to 10* saves it. *Plan my Tokyo trip* builds it day by day. `/trip list` shows all. On the way, `/today` shows what is next, and `/spent` writes down a cost like *12.50 lunch*."),
     ("📓 Keep a journal", "`/log` saves a moment, `/journal` shows the day, `/recap` tells the story of a trip."),
     ("🩺 Is everything OK?", "`/health` checks me over. `/whatsnew` shows what changed. `/settings view` shows what you can tune."),
 )
@@ -716,6 +723,8 @@ PRESENCE = "the map"            # Discord shows "Watching the map" next to NineS
 class TravelCompanionBot(commands.Bot):
     """NineS Discord Travel Companion Bot with Camera Vision, Travel Journal, and Autonomous Strategy."""
 
+    pocket: Any = None                                   # 5.9.0: services.phone.Phone, set by run.py; /today, /spent and /find ask it
+
     def __init__(
         self,
         config: Config,
@@ -762,6 +771,7 @@ class TravelCompanionBot(commands.Bot):
         # Set by run.py: the same facts /health on the web server shows (2.1.0: also behind the /health command).
         self.status_report: Optional[Callable[[], Any]] = None
         self._register_commands()
+        on_discord.register(self)
 
     def set_ready_callback(self, fn: Optional[Callable[[], object]]) -> None:
         """Register what to run once Discord has connected (the heartbeat start)."""
@@ -1294,6 +1304,10 @@ class TravelCompanionBot(commands.Bot):
                     logger.warning("Could not look up the shared location; answering anyway: %s", exc)
 
             asked_at = time.monotonic()
+            cost = None if images else await on_discord.said_cost(self.pocket, message.author.id, content, message.id)
+            if cost is not None:                        # 5.9.0: "spent 12.50 on lunch" is written down, not discussed
+                await reply_channel.send(embed=cost)
+                return
             try:
                 reply = await self.agent.ask(
                     message.author.id, content, images=images if images else None
@@ -2926,7 +2940,9 @@ class TravelCompanionBot(commands.Bot):
             "something indoors\")\n"
             "• As many trips as you like: `/trip list` · `show` · `ready` · `edit` · `use` · `remove` · `restore`\n"
             "• `/itinerary` still works for the trip in focus (`save` keeps a copy in its own thread)\n"
-            "• While you're there, my live briefings know today's plan"
+            "• While you're there, my live briefings know today's plan. `/today`: what is next, the way there and what is booked · "
+            "\"spent 12.50 on lunch\" or `/spent` writes down a cost\n"
+            "• `/find` looks through everything of yours: bookings, notes, stops, costs"
         ))
         e1.add_field(name="🌍 Other places", inline=False, value=(
             "• Ask about anywhere, not only where your phone is: \"any good spots in Wedding?\", \"best ramen "

@@ -461,6 +461,8 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
             desk_link = DeskLink(desk, cfg.db_path.parent, cfg.desk_port)
             from services.phone import Phone
             phone_side["is"] = Phone(desk, cfg.db_path.parent)
+            if bot is not None:
+                bot.pocket = phone_side["is"]           # 5.9.0: /today, /spent and /find on Discord
         except Exception:
             logger.exception("The desktop link could not be set up (NineS keeps working)")
 
