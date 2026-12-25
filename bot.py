@@ -396,6 +396,12 @@ WHATS_NEW = {
         '• **Save as a booklet** makes a PDF with the map, your days and your notes, to keep or to send to someone. Booking codes stay out.\n'
         '• What an iPhone app can ask of NineS is now written down and stays the same from here on.'
     ),
+    "5.7.0": (
+        '🆕 **Near me, on the phone**\n'
+        '• The iPhone page has a row of buttons for what a traveler needs: food, coffee, a restroom, a pharmacy, cash, groceries, or any word you type. Touch a place and Maps takes you there.\n'
+        '• **Kept** shows the places you like, sorted by how far they are from you. That works without a signal, too.\n'
+        "• Touch the star beside a place to keep it. It is on the PC's map a moment later."
+    ),
 }
 
 

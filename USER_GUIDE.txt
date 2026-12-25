@@ -215,6 +215,11 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 5.7.0 (see docs\CHANGES_5.7.0.md)
+==============================================================================
+The iPhone page finds what is around, and carries the kept places.
+
+==============================================================================
 WHAT CHANGED IN 5.6.0 (see docs\CHANGES_5.6.0.md)
 ==============================================================================
 A trip can be looked back on, day by day, and kept as a booklet.

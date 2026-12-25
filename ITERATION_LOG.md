@@ -268,5 +268,11 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Goal: something is left of a trip when it is over.
 - Look upgrade: a trip as one sentence and a line of days, with each day's way on the map; a printed page with a light map.
 - Ease-of-use upgrade: a trip that is over opens with what happened, not with a packing list.
-- Tests: 1044 passed.
+- Tests: 1047 passed.
+
+## 5.7.0 (2026-12-24)
+- Goal: the phone answers the question one has on the street.
+- Look upgrade: a row of round buttons and a quiet list with gold stars, in the colors of the desktop's map.
+- Ease-of-use upgrade: from three steps in Discord to one tap; kept places in the pocket.
+- Tests: 1050 passed.
 

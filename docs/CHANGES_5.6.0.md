@@ -19,10 +19,10 @@ The task: "What did we do in Lisbon, and can I send it to my sister?" One way wa
 - The booklet was opened and looked at: one page and three pages, with the map, and once without map pictures.
 - 10 new tests in the engine and 3 for the booklet, which run in the desktop's own Python and passed there.
 - Not tried: the Windows window that asks where to save, a trip of more than four days, printing.
-- 1044 passed.
+- 1047 passed.
 
 ## Iteration log entry
 - Goal: something is left of a trip when it is over.
 - Look upgrade: a trip as one sentence and a line of days, with each day's way on the map; a printed page with a light map.
 - Ease-of-use upgrade: a trip that is over opens with what happened, not with a packing list.
-- Tests: 1044 passed.
+- Tests: 1047 passed.

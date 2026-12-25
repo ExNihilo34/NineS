@@ -471,14 +471,20 @@ class Desk:
             rows = await search_places(self.location, focus, [category], fetch, filters)
             center, label = (focus.lat, focus.lon), focus.label
         else:
-            state = await self._need_fix()
+            state = await self._state()
+            if params.get("lat") is not None:                 # 5.7.0: the phone asks from where it is now
+                center = _point(params)
+                close = self._has_fix(state) and meters(*center, state.latitude, state.longitude) < 400
+                label = place_label(state.neighborhood, state.city) if close else "where your phone was"
+            else:
+                state = await self._need_fix()
+                center, label = (state.latitude, state.longitude), place_label(state.neighborhood, state.city)
             try:
-                rows = await self.location.find_nearby_places(state.latitude, state.longitude, category=category,
+                rows = await self.location.find_nearby_places(*center, category=category,
                                                               radius_m=radius, limit=fetch, filters=filters)
             except RuntimeError as exc:
                 logger.warning("Desk: place search failed (%s)", exc)
                 raise DeskError("The map services are busy right now. Try again in a minute.") from None
-            center, label = (state.latitude, state.longitude), place_label(state.neighborhood, state.city)
         clock = await self._clock(*center) if any(p.hours for p in rows) else None
         places = [{**nearby_dict(p, clock), "raw_hours": p.hours or ""} for p in rows]
         places = open_first(places)[:limit] if filters.open_now else places[:limit]

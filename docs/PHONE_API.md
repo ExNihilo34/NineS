@@ -1,7 +1,7 @@
 # What a phone can ask of NineS
 
 This is the whole interface a phone app has: the iPhone page at `/app` uses nothing else, and neither should any other app.
-It has been the same since 5.4.0 and stays that way: fields may be added, none is taken away or renamed
+What is here stays: things may be added (5.7.0 added places around and kept places), none is taken away or renamed
 (`tests/unit/test_phone_contract.py` holds it to that).
 
 ## Address and sign-in
@@ -34,7 +34,8 @@ Everything for the first screen and the trips. Ask when the app opens and after 
     "trip": "Lisbon, Portugal", "currency": "EUR", "today": 38.83, "each": 205.96, "total": 320.95, "budget": 900.0,
     "latest": [{"what": "Breakfast", "amount": 6.4, "currency": "EUR", "usd": 7.44}]
   },
-  "trips": [{"title": "Lisbon, Portugal", "dates": "Thu Dec 24 – Sun Dec 27, 2026", "countdown": "starts today", "state": "now", "focus": true, "notes": 0, "places": 11, "planned": true}]
+  "trips": [{"title": "Lisbon, Portugal", "dates": "Thu Dec 24 – Sun Dec 27, 2026", "countdown": "starts today", "state": "now", "focus": true, "notes": 0, "places": 11, "planned": true}],
+  "kept": [{"id": "0f3c", "name": "Museu Nacional do Azulejo", "kind": "Museum", "note": "Closed on Mondays.", "been": false, "lat": 38.7249, "lon": -9.1139, "go": "https://www.google.com/maps/dir/?api=1&..."}]
 }
 ```
 
@@ -43,6 +44,8 @@ Everything for the first screen and the trips. Ask when the app opens and after 
 - `booked[].now` is `begin`, `stay` or `leave`. `kind` is one of `flight`, `train`, `bus`, `ferry`, `car`, `stay`, `table`, `ticket`, `other`; treat an unknown one as `other`.
 - `today`, `each`, `total`, `budget` in `costs` are US dollars. `each` is what one day may cost, `null` without a budget and dates. `usd` is `null` when no rate was known.
 - `state` of a trip is `now`, `upcoming`, `past` or `undated`.
+- `kept` (5.7.0) is the list of places the traveler wants to remember, the newest first, up to 100. They have a spot on the map, so a phone can sort them by distance and works without a signal.
+  A server without it is older than 5.7.0: hide the search around as well.
 - Where the traveler is comes as a name, never as coordinates. Booking codes and booking notes are never sent. That is on purpose.
 
 ### `GET /api/app/phrases`
@@ -73,6 +76,8 @@ With the token: `{"ok": true, "status": "ok", "checkup": {"level": "ok", "footer
 | `/api/app/been` | `{"key", "at", "trip": today.id, "date": today.date, "name": places[].name, "been": true}` |
 | `/api/app/say` | `{"code": "PT", "country": "Portugal", "text": "Is this seat free?"}`, or `"essentials": true` in place of `text`. Takes up to two minutes; one at a time. Answers `{"id", "added"}` and the whole phrasebook as above. |
 
+| `/api/app/keep` (5.7.0) | `{"key", "at", "place": {"name", "kind", "address", "lat", "lon"}}` keeps a place, as it came from a search. `{"key", "at", "keep": false, "id": "0f3c"}` takes it off the list. |
+
 - `key`: 8 to 40 random characters, made once for each item. `at`: seconds since 1970, when it was written.
 - **Write it down on the phone first, then send.** Sending the same `key` again is safe: it is written once and answered with `"again": true`. An item may wait up to 30 days; NineS
   files it on the day and at the place where it was written. A newer `been` for the same stop replaces the one that waits.
@@ -85,9 +90,26 @@ With the token: `{"ok": true, "status": "ok", "checkup": {"level": "ok", "footer
 | 429 | More than 60 in a minute. Keep it and try again in a minute. |
 | 5xx, or no answer | Keep it and try again later, with the same `key`. |
 
+## Places around (5.7.0)
+
+`POST /api/app/near` with the token in the header and `{"what": "cafe", "lat": 38.7118, "lon": -9.13, "open_now": false}`. It writes nothing down and needs no `key`.
+
+```json
+{
+  "what": "Cafe",
+  "places": [{"id": "9b1e", "name": "Quiosque Portas do Sol", "kind": "Cafe", "miles": 0.04, "walk": 1, "open": false, "hours": "Opens at 9 AM", "address": "Largo das Portas do Sol",
+              "lat": 38.7121, "lon": -9.1301, "go": "https://www.google.com/maps/dir/?api=1&...", "kept": false}]
+}
+```
+
+- `what` is any word: `ramen`, `a playground`. These always work: `restaurant`, `cafe`, `restroom`, `pharmacy`, `atm`, `supermarket`, `hospital`, `transit`, `bakery`, `viewpoint`.
+- `lat` and `lon` are where the phone is. Without them NineS uses the last place it heard. The spot is used for this search and not kept as the traveler's location.
+- `open` is `null` when nobody knows; `hours` is then empty or the hours as written on the map. The closest come first, up to ten.
+- It can take 20 seconds, the free map services are slow at times. **422** with "The map services are busy right now" means: offer to try again.
+
 ## What a phone cannot do
 
-Searching for places, asking NineS a question, changing a trip or reading the journal are not offered to phones. They would need the desktop's own link,
+Asking NineS a question, changing a trip or reading the journal are not offered to phones. They need the desktop's own link,
 which is never reachable from outside the computer. In a native app, leave them out rather than show a button that cannot work.
 
 ## Where the phone is

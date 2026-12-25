@@ -1,13 +1,14 @@
 """5.3.0: what the iPhone page may ask of NineS.
 
 The phone page is reachable from the internet (behind the private link), the desktop's link is not. So the page does not
-get the desktop's actions: it gets these six, and nothing else can be called from there.
+get the desktop's actions: it gets these, and nothing else can be called from there.
 
 * `look`: today's plan, what is booked today, the trip's money in four numbers, weather, rate and emergency number.
   Never where the traveler is as coordinates, never a booking's code or notes.
 * `cost`, `note`, `been`: write down a cost, a journal note, or a stop that was seen.
 * `book`: the phrasebook, for reading without a signal (5.4.0). `say`: put one more sentence, or the twelve essentials,
   into the language of a country; one at a time.
+* `near`: places of one kind around the spot the phone names (5.7.0). `keep`: keep one of them, or take it off again.
 
 A phone without a signal keeps what was written and sends it later, maybe twice when an answer got lost on the way.
 Every item carries its own key and the time it was written: a key is used once, and late items get the day and the place
@@ -22,7 +23,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-from services import spending
+from services import keeps, spending
 from services import today as today_plan
 from services import trip as trips
 from services.desk import DeskError
@@ -34,6 +35,7 @@ logger = logging.getLogger("nines.phone")
 
 REMEMBERED = 400                 # keys of items already written down
 OLDEST = 30 * 86400              # an item may wait this long on the phone
+KEPT = 100                       # kept places the phone carries
 LATE = 15 * 60                   # older than this: file it where the traveler was then, not where they are now
 
 
@@ -72,7 +74,7 @@ class Phone:
                 logger.info("Phone: weather and money facts are slow, left out this time")
         zone = facts.pop("zone", "")
         plan = d._today(state, focus, [s for s in stops if today_plan.local_date(zone, s.last_seen_at) == today_plan.local_date(zone)], zone)
-        out: dict = {"version": d.version, "facts": facts, "today": None, "costs": None}
+        out: dict = {"version": d.version, "facts": facts, "today": None, "costs": None, "kept": [self._kept(p) for p in keeps.latest()[:KEPT]]}
         if plan:
             out["today"] = {
                 "id": plan["id"], "trip": plan["trip"], "date": plan["date"], "label": plan["label"], "title": plan["title"], "next": plan["next"],
@@ -121,11 +123,39 @@ class Phone:
                 raise PhoneError(str(exc)) from exc
         return {**done, **await self.book()}
 
+    # --- places around ---
+    @staticmethod
+    def _kept(p: dict) -> dict:
+        return {"id": p["id"], "name": p["name"], "kind": p.get("category") or "", "note": p.get("note") or "", "been": bool(p.get("been")),
+                "lat": p["lat"], "lon": p["lon"], "go": build_directions_url(p["name"], p["lat"], p["lon"])}
+
+    async def near(self, params: dict) -> dict:
+        """The verified places of one kind, the closest first. No model is asked, and the phone's spot is not kept as its location."""
+        wanted = {"what": str(params.get("what") or "")[:80], "open_now": params.get("open_now") is True, "limit": 10}
+        if params.get("lat") is not None:
+            wanted.update(lat=params["lat"], lon=params.get("lon"))
+        try:
+            got = await self.desk.nearby(wanted)
+        except DeskError as exc:
+            raise PhoneError(str(exc)) from exc
+        mine = {p["id"] for p in keeps.latest()}
+        return {"what": got["what"], "places": [
+            {"id": p["key"], "name": p["name"], "kind": p["category"] or "", "miles": p["miles"], "walk": p["walk"], "open": p["open"], "hours": p["hours"],
+             "address": p["address"], "lat": p["lat"], "lon": p["lon"], "go": build_directions_url(p["name"], p["lat"], p["lon"]), "kept": p["key"] in mine}
+            for p in got["places"]]}
+
+    async def _place(self, params: dict, at: float) -> str:
+        if params.get("keep") is False:
+            return f"Off your list: {(await self.desk.keep_drop({'id': params.get('id')}))['name']}"
+        p = params.get("place") if isinstance(params.get("place"), dict) else {}
+        done = await self.desk.keep({"place": {"name": p.get("name"), "category": p.get("kind"), "address": p.get("address"), "lat": p.get("lat"), "lon": p.get("lon")}})
+        return f"Kept: {done['name']}"
+
     # --- writing ---
     async def write(self, what: str, params: dict) -> dict:
         """One item from the phone. The same key twice is written once and answered the same way."""
         key = str(params.get("key") or "")[:40]
-        do = {"cost": self._cost, "note": self._note, "been": self._been}.get(what)
+        do = {"cost": self._cost, "note": self._note, "been": self._been, "keep": self._place}.get(what)
         if do is None:
             raise PhoneError("The phone page doesn't know that.")
         if len(key) < 8:

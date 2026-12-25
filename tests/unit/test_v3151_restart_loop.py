@@ -29,9 +29,17 @@ def test_a_child_that_lives_on_does_not_stop_the_loop(tmp_path):
     loop = subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(tmp_path / "windows" / "service_loop.ps1")],
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)
     log, end = tmp_path / "logs" / "service.err.log", time.time() + 20
+
+    def exits():
+        try:
+            return log.read_text(errors="replace").count("exited with code 7")
+        except (FileNotFoundError, PermissionError):              # not there yet, or PowerShell is writing the line right now
+            return 0
     try:
-        while time.time() < end and not (log.exists() and log.read_text(errors="replace").count("exited with code 7") >= 2):
+        seen = exits()
+        while time.time() < end and seen < 2:
             time.sleep(0.3)
-        assert log.read_text(errors="replace").count("exited with code 7") >= 2
+            seen = exits()
+        assert seen >= 2
     finally:
         loop.kill()

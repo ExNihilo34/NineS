@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.7.0
+The iPhone page finds what is around, and carries the kept places.
+- Full notes: `docs/CHANGES_5.7.0.md`.
+
 ## 5.6.0
 A trip can be looked back on, day by day, and kept as a booklet.
 - Full notes: `docs/CHANGES_5.6.0.md`.

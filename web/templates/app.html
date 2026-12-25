@@ -154,6 +154,12 @@
     .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -18px 12px; padding: 4px 18px; scrollbar-width: none; } .chips button { flex: none; }
     .chosen { border-color: var(--accent); color: var(--accent); }
     .asking { display: flex; gap: 8px; margin-bottom: 8px; } .asking input { font-size: 1.05rem; border-radius: 999px; min-width: 0; } .asking button { flex: none; min-width: 104px; }
+    .near { margin-top: 26px; } .near h2 { margin-bottom: 8px; } .near .chips { margin-bottom: 4px; }
+    .spot { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--border); padding: 6px 0; }
+    .spot:first-child { border-top: 0; }
+    .spot a { flex: 1; min-width: 0; min-height: 52px; padding: 6px 0; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+    .spot b { font-weight: 650; } .spot .open { color: var(--good); font-weight: 600; } .spot .shut { color: var(--bad); font-weight: 600; }
+    .spot button { flex: none; border: 0; background: none; padding: 0; width: 48px; color: var(--muted); } .spot button.lit { color: var(--gold); } .spot button.lit svg { fill: currentColor; }
     .phrase { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 14px 0; font-weight: 500; }
     .phrase:first-child { border-top: 0; } .phrase span { display: block; }
     .phrase .local { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; } .sound { color: var(--accent); }
@@ -170,6 +176,7 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-go" viewBox="0 0 24 24"><path d="M20 4 4 11l7 2 2 7z"/></symbol>
     <symbol id="i-tick" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.8l-5.3 2.9 1.1-5.9L3.5 9.7l5.9-.8z"/></symbol>
   </svg>
 
@@ -201,6 +208,15 @@
     </div>
     <p class="muted" id="how" style="margin-top:14px" hidden><b>Brief me</b> sends a neighborhood briefing to Discord. <b>Check in</b> only tells NineS where you are.
       <b>Live</b> keeps telling it while this app is open. With the app closed, OwnTracks does that.</p>
+    <div class="near" id="near">
+      <h2>Near me</h2>
+      <div id="nearChips" class="chips" role="group" aria-label="What are you looking for?"></div>
+      <form id="nearForm" class="asking" novalidate hidden>
+        <input id="nearText" placeholder="Ramen, a bakery, a playground…" autocomplete="off" enterkeyhint="search" maxlength="80" aria-label="What are you looking for?" />
+        <button class="main small" type="submit">Find</button>
+      </form>
+      <div id="nearList" aria-live="polite"></div>
+    </div>
     <div id="plan" class="block" hidden></div>
     <div id="costs" class="block" hidden></div>
   </section>
@@ -379,6 +395,7 @@
         $("placeSub").textContent = h ? [...parts.slice(1), h.country].filter((x, i, a) => x && a.indexOf(x) === i && x !== parts[0]).join(", ") + " · heard " + ago(age) : "Tap Check in to tell NineS where you are.";
       }
       renderFacts(summary.facts || {});
+      renderNear();
       renderPlan(summary.today);
       renderCosts(summary.costs);
       renderTrips(summary.trips || []);
@@ -474,7 +491,8 @@
     // ---------- writing down: kept on the phone first, then sent. Nothing is lost without a signal ----------
     const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
     function put(item) {
-      const all = kept.get(WAITING, []).filter((w) => !(item.what === "been" && w.what === "been" && w.trip === item.trip && w.date === item.date && w.name === item.name));
+      const all = kept.get(WAITING, []).filter((w) => !(item.what === "been" && w.what === "been" && w.trip === item.trip && w.date === item.date && w.name === item.name)
+        && !(item.what === "keep" && w.what === "keep" && w.name === item.name));
       kept.set(WAITING, [...all, Object.assign({ key: newKey(), at: Date.now() / 1000 }, item)]);
       return send_waiting();
     }
@@ -502,7 +520,7 @@
       showWaiting();
       if (done) await loadSummary();
     }
-    const label = (w) => w.what === "been" ? (w.been ? "Been there: " : "Not seen: ") + w.name : w.text;
+    const label = (w) => w.what === "been" ? (w.been ? "Been there: " : "Not seen: ") + w.name : w.what === "keep" ? (w.keep ? "Keep: " : "Take off the list: ") + w.name : w.text;
     function showWaiting() {
       const all = kept.get(WAITING, []), no = all.filter((w) => w.refused).length, box = $("waitList");
       $("waiting").hidden = !all.length || (sending && !offline && !no);
@@ -514,7 +532,7 @@
         if (w.refused) text.appendChild(el("div", "why", w.refused));
         row.appendChild(text);
         const out = () => { kept.set(WAITING, kept.get(WAITING, []).filter((x) => x.key !== w.key)); showWaiting(); render(); };
-        if (w.refused && w.what !== "been") row.appendChild(button("small", "Change", () => { out(); openSheet(w.what, w.text, w.rating); }));
+        if (w.refused && ["cost", "note"].includes(w.what)) row.appendChild(button("small", "Change", () => { out(); openSheet(w.what, w.text, w.rating); }));
         const x = button("small plain", "Take out", out); x.setAttribute("aria-label", "Take out: " + label(w)); row.appendChild(x);
         box.appendChild(row);
       });
@@ -562,6 +580,79 @@
       $("sheet").close();
       put(item).then(() => { if (offline) toast("Safe on this phone. It goes out when there is a signal"); });
     });
+
+    // ---------- Near me: one tap for what a traveler needs, and the kept places, which need no signal ----------
+    const NEEDS = [["kept", "Kept", "star"], ["restaurant", "Food"], ["cafe", "Coffee"], ["restroom", "Restroom"], ["pharmacy", "Pharmacy"], ["atm", "Cash"], ["supermarket", "Groceries"], ["other", "Other", "find"]];
+    let need = "", found = null, spot = null, nearSay = "", asked = 0, failed = false;
+    // Where the phone is, for the distances. A fix up to a minute old will do; without one NineS uses the last place it heard.
+    const whereAmI = () => new Promise((ok) => {
+      if (spot && Date.now() - spot.at < 60000) { ok(spot); return; }
+      if (!navigator.geolocation) { ok(null); return; }
+      navigator.geolocation.getCurrentPosition((p) => { spot = { lat: p.coords.latitude, lon: p.coords.longitude, at: Date.now() }; ok(spot); }, () => ok(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+    });
+    function milesTo(p) {
+      const r = Math.PI / 180, a = Math.sin((p.lat - spot.lat) * r / 2) ** 2 + Math.cos(p.lat * r) * Math.cos(spot.lat * r) * Math.sin((p.lon - spot.lon) * r / 2) ** 2;
+      return 7917.5 * Math.asin(Math.sqrt(a));
+    }
+    const far = (m) => (m < 0.1 ? Math.max(1, Math.round(m * 52.8)) * 100 + " ft" : m < 100 ? m.toFixed(1) + " mi" : Math.round(m).toLocaleString("en-US") + " mi");
+    // A star touched without a signal counts here at once.
+    function keptNow() {
+      let all = (summary && summary.kept) || [];
+      kept.get(WAITING, []).forEach((w) => { if (w.what === "keep" && !w.refused) all = w.keep ? [w.place, ...all.filter((p) => p.id !== w.place.id)] : all.filter((p) => p.id !== w.id); });
+      return all;
+    }
+    function star(p) {
+      const has = keptNow().some((k) => k.id === p.id), b = el("button", has ? "lit" : ""); b.type = "button"; b.appendChild(icon("star"));
+      b.setAttribute("aria-pressed", String(has)); b.setAttribute("aria-label", (has ? "Take off your list: " : "Keep: ") + p.name);
+      b.addEventListener("click", () => {
+        put(has ? { what: "keep", keep: false, id: p.id, name: p.name } : { what: "keep", keep: true, name: p.name, place: { id: p.id, name: p.name, kind: p.kind, address: p.address || "", note: "", been: false, lat: p.lat, lon: p.lon, go: p.go } });
+        renderNear();
+      });
+      return b;
+    }
+    function renderNear() {
+      const chips = $("nearChips"), list = $("nearList"); $("near").hidden = !summary || !summary.kept;      // a NineS before 5.7.0 has none of this
+      if (!chips.children.length) NEEDS.forEach(([key, name, ico]) => { const b = button("small", name, () => look(key), ico); b.dataset.need = key; chips.appendChild(b); });
+      [...chips.children].forEach((b) => { const on = b.dataset.need === need; b.setAttribute("aria-pressed", String(on)); b.classList.toggle("chosen", on); });
+      $("nearForm").hidden = need !== "other";
+      list.replaceChildren();
+      let rows = need === "kept" ? keptNow() : found || [];
+      if (need === "kept" && spot) rows = rows.map((p) => Object.assign({}, p, { miles: milesTo(p) })).sort((a, b) => a.miles - b.miles);
+      if (need) rows.slice(0, 30).forEach((p) => {
+        const row = el("div", "spot"), a = el("a"), sub = el("div", "muted");
+        if (/^https:\/\//.test(p.go)) { a.href = p.go; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+        a.appendChild(el("b", "", p.name));
+        const parts = [p.miles !== undefined ? far(p.miles) : "", p.walk && p.walk <= 60 ? p.walk + " min walk" : "", p.kind].filter(Boolean).join(" · ");
+        sub.appendChild(document.createTextNode(parts));
+        if (p.open === true || p.open === false) { sub.appendChild(document.createTextNode(parts ? " · " : "")); sub.appendChild(el("span", p.open ? "open" : "shut", p.hours && p.hours.length < 40 ? p.hours : p.open ? "Open" : "Closed")); }
+        a.appendChild(sub); if (p.note) a.appendChild(el("div", "muted", p.note));
+        row.appendChild(a); row.appendChild(star(p)); list.appendChild(row);
+      });
+      if (need === "kept" && !rows.length) nearSay = "Nothing kept yet. Touch the star beside a place, here or on the PC.";
+      if (nearSay && need) list.appendChild(el("p", "muted", nearSay));
+    }
+    async function look(what, text) {
+      if (what === need && what !== "other" && !failed) { need = ""; renderNear(); return; }                              // the same button puts the list away
+      need = what; found = null; nearSay = ""; failed = false; const mine = ++asked;
+      if (what === "other" && !text) { renderNear(); $("nearText").focus(); return; }
+      if (what !== "kept") nearSay = "Looking around you…";
+      renderNear();
+      const at = await whereAmI();
+      if (mine !== asked) return;
+      if (what === "kept") { renderNear(); return; }
+      try {
+        const got = await talk(withUser("/api/app/near"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ what: text || what }, at ? { lat: at.lat, lon: at.lon } : {})) }, 45000);
+        if (mine !== asked) return;
+        found = got.places; offline = false;
+        nearSay = found.length ? (at ? "" : "Around the last place NineS heard. For where you are now, allow the location.") : "Nothing found within a walk.";
+      } catch (err) {
+        if (mine !== asked) return;
+        if (err.refused) refusedLink();
+        failed = true; nearSay = err.said || "A search needs a signal. Your kept places work without one.";
+      }
+      renderNear();
+    }
+    $("nearForm").addEventListener("submit", (e) => { e.preventDefault(); const t = $("nearText").value.trim(); if (t) { $("nearText").blur(); look("other", t); } });
 
     // ---------- Say it: the phrasebook, all of it on the phone ----------
     let book = kept.get(BOOK, null), bookAt = 0, saying = false, words = null;
