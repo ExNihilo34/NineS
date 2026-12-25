@@ -264,3 +264,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: move, take out and put in, at once, with Undo.
 - Tests: 1034 passed.
 
+## 5.6.0 (2026-12-24)
+- Goal: something is left of a trip when it is over.
+- Look upgrade: a trip as one sentence and a line of days, with each day's way on the map; a printed page with a light map.
+- Ease-of-use upgrade: a trip that is over opens with what happened, not with a packing list.
+- Tests: 1044 passed.
+

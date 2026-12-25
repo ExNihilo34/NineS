@@ -21,7 +21,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterType
 from PySide6.QtQuickControls2 import QQuickStyle
 
-from desktop import native, richtext
+from desktop import book, native, richtext
 from desktop.link import EngineLink
 from desktop.mapview import MapView, Tiles
 
@@ -263,6 +263,19 @@ class Shell(QObject):
             return False
         self.toast.emit("Saved", "ok")
         return True
+
+    @Slot(str, QUrl, result=bool)
+    def saveBook(self, story: str, where: QUrl) -> bool:
+        """A trip as a PDF, with its map."""
+        target = Path(where.toLocalFile())
+        try:
+            told = json.loads(story)
+            done = book.write(told, book.chart(told), target if target.suffix.lower() == ".pdf" else target.with_name(target.name + ".pdf"))
+        except (OSError, ValueError, KeyError) as exc:
+            logger.warning("The booklet could not be written (%s)", type(exc).__name__)
+            done = False
+        self.toast.emit("The booklet is saved" if done else "That file could not be written. Is it open in another program?", "ok" if done else "bad")
+        return done
 
     @Slot(str, result=QUrl)
     def suggestFile(self, name: str) -> QUrl:

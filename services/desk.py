@@ -32,7 +32,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from services import bookings, checklist, checkup, finds, keeps, mentions, live_config, metrics, notices, phrases, plan_edit, recall, spending
+from services import bookings, checklist, checkup, finds, keeps, mentions, live_config, metrics, notices, phrases, plan_edit, recall, spending, story
 from services import today as today_plan
 from services.finds import nearby_dict
 from services import trip as trips
@@ -726,6 +726,20 @@ class Desk:
         trips.update_trip(self.uid, t.id, itinerary=before, **more)
         self._by_hand.pop(t.id, None)
         return {"id": t.id}
+
+    @action("trip_story")
+    async def trip_story(self, params: dict) -> dict:
+        """How a trip went so far, or went: counted and quoted from what is saved, no model asked."""
+        t = self._need_trip(params)
+        today = self._trip_today(t)
+        if t.start_date is None or t.start_date > today:
+            raise DeskError("This trip hasn't started yet.")
+        zone = (await self.zones.fill([{"lat": t.lat, "lon": t.lon}]))[0]["zone"]
+        since = day_span(t.start_date.isoformat(), zone)[0]
+        history, stops, entries = await asyncio.gather(self.storage.get_history_since(self.uid, since), self.storage.get_stops_since(self.uid, since),
+                                                       self.storage.get_journal_entries(self.uid, since_ts=since, limit=2000))
+        told = await asyncio.to_thread(story.tell, t, zone, self._plan_days(t), history, stops, entries, today)
+        return {**told, "title": t.title(), "dates": t.date_label()}
 
     @action("booking_read")
     async def booking_read(self, params: dict) -> dict:

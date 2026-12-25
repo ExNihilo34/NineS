@@ -74,3 +74,11 @@ one question "which day, and when", used by Trips, a search and the kept places.
 `web/templates/app.html` (served at `/app`) is a page on the phone's home screen, reachable from the internet behind the private link. It never gets the
 desktop's actions. `services/phone.py` holds the only six things it may do; a new one goes there, with a test in `tests/unit/test_v530_phone.py` that
 says what it must not show. `web/static/app-worker.js` keeps the empty page on the phone: with a signal the page always comes from NineS.
+
+## How a trip went (5.6.0)
+`trip_story` (`services/story.py`) counts and quotes what is saved, day by day and by the clock at the place; no model is asked. `Story.qml` shows it inside
+`Trips.qml` ("So far", "How it went"), and `Trips.qml` puts the picked day's way on the map. `desktop/book.py` turns the same answer into a PDF: `page()` is the text
+(everything typed by hand goes through `_e`), `chart()` draws the map on its own `MapView`, always light, and waits at most six seconds for map pictures, `write()` gives the file its
+name only when it is whole. Booking codes and notes are not in `trip_story`, so they cannot end up in a booklet.
+
+What a phone may ask is in `docs/PHONE_API.md`.

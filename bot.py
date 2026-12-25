@@ -390,6 +390,12 @@ WHATS_NEW = {
         '• It happens at once, no writing and no waiting, and everything else in the plan stays as it was. **Undo** takes the last change back.\n'
         '• A trip with dates and no plan can be filled by hand, too.'
     ),
+    "5.6.0": (
+        '🆕 **How the trip went**\n'
+        "• Open a trip that has started or ended and pick **So far** or **How it went**: each day with its miles, the places you saw, your notes and what it cost. Pick a day and the map shows that day's way.\n"
+        '• **Save as a booklet** makes a PDF with the map, your days and your notes, to keep or to send to someone. Booking codes stay out.\n'
+        '• What an iPhone app can ask of NineS is now written down and stays the same from here on.'
+    ),
 }
 
 

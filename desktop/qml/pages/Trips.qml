@@ -11,13 +11,22 @@ Item {
     property var app
     readonly property bool twin: width >= 1400
     property bool listing: false                          // all trips instead of one
-    property string part: "days"                          // days, money, ready or about
+    property string part: "days"                          // days, story, money, ready or about
     readonly property bool all: listing || !t
     property var trips: []
     property bool loaded: false
     property string chosen: ""
     property var t: null
     property int day: 0
+    // How it went: counted from the saved trail, the notes, the ticks and the costs, once the trip has started.
+    readonly property bool begun: !!t && t.start !== "" && (t.status === "now" || t.status === "past")
+    property var story: null
+    property string storyDay: ""
+    readonly property bool telling: part === "story" && begun
+    onTellingChanged: if (telling) tell(); else { pins(); frame(true) }
+    function tell() { const id = chosen; if (story && story.id !== id) story = null; Api.call("trip_story", { id: id }, d => { if (chosen !== id) return; story = d }, m => app.toast(m, "bad")) }
+    readonly property var told: story && story.id === chosen ? story.days.filter(x => !storyDay || x.date === storyDay) : []
+    onToldChanged: if (telling) { pins(); frame(true) }
     property bool planning: false
     property string planningId: ""
     property bool stale: false
@@ -41,13 +50,14 @@ Item {
     function pick(id) {
         const fresh = id !== chosen
         chosen = id
-        if (fresh) usual = null
+        if (fresh) { usual = null; storyDay = "" }
         Api.call("trip", { id: id }, d => {
             if (chosen !== id) return
             t = d
             if (!d.forecast && d.start) Api.call("trip_usual", { id: id }, u => { if (chosen === id) usual = u }, () => {})     // looked up apart: it can take a moment
             else usual = null
-            if (fresh) { const o = app.overview && app.overview.today, today = wanted || (o && o.id === id ? o.date : Qt.formatDate(new Date(), "yyyy-MM-dd")); wanted = ""; day = d.days.findIndex(x => x.date === today) + 1; stale = false }
+            if (fresh) { const o = app.overview && app.overview.today, today = wanted || (o && o.id === id ? o.date : Qt.formatDate(new Date(), "yyyy-MM-dd")); wanted = ""; day = d.days.findIndex(x => x.date === today) + 1; stale = false
+                if (d.status === "past") part = "story"; else if (part === "story") part = "days"; if (telling) tell() }
             if (day > d.days.length) day = 0
             pins(); Qt.callLater(frame)
         })
@@ -60,6 +70,12 @@ Item {
     readonly property var placed: trips.filter(x => x.lat || x.lon)
     function pins() {
         tm.map.selected = -1
+        if (telling && !all) {
+            tm.map.markers = JSON.stringify(told.reduce((all, d) => all.concat(d.seen.map(p => ({ lat: p.lat, lon: p.lon, size: 11, label: "" + (story.days.indexOf(d) + 1) })),
+                d.notes.filter(n => n.lat || n.lon).map(n => ({ lat: n.lat, lon: n.lon, size: 6, color: "#f2c14e" }))), []))
+            tm.map.trail = JSON.stringify(told.reduce((all, d) => all.concat(d.lines), []))
+            return
+        }
         tm.map.markers = JSON.stringify(all ? placed.map(x => ({ lat: x.lat, lon: x.lon, size: x.focus ? 10 : 8 }))
             : oneDay && oneDay.places ? oneDay.places.map(p => ({ lat: p.lat, lon: p.lon, size: 11, label: "" + p.n })) : whole.length ? whole.map(p => ({ lat: p.lat, lon: p.lon, size: 11, label: "" + p.day })) : t.places.map(p => ({ lat: p.lat, lon: p.lon, size: 6 })))
         tm.map.trail = !all && oneDay && oneDay.places && oneDay.places.length > 1 ? JSON.stringify([oneDay.places.map(p => [p.lat, p.lon])]) : ""
@@ -70,6 +86,8 @@ Item {
     function showPlace(p) { if (p) { tm.map.selected = p.n - 1; tm.go(p.lat, p.lon, 16.2) } }
     function frame(slow) {
         if (all) { if (placed.length > 1) tm.show(placed.map(x => [x.lat, x.lon]), 90, slow === true); else if (placed.length) tm.jump(placed[0].lat, placed[0].lon, 5); return }
+        const way = telling ? told.reduce((all, d) => all.concat(d.seen.map(p => [p.lat, p.lon]), ...d.lines.map(l => l.map(p => [p[0], p[1]]))), []) : []
+        if (way.length > 1) { tm.show(way, 70, slow === true); return }
         const spots = (oneDay && oneDay.places && oneDay.places.length ? oneDay.places : whole.length ? whole : t.places).filter(p => p.lat || p.lon).map(p => [p.lat, p.lon])
         if (spots.length > 1) tm.show(spots, 70, slow === true)
         else if (t.lat || t.lon) { if (slow) tm.go(t.lat, t.lon, 11.5); else tm.jump(t.lat, t.lon, 11.5) }
@@ -185,7 +203,17 @@ Item {
                 Txt { text: page.t ? page.t.dates : ""; color: Theme.text2 }
                 Txt { visible: !!page.t && page.t.status !== "undated"; text: page.t ? page.t.countdown : ""; color: Theme.accent; font.weight: Font.DemiBold }
             }
-            Segmented { visible: !page.twin; Layout.topMargin: 10; options: [{ key: "days", label: "Days" }, { key: "money", label: "Money" }, { key: "ready", label: page.t && page.t.ready && page.t.ready[1] ? "Ready " + page.t.ready[0] + "/" + page.t.ready[1] : "Get ready" }, { key: "about", label: page.width < 1000 ? "Tips" : "Good to know" }]; value: page.part; onPicked: k => page.part = k }
+            Segmented {
+                visible: !page.twin || page.begun
+                Layout.topMargin: 10
+                options: [{ key: "days", label: "Days" }]
+                    .concat(page.begun ? [{ key: "story", label: page.t.status === "past" ? "How it went" : "So far" }] : [])
+                    .concat(page.twin ? [] : [{ key: "money", label: "Money" }])
+                    .concat(page.twin || page.t && page.t.status === "past" ? [] : [{ key: "ready", label: page.t && page.t.ready && page.t.ready[1] ? "Ready " + page.t.ready[0] + "/" + page.t.ready[1] : "Get ready" }])
+                    .concat(page.twin ? [] : [{ key: "about", label: page.width < 1000 || page.begun ? "Tips" : "Good to know" }])
+                value: page.part
+                onPicked: k => page.part = k
+            }
         }
         Scroll {
             id: detail
@@ -198,7 +226,8 @@ Item {
                 id: body
                 x: 24; y: 8; width: parent.width - 48
                 spacing: 16
-                Days { visible: page.twin || page.part === "days"; Layout.fillWidth: true }
+                Days { visible: page.part === "days" || page.twin && !page.telling; Layout.fillWidth: true }
+                Loader { active: page.telling; visible: active; Layout.fillWidth: true; sourceComponent: how }
                 Loader { active: !page.twin && !!page.t; visible: page.part === "money"; Layout.fillWidth: true; sourceComponent: costs }
                 Loader { active: !page.twin && !!page.t; visible: page.part === "ready"; Layout.fillWidth: true; sourceComponent: preparing }
                 Loader { active: !page.twin && !!page.t; visible: page.part === "about"; Layout.fillWidth: true; sourceComponent: knowing }
@@ -230,6 +259,8 @@ Item {
             }
         }
     }
+
+    Component { id: how; Story { app: page.app; d: page.story && page.story.id === page.chosen ? page.story : null; day: page.storyDay; onPicked: x => page.storyDay = x } }
 
     // --- the plan ---
     FileDialog { id: calendar; property string text; title: "Save the trip for your calendar"; fileMode: FileDialog.SaveFile; nameFilters: ["Calendar file (*.ics)"]; onAccepted: if (Shell.saveText(text, selectedFile)) page.app.toast("Saved. Open the file to add the trip to your calendar.", "ok") }
