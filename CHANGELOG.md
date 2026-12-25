@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.12.1
+Found in the final review: the list of checksums that comes with a release was wrong for two files.
+- Full notes: `docs/CHANGES_5.12.1.md`.
+
 ## 5.12.0
 The first minutes with a new, empty NineS, and a NineS that is off, now explain themselves.
 - Full notes: `docs/CHANGES_5.12.0.md`.

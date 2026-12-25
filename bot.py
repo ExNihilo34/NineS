@@ -434,6 +434,11 @@ WHATS_NEW = {
         '• The red line at the top says once that NineS is off. The same message no longer pops up on every page.\n'
         '• *Money* starts with euros and dollars until your place is known. It used to turn 100 dollars into 100 dollars.'
     ),
+    "5.12.1": (
+        '🆕 **5.12.1**: the last check before release.\n'
+        '• Two files had checksums that a fresh copy of NineS could not match. They match now, and a release with such files is refused.\n'
+        '• Nothing else changes for you.'
+    ),
 }
 
 

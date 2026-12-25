@@ -33,7 +33,17 @@ def tracked() -> list:
     return sorted(n for n in out.split("\0") if n and n != MANIFEST and (ROOT / n).is_file())
 
 
+def other_endings() -> list:
+    """Files whose line ends on this PC are not the ones a fresh copy from git gets: their checksum would be wrong there."""
+    out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "--eol"], capture_output=True, check=True).stdout.decode("utf-8")
+    rows = [line.split("\t", 1) for line in out.splitlines() if "\t" in line]
+    return [name for how, name in rows if ("eol=lf" in how and ("w/crlf" in how or "w/mixed" in how)) or ("eol=crlf" in how and "w/lf" in how)]
+
+
 def build() -> dict:
+    wrong = other_endings()
+    if wrong:
+        raise SystemExit("These files have other line ends than git gives out: " + ", ".join(wrong))
     files = {n: hashlib.sha256((ROOT / n).read_bytes()).hexdigest() for n in tracked()}
     return {"agent": "NineS", "version": version(), "package": "nines", "files": files}
 

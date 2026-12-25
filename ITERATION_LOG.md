@@ -306,3 +306,7 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: each page says the next step.
 - Tests: 1095 passed.
 
+## 5.12.1 (2026-12-24)
+- Goal: the release can be built from a fresh copy.
+- Tests: 1096 passed.
+
