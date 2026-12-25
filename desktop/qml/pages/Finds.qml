@@ -124,6 +124,8 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property bool on: page.chosen === index
+                    readonly property bool saved: !!page.app.keptIds[modelData.key]
+                    function star() { if (saved) page.app.unkeep(modelData.key); else page.app.keep(modelData) }
                     readonly property bool known: modelData.open !== null && modelData.open !== undefined
                     width: list.width - 10
                     implicitHeight: words.implicitHeight + 24
@@ -148,6 +150,7 @@ Item {
                             RowLayout {
                                 spacing: 8
                                 Txt { text: row.modelData.name; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true; maximumLineCount: 2; elide: Text.ElideRight }
+                                Icon { visible: row.saved; glyph: "\uE735"; size: 13; color: Theme.gold; Layout.alignment: Qt.AlignTop; Layout.topMargin: 3 }
                                 Txt { text: row.modelData.walk <= 60 ? row.modelData.walk + " min walk" : row.modelData.miles.toFixed(row.modelData.miles < 10 ? 1 : 0) + " mi"; font.pixelSize: 13; color: Theme.text2; Layout.alignment: Qt.AlignTop }
                             }
                             Txt {
@@ -168,8 +171,9 @@ Item {
                                 spacing: 8
                                 Layout.topMargin: 6
                                 Btn { small: true; kind: "primary"; text: "Directions"; glyph: "\uE8F0"; onClicked: Shell.openLink(row.modelData.directions) }
-                                Btn { small: true; text: "Ask about it"; glyph: "\uE8BD"; enabled: Api.on; onClicked: page.hub.ask("Tell me about " + row.modelData.name + (row.modelData.address ? " (" + row.modelData.address + ")" : "") + ": what is it known for, and is it right for me now?") }
-                                IconBtn { glyph: "\uE8C8"; tip: "Copy name and address"; onClicked: Shell.copy(row.modelData.name + (row.modelData.address ? ", " + row.modelData.address : ""), "Copied") }
+                                Btn { small: true; text: row.saved ? "Kept" : "Keep"; glyph: row.saved ? "\uE735" : "\uE734"; enabled: Api.on; Accessible.name: row.saved ? "Take it off your list" : "Keep it for later"; onClicked: row.star() }
+                                Btn { small: true; text: "Ask"; glyph: "\uE8BD"; enabled: Api.on; onClicked: page.hub.ask("Tell me about " + row.modelData.name + (row.modelData.address ? " (" + row.modelData.address + ")" : "") + ": what is it known for, and is it right for me now?") }
+                                IconBtn { size: 30; glyph: "\uE8C8"; tip: "Copy name and address"; onClicked: Shell.copy(row.modelData.name + (row.modelData.address ? ", " + row.modelData.address : ""), "Copied") }
                             }
                         }
                     }

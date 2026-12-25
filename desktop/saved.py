@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
-from services import notices
+from services import keeps, notices
 from services import checklist, zones
 from services.emergency import emergency
 from services.shapes import entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
@@ -96,6 +96,8 @@ def answer(data_dir: Path, name: str, params: dict) -> Optional[dict]:
     db = Path(data_dir) / "nines_companion.db"
     if name == "notices":
         return {"notices": notices.latest(data_dir / "notices.json")}
+    if name == "keeps":
+        return {"ok": True, "saved": True, "data": {"places": keeps.grouped(None, [], data_dir / "keeps.json")}}
     if name not in ("overview", "map", "journal", "conversation", "trips", "trip", "lookback") or not db.is_file():
         return None
     try:
@@ -122,7 +124,9 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
         for row, raw in _trips(data_dir, uid):
             if row["id"] == params.get("id"):
                 text = raw.get("itinerary") or ""
-                return {**row, "days": _plan_days(text), "itinerary": text, "places": [], "money": {}, "forecast": None}
+                return {**row, "days": _plan_days(text), "itinerary": text, "places": [],
+                        "kept": keeps.near(row["lat"], row["lon"], keeps.TRIP_MILES, data_dir / "keeps.json") if row["lat"] or row["lon"] else [],
+                        "money": {}, "forecast": None}
         return None
     since = _days(params, 90 if name != "map" else 30)
     if name == "overview":

@@ -30,6 +30,7 @@ def main() -> int:
     qInstallMessageHandler(desk._qt_message)
     app = QGuiApplication(["NineS"])
     engine, shell, link = desk.build(Path(args.home).resolve(), app)
+    shell.setPref("notify", False)                       # a rehearsal never puts a message on the real desktop
     if not engine.rootObjects():
         print("\n".join(desk.QML_MESSAGES))
         return 1

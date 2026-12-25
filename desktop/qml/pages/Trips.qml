@@ -299,6 +299,36 @@ Item {
                 Btn { small: true; text: "To Discord"; glyph: "\uE8F2"; busy: page.keeping; enabled: Api.on && !busy; onClicked: { page.keeping = true; Api.call("trip_thread", { id: page.chosen }, d => { page.keeping = false; page.app.toast("Saved in Discord as " + d.title, "ok") }, m => { page.keeping = false; page.app.toast(m, "bad") }) } }
             }
         }
+        ColumnLayout {
+            visible: !!page.t && !!page.t.kept && page.t.kept.length > 0
+            Layout.topMargin: 8
+            spacing: 2
+            Heading { title: "Places you kept there"; sub: "They go into the plan when it is written."; Layout.bottomMargin: 6 }
+            Repeater {
+                model: page.t && page.t.kept ? page.t.kept : []
+                AbstractButton {
+                    id: keptRow
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.leftMargin: -10; Layout.rightMargin: -10
+                    implicitHeight: 48
+                    text: modelData.name + (modelData.note ? ", " + modelData.note : "")
+                    focusPolicy: Qt.TabFocus
+                    hoverEnabled: true
+                    onClicked: page.app.open("kept", { id: modelData.id })
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    background: Rectangle { radius: 14; color: keptRow.hovered ? Theme.wash(Theme.accent, 0.12) : "transparent"; border.width: keptRow.visualFocus ? 2 : 0; border.color: Theme.accent }
+                    contentItem: Item {
+                        Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; glyph: keptRow.modelData.been ? "\uE73E" : "\uE735"; size: 15; color: keptRow.modelData.been ? Theme.muted : Theme.gold }
+                        Column {
+                            x: 50; width: parent.width - 60; anchors.verticalCenter: parent.verticalCenter
+                            Txt { width: parent.width; text: keptRow.modelData.name; font.weight: Font.DemiBold; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                            Txt { width: parent.width; visible: text !== ""; text: keptRow.modelData.note || keptRow.modelData.category; soft: true; font.pixelSize: 12; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                        }
+                    }
+                }
+            }
+        }
         Heading { Layout.topMargin: 8; title: "Notes for the plan"; sub: "NineS works these into the days it writes." }
         Repeater {
             model: page.t ? page.t.notes : []

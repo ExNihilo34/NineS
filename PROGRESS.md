@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 4.1.0 (run 18). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 4.2.0 (run 19). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -47,6 +47,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 16 | 3.15.2 | found on the live screens: connected phone was not recognised, refused photos were called on | 860 passed |
 | 17 | 4.0.0 | rebuilt around one map: Here joins Today, Map, Nearby and Ask; one box to find or ask | 866 passed |
 | 18 | 4.1.0 | trips on the map: numbered stops, the day's route, preparations beside the days | 868 passed |
+| 19 | 4.2.0 | kept places: gold on the map, close by on the first screen, in the plan of a trip | 880 passed |
 
 ## Open problems
 - Phone photos (digests since 2.11.0, the Photos page since 3.6.0) stay empty until the owner allows it on the Mac: System

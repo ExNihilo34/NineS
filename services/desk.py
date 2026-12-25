@@ -32,7 +32,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from services import notices, checklist, checkup, live_config, metrics
+from services import checklist, checkup, keeps, live_config, metrics, notices
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
 from services.hours import now_at
@@ -92,7 +92,7 @@ def _int(params: dict, key: str, default: int, lo: int, hi: int) -> int:
 
 def nearby_dict(p: Any, clock: Optional[datetime] = None) -> dict:
     said = now_at(p.hours, clock) if clock and p.hours else None
-    return {"name": p.name, "category": p.category, "miles": round(p.distance_miles, 2), "walk": p.walk_minutes,
+    return {"key": keeps.key(p.name, p.latitude, p.longitude), "name": p.name, "category": p.category, "miles": round(p.distance_miles, 2), "walk": p.walk_minutes,
             "address": "" if p.address == "Nearby" else p.address or "", "er": p.emergency_room, "rating": p.rating or 0, "ratings": p.user_ratings_total or 0,
             "open": p.open_now if p.open_now is not None or not said else said["open"], "price": p.price_level or "",
             "hours": said["text"] if said else p.hours or "", "lat": p.latitude,
@@ -454,6 +454,45 @@ class Desk:
         return {"what": found.label if found else what, "where": label, "lat": center[0], "lon": center[1],
                 "places": open_first(places)[:limit] if filters.open_now else places[:limit], "elsewhere": bool(where)}
 
+    # - kept places -
+    async def _kept(self) -> dict:
+        state = await self._state()
+        here = (state.latitude, state.longitude) if self._has_fix(state) else None
+        ahead = [(t.city or t.title(), t.lat, t.lon) for t in trips.list_trips(self.uid, include_past=False) if t.lat or t.lon]
+        return {"places": keeps.grouped(here, ahead)}
+
+    @action("keeps")
+    async def keeps(self, params: dict) -> dict:
+        return await self._kept()
+
+    @action("keep")
+    async def keep(self, params: dict) -> dict:
+        row = self._keeping(keeps.keep, params.get("place") if isinstance(params.get("place"), dict) else {})
+        return {"id": row["id"], "name": row["name"], **await self._kept()}
+
+    @action("keep_change")
+    async def keep_change(self, params: dict) -> dict:
+        self._keeping(keeps.change, str(params.get("id") or ""), note=_text(params, "note", 300) if "note" in params else None,
+                      been=bool(params["been"]) if "been" in params else None)
+        return await self._kept()
+
+    @action("keep_drop")
+    async def keep_drop(self, params: dict) -> dict:
+        row = self._keeping(keeps.drop, str(params.get("id") or ""))
+        return {"name": row["name"], **await self._kept()}
+
+    @action("keep_restore")
+    async def keep_restore(self, params: dict) -> dict:
+        row = self._keeping(keeps.restore)
+        return {"name": row["name"], **await self._kept()}
+
+    @staticmethod
+    def _keeping(what: Any, *args: Any, **more: Any) -> dict:
+        try:
+            return what(*args, **more)
+        except keeps.KeepError as exc:
+            raise DeskError(str(exc)) from None
+
     @action("nearby_advice")
     async def nearby_advice(self, params: dict) -> dict:
         what = _text(params, "what", 80, "What are you looking for?")
@@ -536,6 +575,7 @@ class Desk:
         row["places"] = [{"name": str(p.get("name") or ""), "lat": p.get("lat") or p.get("latitude") or 0.0,
                           "lon": p.get("lon") or p.get("longitude") or 0.0, "maps": p.get("maps_url") or ""}
                          for p in t.places]
+        row["kept"] = keeps.near(t.lat, t.lon, keeps.TRIP_MILES) if t.lat or t.lon else []
         row["money"] = await self._country(t.country_code) if t.country_code else {}
         s, e = t.start_date, t.end_date
         row["forecast"] = None

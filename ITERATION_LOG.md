@@ -180,3 +180,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: one click opens a day's route; days and preparations side by side on wide screens.
 - Tests: 868 passed.
 
+## 4.2.0 (2026-12-24)
+- Goal: what you find stays found.
+- Look upgrade: a list grouped by where you will need it, gold pins on every map of the first screen.
+- Ease-of-use upgrade: kept places come up by themselves when you are close, and go into the plan of a trip.
+- Tests: 880 passed.
+

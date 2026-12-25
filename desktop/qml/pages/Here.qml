@@ -23,6 +23,7 @@ Item {
     function receive(q) {
         if (q.trail) { show("trail"); need(trail).take(q) }
         else if (q.finds) { show("finds"); if (q.what) need(finds).go(q.what, false, q.place || ""); else box.forceActiveFocus() }
+        else if (q.kept) { show("kept"); if (q.id) need(kept).pick(q.id) }
         else if (q.talk) { show("talk"); if (q.text) need(talk).ask(q.text); else need(talk).focusBox() }
         else if (q.glance) { show("glance"); if (q.brief) glance.writeBrief(); if (q.checkin) checkin.open() }
     }
@@ -34,12 +35,14 @@ Item {
 
     // --- the map belongs to whatever the panel shows ---
     property var today: null
+    readonly property var waiting: app.kept.filter(p => !p.been)            // kept places are gold on the map
+    onWaitingChanged: drawToday()
     function home() { if (place) tm.go(place.lat, place.lon, 14.2) }
     function drawToday() {
         if (shows !== "glance") return
         tm.map.selected = -1
         tm.map.trail = today ? JSON.stringify(today.lines) : ""
-        tm.map.markers = today ? JSON.stringify(today.stops.map(s => ({ lat: s.lat, lon: s.lon, at: s.arrived, size: 7 }))) : ""
+        tm.map.markers = JSON.stringify((today ? today.stops : []).map(s => ({ lat: s.lat, lon: s.lon, at: s.arrived, size: 7 })).concat(waiting.map(p => ({ lat: p.lat, lon: p.lon, size: 7, color: String(Theme.gold) }))))
     }
     onOChanged: Api.call("map", { days: 1 }, d => { today = d; drawToday() }, () => {})
     property string placed: ""
@@ -53,9 +56,10 @@ Item {
         if (shows === "glance") { drawToday(); home() }
         else if (shows === "finds") need(finds).draw()
         else if (shows === "trail") need(trail).draw(true)
+        else if (shows === "kept") need(kept).draw()
     }
     Connections { target: tm; function onCoversChanged() { settle.restart() } }
-    Timer { id: settle; interval: 80; onTriggered: { if (scene.shows === "glance" && scene.place) tm.jump(scene.place.lat, scene.place.lon, 14.2); else if (scene.shows === "finds") need(finds).draw(); else if (scene.shows === "trail") need(trail).draw(true) } }
+    Timer { id: settle; interval: 80; onTriggered: { if (scene.shows === "glance" && scene.place) tm.jump(scene.place.lat, scene.place.lon, 14.2); else if (scene.shows === "finds") need(finds).draw(); else if (scene.shows === "trail") need(trail).draw(true); else if (scene.shows === "kept") need(kept).draw() } }
 
     TileMap {
         id: tm
@@ -66,7 +70,11 @@ Item {
         onMarkerPicked: i => {
             if (scene.shows === "finds") need(finds).pick(i)
             else if (scene.shows === "trail") need(trail).chosen = i
-            else if (i >= 0 && scene.today) scene.receive({ trail: true, days: 1, stop: scene.today.stops[i].id })
+            else if (scene.shows === "kept") need(kept).pickAt(i)
+            else if (i >= 0) {
+                const n = scene.today ? scene.today.stops.length : 0
+                scene.receive(i < n ? { trail: true, days: 1, stop: scene.today.stops[i].id } : { kept: true, id: scene.waiting[i - n].id })
+            }
         }
     }
     Sky { anchors.fill: parent; radius: 0; condition: scene.o && scene.o.weather && scene.o.weather.now ? scene.o.weather.now.condition : ""; sun: scene.place ? scene.place.sun || null : null; awake: scene.app.awake && scene.seen && scene.shows === "glance" }
@@ -110,6 +118,7 @@ Item {
                     Keys.onEscapePressed: { if (text) clear(); else scene.back() }
                     Keys.onPressed: e => { if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) { e.accepted = true; run("ask") } }
                 }
+                IconBtn { visible: scene.shows === "glance"; size: 40; glyph: "\uE734"; tip: scene.app.kept.length ? "Your kept places" : "Places you keep"; onClicked: scene.show("kept") }
             }
             // What Enter will do, and the other way right under it.
             Column {
@@ -154,6 +163,7 @@ Item {
             }
             Glance { id: glance; anchors.fill: parent; hub: scene; visible: scene.shows === "glance"; onCheckIn: checkin.open() }
             View { id: finds; key: "finds"; sourceComponent: Finds { hub: scene } }
+            View { id: kept; key: "kept"; sourceComponent: Kept { hub: scene } }
             View { id: trail; key: "trail"; sourceComponent: Trail { hub: scene } }
             Item { id: talkLeft; anchors.fill: parent; visible: scene.shows === "talk" }
         }

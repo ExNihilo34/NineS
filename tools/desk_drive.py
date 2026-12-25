@@ -28,6 +28,7 @@ class Driver:
     def __init__(self, home: str, size: str, light: bool) -> None:
         self.app = QGuiApplication(["NineS"])
         self.engine, self.shell, self.link = desk.build(Path(home).resolve(), self.app)
+        self.shell.setPref("notify", False)              # a rehearsal never puts a message on the real desktop
         if not self.engine.rootObjects():
             raise SystemExit("\n".join(desk.QML_MESSAGES))
         self.win = self.engine.rootObjects()[0]

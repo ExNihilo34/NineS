@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 4.2.0
+A place found today can be kept for later. It comes back by itself where it helps: on the map, on the first screen when it is close, in answers, and in the plan of a trip there.
+- Full notes: `docs/CHANGES_4.2.0.md`.
+
 ## 4.1.0
 The Trips page now works like Here: the map stays, and a panel beside it shows all trips or one of them.
 - Full notes: `docs/CHANGES_4.1.0.md`.

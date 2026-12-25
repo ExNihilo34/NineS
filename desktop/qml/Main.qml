@@ -31,7 +31,7 @@ ApplicationWindow {
         { key: "toolkit", label: "Toolkit", glyph: "\uE90F", hint: "Money, phrases, emergencies" },
         { key: "nines", label: "NineS", glyph: "\uE713", hint: "Settings, health, what it learned" }]
     // Things that live inside a page and can be opened by their own name.
-    readonly property var ways: ({ today: ["here", { glance: true }], ask: ["here", { talk: true }], map: ["here", { trail: true }], nearby: ["here", { finds: true }],
+    readonly property var ways: ({ today: ["here", { glance: true }], ask: ["here", { talk: true }], map: ["here", { trail: true }], nearby: ["here", { finds: true }], kept: ["here", { kept: true }],
                                    engine: ["nines", { tab: "health" }], settings: ["nines", { tab: "settings" }] })
 
     function applyTint() { Shell.tint(Theme.dark, String(Theme.rail), String(Theme.text)) }
@@ -56,6 +56,15 @@ ApplicationWindow {
     function refresh() {
         Api.call("overview", {}, (data, saved) => { overview = data; overviewSaved = saved; early = false; if (!saved) Shell.keepScreen(JSON.stringify(data)) }, message => { if (!overview || early) toast(message, "bad") })
     }
+    // Places kept for later, for every page: the list as it is read, and which ones are on it.
+    property var kept: []
+    readonly property var keptIds: kept.reduce((all, p) => { all[p.id] = true; return all }, {})
+    function loadKept() { Api.call("keeps", {}, d => kept = d.places, () => {}) }
+    function keep(place) {
+        Api.call("keep", { place: place }, d => { kept = d.places; toast(d.name + " is on your list", "ok") }, m => toast(m, "bad"))
+    }
+    function unkeep(id) { Api.call("keep_drop", { id: id }, d => { kept = d.places; toast(d.name + " is off your list", "ok") }, m => toast(m, "bad")) }
+    function changeKept(id, what) { Api.call("keep_change", Object.assign({ id: id }, what), d => kept = d.places, m => toast(m, "bad")) }
     property bool early: false                            // showing the screen of last time until NineS answers
     function toast(text, kind) { toasts.show(text, kind) }
 
@@ -68,6 +77,7 @@ ApplicationWindow {
         if (g && g.w >= minimumWidth && Shell.onScreen(g.x, g.y, g.w, g.h)) { x = g.x; y = g.y; width = g.w; height = g.h }
         if (g && g.max) visibility = Window.Maximized
     }
+    Connections { target: Api; function onOnChanged() { win.loadKept() } }
     onClosing: {
         const max = visibility === Window.Maximized
         const old = Shell.pref("window") || {}

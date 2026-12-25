@@ -91,6 +91,20 @@ Item {
             }
             Welcome { app: page.app; Layout.fillWidth: true }
 
+            // --- kept places in reach ---
+            Part {
+                id: reach
+                readonly property var rows: page.app.kept.filter(p => p.group === "Close by")
+                visible: rows.length > 0
+                title: "You kept these close by"
+                more: "All kept"
+                onOpened: page.hub.show("kept")
+                Repeater {
+                    model: reach.rows.slice(0, 3)
+                    Entry { required property var modelData; glyph: "\uE735"; name: modelData.name; more: modelData.miles.toFixed(1) + " mi"; onClicked: page.hub.receive({ kept: true, id: modelData.id }) }
+                }
+            }
+
             // --- the briefing ---
             Part {
                 visible: !!page.brief || page.briefing

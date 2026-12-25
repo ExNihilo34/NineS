@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
-from services import live_config
+from services import keeps, live_config
 from services.categories import SearchFilters, match_category, parse_filters
 from services.live_config import get_setting
 from services.memory import ConversationMemory
@@ -909,12 +909,18 @@ class TravelCompanionAgent:
                 f" The traveler asks about '{lost_place[:120]}', which could not be found on the map. Answer "
                 "from general knowledge and the web search, and say in one clause that you could not look it "
                 "up on the map.\n\n")
+        kept = ""
+        if focus is not None:
+            kept = keeps.for_prompt(focus.lat, focus.lon, miles=5.0)
+        elif has_fix and not skip_local:
+            kept = keeps.for_prompt(lat, lon)
         full_prompt = (
             f"{context_block}\n"
             + (f"{focus_text}\n" if focus_text else "")
             + f"{places_block}\n\n"
             + (f"{history_text}\n\n" if history_text else "")
             + (f"{trip_block}\n\n" if trip_block else "")
+            + (f"{kept}\n\n" if kept else "")
             + summary_block
             + mode_block
             + f"=== USER REQUEST ===\n{user_prompt}"

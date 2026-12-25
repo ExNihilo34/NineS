@@ -189,10 +189,12 @@ CATEGORIES: tuple[Category, ...] = (
     C("shopping", "Shopping", ("shopping", "shop", "shops", "mall", "malls", "clothes",
       "clothing", "boutique", "department store", "outlet"), "shopping mall boutiques",
       {"shop": ("mall", "department_store", "clothes", "boutique")}),
-    C("attraction", "Sights", ("museum", "museums", "sights", "sightseeing", "attraction",
-      "attractions", "landmark", "landmarks", "tour", "tours", "things to do", "gallery",
-      "art"), "tourist attractions museums",
-      {"tourism": ("attraction", "museum", "gallery", "artwork")}),
+    # 4.2.0: museums on their own. On the free map "artwork" is every tiled wall and plaque, which buried them.
+    C("museum", "Museums", ("museum", "museums", "gallery", "galleries", "art gallery", "art",
+      "exhibition", "exhibitions"), "museums art galleries", {"tourism": ("museum", "gallery")}),
+    C("attraction", "Sights", ("sights", "sightseeing", "attraction",
+      "attractions", "landmark", "landmarks", "tour", "tours", "things to do"), "tourist attractions museums",
+      {"tourism": ("attraction", "museum", "gallery")}),
     C("hotel", "Hotel", ("hotel", "hotels", "hostel", "hostels", "place to stay",
       "accommodation"), "hotel", {"tourism": ("hotel", "hostel", "guest_house")}),
 )

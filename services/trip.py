@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
-from services import checklist
+from services import checklist, keeps
 from services import usual as past_weather
 from services.live_config import DATA_DIR, _lock, _write, get_setting
 from services.location import NearbyPlace, build_directions_url, haversine_meters
@@ -1257,6 +1257,10 @@ class TripPlanner:
                     f"**{trip.title()}** is saved; ask me for its plan tomorrow.\n\n"
                     + await self.card(user_id, trip))
 
+        # 4.2.0: what the traveler kept there comes first, so it is in the plan and not only on a list.
+        trip.places = [p for p in trip.places if p.get("query") != KEPT]
+        kept = [p for p in keeps.near(trip.lat, trip.lon, keeps.TRIP_MILES) if not p.get("been")][:12] if trip.lat or trip.lon else []
+
         # Places at the destination. Reuse earlier results and only search what's new:
         # each Google search costs money, and a revision rarely needs fresh ones.
         wanted = interest_queries(trip.interests) or ["museums", "nightlife"]
@@ -1281,7 +1285,8 @@ class TripPlanner:
                     if p.name.lower() not in known:
                         known.add(p.name.lower())
                         trip.places.append(_compact_place(p, q))
-        trip.places = trip.places[:30]
+        names = {p["name"].lower() for p in kept}
+        trip.places = ([_kept_place(p) for p in kept] + [p for p in trip.places if p["name"].lower() not in names])[:30]
 
         # Money, weather.
         country_ctx, forecast, usual = await asyncio.gather(
@@ -1375,6 +1380,8 @@ class TripPlanner:
             f"=== VERIFIED PLACES IN {trip.city.upper()} (Google Maps) ===\n"
             + ("\n".join(place_lines) or "(none found)") + "\n\n"
             + (f"=== CURRENT ITINERARY (revise this) ===\n{previous[:6000]}\n\n" if previous else "")
+            + (f"Places marked '{KEPT}' were chosen by the traveler: work in every one that fits the days.\n\n"
+               if any(p["query"] == KEPT for p in trip.places) else "")
             + f"=== REQUEST ===\n{request}\n\n"
             "Write the itinerary:\n"
             "1. Use web search for EVENTS during these exact dates that match the interests (concerts, "
@@ -1575,6 +1582,18 @@ def trip_heads_up(trip: Trip, days: int, ctx: Any = None, forecast: list[dict[st
 
 async def _none() -> None:
     return None
+
+
+KEPT = "the traveler KEPT this one"
+
+
+def _kept_place(p: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "name": p["name"], "category": p.get("category") or "place", "rating": p.get("rating") or None, "price": p.get("price") or None,
+        "address": ((p.get("address") or "")[:80] + (f" | their note: {p['note'][:120]}" if p.get("note") else "")).strip(" |"),
+        "lat": p["lat"], "lon": p["lon"], "place_id": None,
+        "maps_url": p.get("maps") or f"https://www.google.com/maps/search/?api=1&query={p['lat']:.6f},{p['lon']:.6f}", "query": KEPT,
+    }
 
 
 def _compact_place(p: NearbyPlace, query: str) -> dict[str, Any]:

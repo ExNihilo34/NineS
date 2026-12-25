@@ -23,7 +23,7 @@ the window reads the saved data (read only).
 
 ## How the window is laid out
 Five pages: **Here**, Trips, Journal, Toolkit, NineS. `Here.qml` owns the one map and the box; what the panel shows is a view of
-its own (`Glance`, `Finds`, `Trail`, `Talk`) that is given `hub` and draws on `hub.map`. The panel tells the map how much it
+its own (`Glance`, `Finds`, `Kept`, `Trail`, `Talk`) that is given `hub` and draws on `hub.map`. The panel tells the map how much it
 covers (`coverLeft`, `coverRight`), so the middle is always the middle of the free part. From 1400 pixels the conversation has its
 own column. `app.open("nearby", {what: "cafe"})` and the other older page names still work (`ways` in `Main.qml`).
 Why map first: `docs/CHANGES_4.0.0.md`.

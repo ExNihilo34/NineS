@@ -291,6 +291,13 @@ WHATS_NEW = {
         '• The days, the list to get ready and what is good to know each have their own tab. On a wide screen you see the days and the list side by side.\n'
         '• All trips sit on a world map with the days left until each one.'
     ),
+    "4.2.0": (
+        '🆕 **4.2.0**: keep the places you like.\n'
+        '• **Keep** on any place in a search puts it on your list, with a note if you want one. The star beside the search box opens the list.\n'
+        '• Kept places are gold on the map. When one is close to where you are, it is on the first screen.\n'
+        '• Going there on a trip? What you kept goes into the plan when it is written.\n'
+        '• Searching for museums finds museums. Before, every tiled wall and plaque counted as one.'
+    ),
 }
 
 

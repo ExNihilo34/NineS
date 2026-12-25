@@ -118,6 +118,14 @@ def fill(data: Path) -> None:
     trips.save_trip(USER, trips.Trip.from_dict({"destination": "Kyoto", "city": "Kyoto", "country": "Japan", "country_code": "JP", "lat": 35.0116, "lon": 135.7681,
                                                 "start": (first + timedelta(days=60)).isoformat(), "end": (first + timedelta(days=67)).isoformat()}))
     trips.select_trip(USER, lisbon.id)
+    from services import keeps
+    for name, kind, lat, lon, note in (("Museu Nacional do Azulejo", "Museum", 38.7249, -9.1139, "Tiles from five centuries. Closed on Mondays."),
+                                       ("Miradouro da Senhora do Monte", "Viewpoint", 38.7191, -9.1327, ""),
+                                       ("LX Factory", "Market", 38.7036, -9.1788, "The bookshop with the printing press"),
+                                       ("Nishiki Market", "Market", 35.0050, 135.7649, "Go hungry, before noon")):
+        row = keeps.keep({"name": name, "category": kind, "lat": lat, "lon": lon})
+        if note:
+            keeps.change(row["id"], note=note)
     notes = [(now - 9 * 3600, "☀️ **Morning Brief — Alfama, Lisbon**\nDry until the evening. Good day for the Tile Museum, it opens at 10 AM."),
              (now - 1800, "🧳 **Kyoto, Japan in 79 days**\nNo day-by-day plan yet.")]
     (data / "notices.json").write_text(json.dumps({"seen": now - 3600, "notices": [{"at": a, "text": t} for a, t in notes]}, ensure_ascii=False), encoding="utf-8")
@@ -145,12 +153,13 @@ def main() -> int:
     os.chdir(home)
     import config
     config.BASE_DIR = home
-    from services import live_config, notices, trip
+    from services import keeps, live_config, notices, trip
     for name in dir(live_config):
         value = getattr(live_config, name)
         if isinstance(value, Path):
             setattr(live_config, name, data / value.name if value.suffix else data)
     trip.TRIPS_FILE = data / "trips.json"
+    keeps.enable(data / "keeps.json")
     if fresh:
         fill(data)
     notices.enable(data / "notices.json")
