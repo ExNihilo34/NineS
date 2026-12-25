@@ -2,6 +2,7 @@
 read from the database without ever writing to it. Standard library only."""
 from __future__ import annotations
 
+import base64
 import json
 import re
 import sqlite3
@@ -11,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
-from services import keeps, notices
+from services import keeps, notices, phrases
 from services import checklist, zones
 from services.emergency import emergency
 from services.shapes import day_span, entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
@@ -98,6 +99,13 @@ def answer(data_dir: Path, name: str, params: dict) -> Optional[dict]:
         return {"notices": notices.latest(data_dir / "notices.json")}
     if name == "keeps":
         return {"ok": True, "saved": True, "data": {"places": keeps.grouped(None, [], data_dir / "keeps.json")}}
+    if name == "phrases":
+        rows = phrases.book(data_dir)
+        places = {p["code"]: {"country": p["country"], "code": p["code"], "why": "in your book"} for p in rows}
+        return {"ok": True, "saved": True, "data": {"places": list(places.values()), "phrases": rows, "essentials": len(phrases.ESSENTIALS)}}
+    if name == "phrase_sound":
+        mp3 = phrases.sound(str(params.get("id") or ""), data_dir)
+        return {"ok": True, "saved": True, "data": {"audio": base64.b64encode(mp3).decode("ascii")}} if mp3 else None
     if name not in ("overview", "map", "journal", "conversation", "trips", "trip", "lookback", "day_trail") or not db.is_file():
         return None
     try:

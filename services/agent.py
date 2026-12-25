@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
-from services import keeps, live_config
+from services import keeps, live_config, phrases
 from services.categories import SearchFilters, match_category, parse_filters
 from services.live_config import get_setting
 from services.memory import ConversationMemory
@@ -1237,6 +1237,19 @@ class TravelCompanionAgent:
             mp3_bytes = await synthesize_pronunciation_mp3(tts_phrase, lang=lang)
         return display_reply, mp3_bytes, lang
 
+    async def write_phrases(self, sentences: list[str], country: str) -> tuple[str, list[dict]]:
+        """4.4.0: sentences in the language of a country, for the phrasebook: (language, rows). Nothing about the traveler is sent."""
+        if self._client is None:
+            raise phrases.PhraseError("NineS has no language model to translate with right now.")
+        if not self.chat_budget.allow(OWNER):
+            raise phrases.PhraseError("Today's shared chat budget is used up. The phrases in your book still work.")
+        with usage_scope() as spent:
+            try:
+                raw = await self._client.generate(phrases.order(sentences, country), json_mode=True, max_tokens=400 + 160 * len(sentences))
+            finally:
+                self.chat_budget.charge(spent, OWNER)
+        return phrases.read(raw, sentences)
+
     async def generate_pre_trip_briefing(
         self, user_id: int, destination: str, departure_date: str | None, notes: str | None
     ) -> str:
@@ -1361,6 +1374,13 @@ class TravelCompanionAgent:
             for p in nearby
         ) or "<li>Check in with GPS to populate nearby spots.</li>"
 
+        said = [p for p in phrases.book() if p["code"] == cc.upper()][:40]
+        phrase_block = "" if not said else (
+            f"""<div class="card"><h2>🗣️ Your phrases ({html.escape(said[0]['language'] or said[0]['country'])})</h2><table><tbody>"""
+            + "".join(f"<tr><td>{html.escape(p['said'])}</td><td><strong style='font-size:1.15rem'>{html.escape(p['local'])}</strong>"
+                      f"<br><span style='color:#8b949e'>{html.escape(p['sound'])}</span></td></tr>" for p in said)
+            + "</tbody></table></div>")
+
         safe_city = re.sub(r"[^a-zA-Z0-9_-]+", "_", city).strip("_") or "Trip"
         filename = f"NineS_Offline_Pack_{safe_city}.html"
         html_content = f"""<!DOCTYPE html>
@@ -1395,6 +1415,8 @@ class TravelCompanionAgent:
     <h2>🏨 Home-Base Hotel &amp; Taxi Card</h2>
     {hotel_block}
   </div>
+
+  {phrase_block}
 
   <div class="card">
     <h2>💵 Live USD ($) Conversion Cheat-Sheet ($1 = {rate:,.2f} {html.escape(curr)})</h2>

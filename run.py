@@ -404,8 +404,9 @@ async def main(on_ready: Callable[[], object] | None = None) -> None:
         from services import metrics
         metrics.enable(Path(__file__).resolve().parent / "data" / "metrics.json")
         notices.enable(Path(__file__).resolve().parent / "data" / "notices.json")
-        from services import keeps
+        from services import keeps, phrases
         keeps.enable(Path(__file__).resolve().parent / "data" / "keeps.json")
+        phrases.enable(Path(__file__).resolve().parent / "data")
         metrics.count("starts")
         metrics.flush()
 

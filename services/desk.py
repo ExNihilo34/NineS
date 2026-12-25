@@ -32,7 +32,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from services import checklist, checkup, keeps, live_config, metrics, notices
+from services import checklist, checkup, keeps, live_config, metrics, notices, phrases
 from services import trip as trips
 from services.categories import CATEGORIES, match_category, parse_filters, resolve_key
 from services.hours import now_at
@@ -42,6 +42,7 @@ from services.phone_photos import why_not
 from services.zones import Zones
 from services.shapes import (day_span, draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
                              thin_trail, trail_miles, turn_dict, visited, without_jumps)
+from services.tts import resolve_tts_lang, synthesize_pronunciation_mp3
 from services.websearch import look_up
 
 logger = logging.getLogger(__name__)
@@ -159,7 +160,7 @@ class Desk:
             data = await (self._watched(draft, fn, params) if draft else fn(self, params))
             metrics.count("desk", name)
             return {"ok": True, "data": data, "took": round(time.time() - started, 2)}
-        except DeskError as exc:
+        except (DeskError, phrases.PhraseError) as exc:
             return {"ok": False, "error": str(exc)}
         except asyncio.CancelledError:
             raise
@@ -916,11 +917,82 @@ class Desk:
                 "rate": res["effective_rate"], "tipping": ctx.get("tipping_norm", ""),
                 "payment": ctx.get("payment_norm", "")}
 
+    @action("phrases")
+    async def phrases(self, params: dict) -> dict:
+        """The phrasebook, and the countries the traveler may need one for: where they are, then their coming trips."""
+        state, places = await self._state(), []
+        if state is not None and state.country_code and known(state.country):
+            places.append({"country": known(state.country), "code": state.country_code.upper(), "why": "where you are"})
+        for t in trips.list_trips(self.uid):
+            if t.country_code and t.country and (trips.parse_date(t.end or t.start or "") or date.today()) >= date.today():
+                places.append({"country": t.country, "code": t.country_code.upper(), "why": "your trip"})
+        book = await asyncio.to_thread(phrases.book)
+        places += [{"country": p["country"], "code": p["code"], "why": "in your book"} for p in book]
+        seen: dict[str, dict] = {}
+        for p in places:
+            if p["code"] not in phrases.ENGLISH:
+                seen.setdefault(p["code"], p)
+        return {"places": list(seen.values()), "phrases": book, "essentials": len(phrases.ESSENTIALS)}
+
+    async def _write_phrases(self, sentences: list[str], params: dict) -> list[dict]:
+        country, code = _text(params, "country", 80, "Which country is it for?"), _text(params, "code", 2).upper()
+        if not code:
+            focus = await self._find(country)
+            country, code = known(focus.country) or country, (focus.country_code or "").upper()
+        if not code or code in phrases.ENGLISH:
+            raise DeskError("English will do there." if code else "I couldn't tell which country that is.")
+        language, rows = await self.agent.write_phrases(sentences, country)
+        if not rows:
+            raise DeskError("That came back garbled. Try once more.")
+        lang = resolve_tts_lang(code)
+        rows = await asyncio.to_thread(phrases.add, rows, country, code, language, "" if lang == "en" else lang)
+
+        async def sounds() -> None:                       # after the words, one at a time
+            for row in rows:
+                await self._sound_of(row)
+        if len(rows) == 1:
+            await sounds()
+        else:
+            self._sounds = asyncio.create_task(sounds())
+        return rows
+
+    async def _sound_of(self, row: dict) -> Optional[bytes]:
+        mp3 = await asyncio.to_thread(phrases.sound, row["id"])
+        if mp3 is None and row.get("lang"):
+            mp3 = await synthesize_pronunciation_mp3(row["local"], lang=row["lang"])
+            if mp3:
+                await asyncio.to_thread(phrases.keep_sound, row["id"], mp3)
+        return mp3
+
     @action("phrase")
     async def phrase(self, params: dict) -> dict:
-        text, mp3, lang = await self.agent.generate_phrase_with_audio(
-            self.uid, _text(params, "text", 300, "What do you need to say?"))
-        return {"text": text, "audio": base64.b64encode(mp3).decode("ascii") if mp3 else "", "lang": lang}
+        said = _text(params, "text", 200, "What do you need to say?")
+        code = _text(params, "code", 2)
+        old = await asyncio.to_thread(phrases.known, said, code) if code and not params.get("again") else None
+        return {"phrase": old or (await self._write_phrases([said], params))[0]}
+
+    @action("phrase_essentials")
+    async def phrase_essentials(self, params: dict) -> dict:
+        code = _text(params, "code", 2)
+        missing = [s for s in phrases.ESSENTIALS if not (code and phrases.known(s, code))]
+        return {"added": len(await self._write_phrases(missing, params)) if missing else 0}
+
+    @action("phrase_sound")
+    async def phrase_sound(self, params: dict) -> dict:
+        which = _text(params, "id", 12)
+        row = next((p for p in await asyncio.to_thread(phrases.book) if p["id"] == which), None)
+        mp3 = await self._sound_of(row) if row else None
+        if not mp3:
+            raise DeskError("There is no sound for this one. Show it instead." if row else "That phrase isn't in the book any more.")
+        return {"audio": base64.b64encode(mp3).decode("ascii")}
+
+    @action("phrase_drop")
+    async def phrase_drop(self, params: dict) -> dict:
+        return {"phrase": await asyncio.to_thread(phrases.drop, _text(params, "id", 12))}
+
+    @action("phrase_restore")
+    async def phrase_restore(self, params: dict) -> dict:
+        return {"phrase": await asyncio.to_thread(phrases.restore)}
 
     @action("emergency")
     async def emergency(self, params: dict) -> dict:

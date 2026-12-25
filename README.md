@@ -426,6 +426,7 @@ Every `.bat` file starts with a safety guard: inside a version folder named `Nin
 | `places.py` | "Elsewhere mode": answers about a place you name rather than where your phone is. |
 | `trip.py` | Your trips: dates, notes and day-by-day plans for places you're going. |
 | `journal.py` | Builds the Travel Log & Journal and its exports. |
+| `keeps.py`, `phrases.py` | The places you kept and your phrasebook (`data/`, on your computer only). |
 | `storage.py` | The local database (stops, GPS history, journal). |
 | `backup.py` | Makes a daily copy of the database and keeps the last 14. |
 | `updates.py` | Things NineS posts without being asked: away-from-home alerts, trip countdowns, morning briefs, journal digests, nightly reflection. |

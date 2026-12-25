@@ -17,7 +17,7 @@ NineS stores its data locally, but it needs online services to work. This is wha
 - **The AI provider** (Anthropic's Claude, or Google Gemini if you use it): every chat message and photo you send, the recent conversation and its summary, and with each question your exact coordinates, address, neighborhood, saved hotel, local weather, nearby places, your saved trips and the rules NineS has learned. Journal stories and digests also send the GPS stops, trail and notes they are written from. When NineS searches the web, your city and country go with the search as an approximate location.
 - **Map and place services:** your coordinates, and the places you ask about, go to OpenStreetMap's Nominatim (addresses) and to public Overpass servers (nearby places). NineS tries the Overpass servers listed in `OVERPASS_URLS` in `services/location.py` in turn: overpass-api.de, overpass.private.coffee, maps.mail.ru and overpass.kumi.systems. Remove any you don't want from that list. With a `GOOGLE_MAPS_API_KEY`, Google's Geocoding and Places APIs get these requests first.
 - **Weather and money:** your coordinates go to Open-Meteo (weather and time zone); currency and country codes (no position) go to open.er-api.com, frankfurter.dev and restcountries.com.
-- **Phrase audio:** the text of a `/phrase` clip goes to Google Translate's speech service.
+- **Phrase audio:** the text of a `/phrase` clip, and of each phrase in the phrasebook the first time it is spoken, goes to Google Translate's speech service.
 - **Discord:** everything NineS posts goes through Discord.
 - **Your tunnel** (Tailscale Funnel, Cloudflare Tunnel or ngrok) carries the GPS points from your phone to NineS.
 

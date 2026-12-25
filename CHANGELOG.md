@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 4.4.0
+The toolkit became a list that answers at a glance, with the chosen tool beside it, and "Say it" became a phrasebook that keeps what it learned.
+- Full notes: `docs/CHANGES_4.4.0.md`.
+
 ## 4.3.0
 The journal reads like a diary with a map beside it: one list of days, the walk of the day you are reading, and entries you can correct.
 - Full notes: `docs/CHANGES_4.3.0.md`.

@@ -31,6 +31,9 @@ Why map first: `docs/CHANGES_4.0.0.md`.
 `Journal.qml` has a map of its own: it shows the day being read (`day`, which follows scrolling unless a line was chosen by hand, `held`).
 `draw()` puts that day's stops, notes and trail on the map; the trail comes from the `day_trail` action, one day at a time.
 
+`Toolkit.qml`: a tool is a `Tool { key: … }` in the work panel and a row in `tools`, whose `now` line says the one fact people come for.
+Tools with a spot in the world (`mapped`) share one map. Phrases live in `services/phrases.py`; their sounds are files, so they play while NineS is off.
+
 ## Adding something
 1. An `@action("name")` in `services/desk.py` that returns plain data; raise `DeskError("plain words")` for a problem.
 2. `Api.call("name", {…}, data => …)` in a page under `desktop/qml/pages/`.

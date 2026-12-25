@@ -192,3 +192,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: change, take out, undo; the calendar leads into the days.
 - Tests: 887 passed.
 
+## 4.4.0 (2026-12-24)
+- Goal: the toolkit in your hand, not in a menu.
+- Look upgrade: a list with live facts, one large phrase card, help on the map.
+- Ease-of-use upgrade: phrases stay and play without internet; show it big.
+- Tests: 893 passed.
+

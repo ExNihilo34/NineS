@@ -305,6 +305,14 @@ WHATS_NEW = {
         '• An entry can now be **changed** or **taken out**, with an Undo.\n'
         '• In Looking back, click a day in the calendar to read it.'
     ),
+    "4.4.0": (
+        '🆕 **4.4.0**: a toolkit that works when it matters.\n'
+        '• **Say it** is now a phrasebook: every phrase stays, with how to say it and its sound, and plays again with no signal. One button adds twelve essentials for where you are or for your next trip.\n'
+        '• **Show it big** fills the screen with a phrase or your taxi card, to hold up to somebody.\n'
+        '• **Emergency** puts hospitals and pharmacies on the map.\n'
+        "• The list of tools already says the number to call and today's rate.\n"
+        '• The offline pack carries your phrases.'
+    ),
 }
 
 

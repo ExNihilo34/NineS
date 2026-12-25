@@ -118,7 +118,12 @@ def fill(data: Path) -> None:
     trips.save_trip(USER, trips.Trip.from_dict({"destination": "Kyoto", "city": "Kyoto", "country": "Japan", "country_code": "JP", "lat": 35.0116, "lon": 135.7681,
                                                 "start": (first + timedelta(days=60)).isoformat(), "end": (first + timedelta(days=67)).isoformat()}))
     trips.select_trip(USER, lisbon.id)
-    from services import keeps
+    from services import keeps, phrases
+    phrases.add([{"said": a, "local": b, "sound": c, "tip": d} for a, b, c, d in (
+        ("The check, please", "A conta, por favor", "uh KOHN-tuh, poor fuh-VOR", "It only comes when you ask."),
+        ("Do you speak English?", "Fala inglês?", "FAH-luh een-GLESH", ""),
+        ("Where is the restroom?", "Onde é a casa de banho?", "OHN-deh eh uh KAH-zuh deh BAHN-yoo", ""),
+        ("Thank you", "Obrigado", "oh-bree-GAH-doo", "A woman says obrigada."))], "Portugal", "PT", "Portuguese", "pt")
     for name, kind, lat, lon, note in (("Museu Nacional do Azulejo", "Museum", 38.7249, -9.1139, "Tiles from five centuries. Closed on Mondays."),
                                        ("Miradouro da Senhora do Monte", "Viewpoint", 38.7191, -9.1327, ""),
                                        ("LX Factory", "Market", 38.7036, -9.1788, "The bookshop with the printing press"),
@@ -153,13 +158,14 @@ def main() -> int:
     os.chdir(home)
     import config
     config.BASE_DIR = home
-    from services import keeps, live_config, notices, trip
+    from services import keeps, live_config, notices, phrases, trip
     for name in dir(live_config):
         value = getattr(live_config, name)
         if isinstance(value, Path):
             setattr(live_config, name, data / value.name if value.suffix else data)
     trip.TRIPS_FILE = data / "trips.json"
     keeps.enable(data / "keeps.json")
+    phrases.enable(data)
     if fresh:
         fill(data)
     notices.enable(data / "notices.json")

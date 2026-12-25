@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 4.4.0 (see docs\CHANGES_4.4.0.md)
+==============================================================================
+The toolkit became a list that answers at a glance, with the chosen tool
+  beside it, and "Say it" became a phrasebook that keeps what it learned.
+
+==============================================================================
 WHAT CHANGED IN 4.3.0 (see docs\CHANGES_4.3.0.md)
 ==============================================================================
 The journal reads like a diary with a map beside it: one list of days, the
