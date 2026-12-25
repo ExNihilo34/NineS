@@ -48,6 +48,7 @@ QtObject {
     function localTime(zone, tick) {
         return Shell.timeIn(zone || "")
     }
+    function fullDay(iso) { const p = (iso || "").split("-"); return p.length === 3 ? Qt.formatDate(new Date(+p[0], +p[1] - 1, +p[2]), "ddd, MMM d") : "" }
     function weekday(iso, i) {
         if (i === 0) return "Today"
         const p = iso.split("-")

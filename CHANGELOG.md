@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 4.9.0
+A trip keeps what it costs: one typed line per cost, a budget, and what is left for each day.
+- Full notes: `docs/CHANGES_4.9.0.md`.
+
 ## 4.8.0
 Places named in an answer are numbered under it and on the map beside it, with directions and Keep one click away.
 - Full notes: `docs/CHANGES_4.8.0.md`.

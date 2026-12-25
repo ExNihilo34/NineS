@@ -11,7 +11,7 @@ Item {
     property var app
     readonly property bool twin: width >= 1400
     property bool listing: false                          // all trips instead of one
-    property string part: "days"                          // days, ready or about
+    property string part: "days"                          // days, money, ready or about
     readonly property bool all: listing || !t
     property var trips: []
     property bool loaded: false
@@ -182,7 +182,7 @@ Item {
                 Txt { text: page.t ? page.t.dates : ""; color: Theme.text2 }
                 Txt { visible: !!page.t && page.t.status !== "undated"; text: page.t ? page.t.countdown : ""; color: Theme.accent; font.weight: Font.DemiBold }
             }
-            Segmented { visible: !page.twin; Layout.topMargin: 10; options: [{ key: "days", label: "Days" }, { key: "ready", label: page.t && page.t.ready && page.t.ready[1] ? "Get ready " + page.t.ready[0] + "/" + page.t.ready[1] : "Get ready" }, { key: "about", label: "Good to know" }]; value: page.part; onPicked: k => page.part = k }
+            Segmented { visible: !page.twin; Layout.topMargin: 10; options: [{ key: "days", label: "Days" }, { key: "money", label: "Money" }, { key: "ready", label: page.t && page.t.ready && page.t.ready[1] ? "Ready " + page.t.ready[0] + "/" + page.t.ready[1] : "Get ready" }, { key: "about", label: page.width < 1000 ? "Tips" : "Good to know" }]; value: page.part; onPicked: k => page.part = k }
         }
         Scroll {
             id: detail
@@ -196,6 +196,7 @@ Item {
                 x: 24; y: 8; width: parent.width - 48
                 spacing: 16
                 Days { visible: page.twin || page.part === "days"; Layout.fillWidth: true }
+                Loader { active: !page.twin && !!page.t; visible: page.part === "money"; Layout.fillWidth: true; sourceComponent: costs }
                 Loader { active: !page.twin && !!page.t; visible: page.part === "ready"; Layout.fillWidth: true; sourceComponent: preparing }
                 Loader { active: !page.twin && !!page.t; visible: page.part === "about"; Layout.fillWidth: true; sourceComponent: knowing }
             }
@@ -217,6 +218,9 @@ Item {
                 id: aside
                 x: 24; y: 22; width: parent.width - 48
                 spacing: 22
+                Heading { title: "Money" }
+                Loader { active: second.visible; Layout.fillWidth: true; Layout.topMargin: -8; sourceComponent: costs }
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
                 Loader { active: second.visible; Layout.fillWidth: true; sourceComponent: preparing }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
                 Loader { active: second.visible; Layout.fillWidth: true; sourceComponent: knowing }
@@ -357,6 +361,14 @@ Item {
             spacing: 8
             Field { id: note; Layout.fillWidth: true; placeholderText: "One slow morning, a day by the sea…"; onAccepted: if (text.trim()) Api.call("trip_note", { id: page.chosen, text: text }, () => { clear(); page.load() }) }
             IconBtn { size: 40; glyph: "\uE710"; tip: "Add the note"; enabled: Api.on && note.text.trim() !== ""; onClicked: note.accepted() }
+        }
+    }
+    Component {
+        id: costs
+        Spending {
+            trip: page.t
+            onChanged: spent => { page.t = Object.assign({}, page.t, { spent: spent }); page.app.refresh() }
+            onSaid: (text, kind) => page.app.toast(text, kind)
         }
     }
     Component {

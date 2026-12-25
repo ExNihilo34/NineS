@@ -104,7 +104,7 @@ def fill(data: Path) -> None:
             await store.add_conversation_turns(USER, question, answer)
     asyncio.run(talk())
 
-    from services import bookings, checklist, today, trip as trips
+    from services import bookings, checklist, spending, today, trip as trips
     first = today.local_date("Europe/Lisbon") - timedelta(days=1)               # the invented traveler is on the second day of the trip
     days = [first + timedelta(days=n) for n in range(4)]
     todo = checklist.starter("PT")
@@ -120,7 +120,12 @@ def fill(data: Path) -> None:
                  "place": "Largo das Portas do Sol", "code": "4417-209"},
                 {"kind": "table", "title": "Dinner with fado", "date": days[1].isoformat(), "time": "20:30", "place": "Rua dos Remédios", "note": "Two people"}):
         booked, _ = bookings.save(booked, row)
-    trips.update_trip(USER, lisbon.id, todo=todo, bookings=booked)
+    spent: list = []
+    for back, text, usd in ((20, "$212 flight to Lisbon", 1), (1, "14.50 taxi from the airport", 0.86), (1, "38 dinner at the tasca", 0.86), (1, "7.80 pasteis and coffee", 0.86),
+                            (0, "6.40 breakfast", 0.86), (0, "8 National Tile Museum entry", 0.86), (0, "19 postcards and a tin of sardines", 0.86)):
+        line = spending.read(text, "EUR")
+        spent, _ = spending.save(spent, {**line, "date": (days[1] - timedelta(days=back)).isoformat()}, usd, days[1].isoformat())
+    trips.update_trip(USER, lisbon.id, todo=todo, bookings=booked, spent=spent, budget=900.0)
     trips.save_trip(USER, trips.Trip.from_dict({"destination": "Kyoto", "city": "Kyoto", "country": "Japan", "country_code": "JP", "lat": 35.0116, "lon": 135.7681,
                                                 "start": (first + timedelta(days=80)).isoformat(), "end": (first + timedelta(days=87)).isoformat()}))
     trips.select_trip(USER, lisbon.id)

@@ -149,6 +149,13 @@ Item {
                         }
                     }
                 }
+                Entry {
+                    readonly property var s: plan.d ? plan.d.spent || null : null
+                    glyph: "\uE8C7"; tint: Theme.good
+                    name: s && s.today ? "$" + Fmt.money(s.today, 0) + " spent today" : "Write down what you spend"
+                    more: s && s.each !== null ? "of $" + Fmt.money(Math.max(0, s.each), 0) : ""
+                    onClicked: page.app.open("trips", { id: plan.d.id, part: "money" })
+                }
             }
             Flow {
                 visible: !!page.place

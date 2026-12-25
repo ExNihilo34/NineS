@@ -342,6 +342,13 @@ WHATS_NEW = {
         '• It works for older answers too, and while I am off.\n'
         '• Only places I really looked up on the map get a number.'
     ),
+    "4.9.0": (
+        '🆕 **4.9.0**: what the trip costs.\n'
+        '• Trips has a new part, **Money**. Type `12.50 lunch` and press Enter: the local currency, the kind and the dollars are filled in.\n'
+        "• Set a budget and see what is left for each day. Your first screen shows today's share.\n"
+        '• One bar shows where it went, and the list can be saved for a spreadsheet.\n'
+        '• The dollars stay as they were on the day you wrote it down.'
+    ),
 }
 
 

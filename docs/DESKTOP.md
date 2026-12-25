@@ -33,6 +33,8 @@ A search asks twice (`Finds.qml`): `nearby_last` gives the remembered answer at 
 how old it is, and opening hours are worked out from the clock there, never remembered as "open".
 Places in an answer (`services/mentions.py`): the agent gives the places it looked up, and only those the answer names are kept with it.
 `Here.qml` `names` holds the pins while a conversation owns the map; any other view takes the map back.
+Costs live in the trip too (`services/spending.py`, `pages/Spending.qml`). A typed line is read here, without a model. The dollars are fixed when
+a cost is written down; only a new amount or currency asks for a new rate.
 Why map first: `docs/CHANGES_4.0.0.md`.
 
 `Journal.qml` has a map of its own: it shows the day being read (`day`, which follows scrolling unless a line was chosen by hand, `held`).

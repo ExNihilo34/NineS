@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from typing import Any, Optional
 
 from services import finds, keeps, mentions, notices, phrases
-from services import bookings, checklist, today, zones
+from services import bookings, checklist, spending, today, zones
 from services.emergency import emergency
 from services.shapes import day_span, entry_dict, known, lookback, place_label, plan_parts, stop_dict, thin_trail, trail_miles, turn_dict, visited, without_jumps, sun_times
 
@@ -68,6 +68,11 @@ def _trip(raw: dict, focus: str) -> dict:
             "planned": bool(raw.get("itinerary")), "can_undo": False,
             "bookings": bookings.shown(bookings.clean(raw.get("bookings"))),
             "todo": checklist.clean(raw.get("todo")), "ready": checklist.ready(checklist.clean(raw.get("todo")))}
+
+
+def _spent(raw: dict, row: dict) -> dict:
+    ends = [date.fromisoformat(x) if x else None for x in (row["start"], row["end"])]
+    return spending.shown(spending.clean(raw.get("spent")), spending.number(raw.get("budget")) or 0.0, *ends, date.today())
 
 
 def _plan_days(text: str) -> list[dict]:
@@ -141,7 +146,7 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
                 text = raw.get("itinerary") or ""
                 return {**row, "days": _plan_days(text), "itinerary": text, "places": [],
                         "kept": keeps.near(row["lat"], row["lon"], keeps.TRIP_MILES, data_dir / "keeps.json") if row["lat"] or row["lon"] else [],
-                        "money": {}, "forecast": None}
+                        "money": {}, "forecast": None, "spent": _spent(raw, row)}
         return None
     if name == "day_trail":
         start, end = day_span(str(params.get("date")), str(params.get("zone") or ""))
@@ -174,7 +179,8 @@ def _answer(data_dir: Path, db: Path, name: str, params: dict) -> Any:
         if row["start"] and row["start"] <= day.isoformat() <= (row["end"] or day.isoformat()):
             plan = today.plan_of(day, _plan_days(raw.get("itinerary") or ""), raw.get("been"), stops, row["bookings"])
         if plan:
-            plan = {**plan, "id": row["id"], "trip": row["title"]}
+            money = _spent(raw, row) if raw.get("spent") or raw.get("budget") else None
+            plan = {**plan, "id": row["id"], "trip": row["title"], "spent": money and {k: money[k] for k in ("today", "each", "total", "budget")}}
             break
     last = _rows(db, "SELECT * FROM travel_journal WHERE user_id=? ORDER BY created_at DESC LIMIT 1", (uid,))
     focus = next((row for row, _ in _trips(data_dir, uid) if row["focus"]), None)

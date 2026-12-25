@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
-from services import bookings, checklist, keeps
+from services import bookings, checklist, keeps, spending
 from services import today as today_plan
 from services import usual as past_weather
 from services.live_config import DATA_DIR, _lock, _write, get_setting
@@ -82,6 +82,8 @@ class Trip:
     previous_itinerary: str = ""  # the itinerary before the last rebuild (one step of undo)
     todo: list[dict[str, Any]] = field(default_factory=list)    # 3.7.0: the "get ready" list (services/checklist.py)
     bookings: list[dict[str, Any]] = field(default_factory=list)    # 4.6.0: flights, stays, tables (services/bookings.py)
+    spent: list[dict[str, Any]] = field(default_factory=list)       # 4.9.0: what it cost (services/spending.py)
+    budget: float = 0.0           # in dollars; 0 is none
     been: dict[str, bool] = field(default_factory=dict)  # 4.5.0: stops of the plan ticked by hand (services/today.py)
 
     @classmethod
@@ -110,6 +112,8 @@ class Trip:
         trip.todo = checklist.clean(trip.todo)
         trip.been = today_plan.clean(trip.been)
         trip.bookings = bookings.clean(trip.bookings)
+        trip.spent = spending.clean(trip.spent)
+        trip.budget = spending.number(trip.budget) or 0.0
         trip.searched = [str(x) for x in trip.searched] if isinstance(trip.searched, list) else []
         trip.places = [x for x in trip.places if isinstance(x, dict)] if isinstance(trip.places, list) else []
         trip.notes = [str(x) for x in trip.notes if x] if isinstance(trip.notes, list) else []
@@ -1880,6 +1884,8 @@ def trip_context(trip: Trip, today: date | None = None, full: bool = False, prom
         head += "\nThe traveler's own notes for this trip: " + "; ".join(trip.notes[-8:])[:600]
     if trip.bookings:
         head += "\nBooked for this trip (booking codes are in the NineS window, under Trips):\n" + bookings.for_prompt(trip.bookings)
+    if trip.spent or trip.budget:
+        head += "\n" + spending.for_prompt(trip.spent, trip.budget)
     if not trip.itinerary:
         return head
     if full:

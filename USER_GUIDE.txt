@@ -215,6 +215,12 @@ Total cost to produce this agent: $2.91. Estimated before the build: $1.12
 ==============================================================================
 
 ==============================================================================
+WHAT CHANGED IN 4.9.0 (see docs\CHANGES_4.9.0.md)
+==============================================================================
+A trip keeps what it costs: one typed line per cost, a budget, and what is
+  left for each day.
+
+==============================================================================
 WHAT CHANGED IN 4.8.0 (see docs\CHANGES_4.8.0.md)
 ==============================================================================
 Places named in an answer are numbered under it and on the map beside it, with

@@ -32,7 +32,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from services import bookings, checklist, checkup, finds, keeps, mentions, live_config, metrics, notices, phrases
+from services import bookings, checklist, checkup, finds, keeps, mentions, live_config, metrics, notices, phrases, spending
 from services import today as today_plan
 from services.finds import nearby_dict
 from services import trip as trips
@@ -151,7 +151,7 @@ class Desk:
             data = await (self._watched(draft, fn, params) if draft else fn(self, params))
             metrics.count("desk", name)
             return {"ok": True, "data": data, "took": round(time.time() - started, 2)}
-        except (DeskError, phrases.PhraseError, bookings.BookingError) as exc:
+        except (DeskError, phrases.PhraseError, bookings.BookingError, spending.SpendError) as exc:
             return {"ok": False, "error": str(exc)}
         except asyncio.CancelledError:
             raise
@@ -335,7 +335,8 @@ class Desk:
         for t in on:
             plan = today_plan.plan_of(day, self._plan_days(t), t.been, stops, bookings.shown(t.bookings))
             if plan:
-                return {**plan, "id": t.id, "trip": t.title()}
+                money = spending.summary(t.spent, t.budget, t.start_date, t.end_date, day) if t.spent or t.budget else None
+                return {**plan, "id": t.id, "trip": t.title(), "spent": money and {k: money[k] for k in ("today", "each", "total", "budget")}}
         return None
 
     @action("notices")
@@ -574,10 +575,11 @@ class Desk:
 
     # - trips -
     def _trip_row(self, t: Any, focus: Any) -> dict:
+        now = self._trip_today(t)                          # the calendar there: at midnight the trip and this PC can be a day apart
         return {"id": t.id, "title": t.title(), "city": known(t.city), "country": known(t.country),
                 "destination": t.destination, "lat": t.lat, "lon": t.lon, "start": t.start or "", "end": t.end or "",
-                "dates": t.date_label(), "countdown": t.countdown(), "status": t.status(),
-                "days_until": t.days_until(), "focus": bool(focus is not None and focus.id == t.id),
+                "dates": t.date_label(), "countdown": t.countdown(now), "status": t.status(now),
+                "days_until": t.days_until(now), "focus": bool(focus is not None and focus.id == t.id),
                 "interests": t.interests, "notes": t.notes, "planned": bool(t.itinerary.strip()),
                 "can_undo": bool(t.previous_itinerary), "todo": t.todo, "bookings": bookings.shown(t.bookings), "ready": checklist.ready(t.todo)}
 
@@ -634,6 +636,47 @@ class Desk:
         trips.update_trip(self.uid, t.id, bookings=rows)
         return {"bookings": bookings.shown(rows)}
 
+    # What the trip costs. Amounts are read on this PC; only the day's exchange rate comes from outside.
+    def _trip_today(self, t: Any) -> date:
+        return today_plan.local_date(self.zones.known.get(spot({"lat": t.lat, "lon": t.lon}), ""))
+
+    def _spent(self, t: Any) -> dict:
+        return spending.shown(t.spent, t.budget, t.start_date, t.end_date, self._trip_today(t))
+
+    async def _keep_spent(self, t: Any, raw: dict) -> dict:
+        rate = await self.weather.get_usd_exchange_rate(str(raw.get("currency") or "")[:3])
+        t = self._need_trip({"id": t.id})                  # read again: something may have been added meanwhile
+        rows, row = spending.save(t.spent, raw, rate, self._trip_today(t).isoformat())
+        return {**self._spent(trips.update_trip(self.uid, t.id, spent=rows)), "id": row["id"], "added": row}
+
+    @action("spent_add")
+    async def spent_add(self, params: dict) -> dict:
+        """One line, as typed: "12.50 lunch"."""
+        t = self._need_trip(params)
+        local = (await self._country(t.country_code)).get("currency_code") if t.country_code else ""
+        return await self._keep_spent(t, spending.read(_text(params, "text", 200, "Write what it cost, like: 12.50 lunch"), local or "USD"))
+
+    @action("spent_save")
+    async def spent_save(self, params: dict) -> dict:
+        return await self._keep_spent(self._need_trip(params), params.get("cost") if isinstance(params.get("cost"), dict) else {})
+
+    @action("spent_remove")
+    async def spent_remove(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        return self._spent(trips.update_trip(self.uid, t.id, spent=spending.drop(t.spent, str(params.get("cost") or ""))))
+
+    @action("spent_budget")
+    async def spent_budget(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        return self._spent(trips.update_trip(self.uid, t.id, budget=spending.limit(params.get("budget"))))
+
+    @action("spent_table")
+    async def spent_table(self, params: dict) -> dict:
+        t = self._need_trip(params)
+        if not t.spent:
+            raise DeskError("Nothing is written down yet.")
+        return {"name": f"{t.id}-costs.csv", "text": spending.table(t.spent)}
+
     @action("trip_calendar")
     async def trip_calendar(self, params: dict) -> dict:
         """The trip as a file any calendar can open."""
@@ -652,6 +695,7 @@ class Desk:
             logger.warning("Desk: the day-by-day plan could not be cut into days")
             row["days"] = []
         row["itinerary"] = t.itinerary
+        row["spent"] = self._spent(t)
         first, last = (row["days"][0]["text"], row["days"][-1]["text"]) if row["days"] else ("", "")
         row["before"] = t.itinerary.split(first, 1)[0].strip() if first else ""
         row["after"] = t.itinerary.split(last, 1)[-1].strip() if last else ""

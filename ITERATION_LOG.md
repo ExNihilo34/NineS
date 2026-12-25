@@ -222,3 +222,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: directions and Keep straight from an answer.
 - Tests: 935 passed.
 
+## 4.9.0 (2026-12-24)
+- Goal: know what is left for today.
+- Look upgrade: one large sum, one bar in six fixed colours, days as headings.
+- Ease-of-use upgrade: one line instead of a form.
+- Tests: 973 passed.
+
