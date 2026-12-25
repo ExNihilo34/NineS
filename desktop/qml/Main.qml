@@ -67,6 +67,12 @@ ApplicationWindow {
     function changeKept(id, what) { Api.call("keep_change", Object.assign({ id: id }, what), d => kept = d.places, m => toast(m, "bad")) }
     property bool early: false                            // showing the screen of last time until NineS answers
     function toast(text, kind) { toasts.show(text, kind) }
+    // A trip's plan changed by hand: what was done last, so it can be taken back on the Trips page.
+    property var hand: null
+    property alias putIn: putIn
+    function handed(d) { hand = d; const trips = holder.item("trips"); if (trips) trips.byHand(d); if (page !== "trips") toast(d.said, "ok"); refresh() }
+    // A coming trip with dates that a place belongs to.
+    function tripNear(p) { const t = overview ? overview.trip : null; return !!t && t.start !== "" && t.status !== "past" && (t.lat || t.lon) && Fmt.apart(t, p) < 40 }
 
     Component.onCompleted: {
         Theme.look = Shell.pref("look") || "system"
@@ -256,6 +262,7 @@ ApplicationWindow {
     Notices { id: notices; app: win }
 
     Palette { id: palette; app: win }
+    PutIn { id: putIn; app: win; onDone: d => win.handed(d) }
     Toasts { id: toasts; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 26 } }
 
     Shortcut { sequence: "Ctrl+K"; onActivated: palette.open() }

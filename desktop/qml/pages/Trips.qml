@@ -64,6 +64,9 @@ Item {
             : oneDay && oneDay.places ? oneDay.places.map(p => ({ lat: p.lat, lon: p.lon, size: 11, label: "" + p.n })) : whole.length ? whole.map(p => ({ lat: p.lat, lon: p.lon, size: 11, label: "" + p.day })) : t.places.map(p => ({ lat: p.lat, lon: p.lon, size: 6 })))
         tm.map.trail = !all && oneDay && oneDay.places && oneDay.places.length > 1 ? JSON.stringify([oneDay.places.map(p => [p.lat, p.lon])]) : ""
     }
+    // The plan was changed by hand: show the day it happened on, with a way back.
+    readonly property var hand: app.hand
+    function byHand(d) { Api.call("trip", { id: d.id }, got => { if (chosen !== d.id) return; t = got; const i = got.days.findIndex(x => x.date === d.date); day = i + 1; pins(); frame(true) }) }
     function showPlace(p) { if (p) { tm.map.selected = p.n - 1; tm.go(p.lat, p.lon, 16.2) } }
     function frame(slow) {
         if (all) { if (placed.length > 1) tm.show(placed.map(x => [x.lat, x.lon]), 90, slow === true); else if (placed.length) tm.jump(placed[0].lat, placed[0].lon, 5); return }
@@ -241,6 +244,13 @@ Item {
             Chip { text: "All"; on: page.day === 0; onClicked: page.day = 0 }
             Repeater { model: page.t ? page.t.days : []; Chip { required property var modelData; required property int index; text: modelData.label; on: page.day === index + 1; onClicked: page.day = index + 1 } }
         }
+        RowLayout {
+            visible: !!page.hand && page.hand.id === page.chosen && !page.planning
+            spacing: 10
+            Icon { glyph: "\uE73E"; size: 14; color: Theme.good }
+            Txt { text: page.hand ? page.hand.said : ""; font.pixelSize: 13; Layout.fillWidth: true; Accessible.role: Accessible.AlertMessage; Accessible.name: text }
+            Btn { small: true; text: "Undo"; glyph: "\uE7A7"; enabled: Api.on; onClicked: Api.call("trip_hand_undo", { id: page.chosen }, () => { page.app.hand = null; page.pick(page.chosen); page.app.refresh() }, m => { page.app.hand = null; page.app.toast(m, "bad") }) }
+        }
         Bookings {
             visible: !!page.t && (page.t.status !== "past" || rows.length > 0)
             Layout.fillWidth: true
@@ -261,7 +271,10 @@ Item {
             visible: !!page.t && page.t.planned && !(page.planning && page.planningId === page.chosen)
             Layout.fillWidth: true
             spacing: 16
-            PlanDay { visible: !!page.oneDay; Layout.fillWidth: true; d: page.oneDay && page.oneDay.parts ? page.oneDay : ({ parts: [], places: [], title: "" }); onPlacePicked: p => page.showPlace(p) }
+            PlanDay { visible: !!page.oneDay; Layout.fillWidth: true; d: page.oneDay && page.oneDay.parts ? page.oneDay : ({ parts: [], places: [], title: "" }); canEdit: !page.planning
+                onPlacePicked: p => page.showPlace(p)
+                onPlaceMoved: (p, kind) => page.app.putIn.move(p, page.chosen, page.oneDay.date, kind)
+                onPlaceOut: p => Api.call("trip_out", { id: page.chosen, date: page.oneDay.date, name: p.name }, d => page.app.handed(d), m => page.app.toast(m, "bad")) }
             RowLayout {
                 readonly property var stops: page.oneDay && page.oneDay.places ? page.oneDay.places : []
                 visible: stops.length > 1
@@ -338,10 +351,11 @@ Item {
                     contentItem: Item {
                         Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; glyph: keptRow.modelData.been ? "\uE73E" : "\uE735"; size: 15; color: keptRow.modelData.been ? Theme.muted : Theme.gold }
                         Column {
-                            x: 50; width: parent.width - 60; anchors.verticalCenter: parent.verticalCenter
+                            x: 50; width: parent.width - 104; anchors.verticalCenter: parent.verticalCenter
                             Txt { width: parent.width; text: keptRow.modelData.name; font.weight: Font.DemiBold; elide: Text.ElideRight; wrapMode: Text.NoWrap }
                             Txt { width: parent.width; visible: text !== ""; text: keptRow.modelData.note || keptRow.modelData.category; soft: true; font.pixelSize: 12; elide: Text.ElideRight; wrapMode: Text.NoWrap }
                         }
+                        IconBtn { visible: !!page.t && page.t.start !== ""; size: 34; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } glyph: "\uE787"; tip: "Put it in the plan"; enabled: Api.on && !page.planning; onClicked: page.app.putIn.put(keptRow.modelData, page.chosen) }
                     }
                 }
             }

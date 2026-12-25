@@ -3,11 +3,17 @@ import QtQuick.Layouts
 import NineS
 
 // One day of a trip plan as a timeline: the time of day on a rail, what to do beside it, and the day's numbered
-// places, which are the numbers on the map beside it.
+// places, which are the numbers on the map beside it. A place that is picked shows what can be done with it.
 ColumnLayout {
     id: day
     property var d: ({ parts: [], places: [], title: "" })
+    property int picked: 0                                // the number of the place that is picked, 0 for none
+    property bool canEdit: true
     signal placePicked(var place)
+    signal placeMoved(var place, string kind)
+    signal placeOut(var place)
+    onDChanged: picked = 0
+    function pick(place) { if (place) { picked = picked === place.n ? 0 : place.n; placePicked(place) } }
     spacing: 0
     readonly property var looks: ({
         "morning": ["\uEC8A", "#f2a65a"], "noon": ["\uE706", "#f2c14e"], "afternoon": ["\uE706", "#ff8f6b"],
@@ -48,20 +54,30 @@ ColumnLayout {
                             id: pin
                             required property int modelData
                             readonly property var place: day.d.places[modelData - 1]
+                            readonly property bool on: day.picked === modelData
                             width: Math.min(300, name.implicitWidth + 46); height: 32; radius: 16
-                            color: hot.hovered || activeFocus ? Theme.wash(Theme.accent, 0.16) : Theme.inset
-                            border.color: hot.hovered || activeFocus ? Theme.wash(Theme.accent, 0.6) : Theme.line
+                            color: on || hot.hovered || activeFocus ? Theme.wash(Theme.accent, 0.16) : Theme.inset
+                            border.color: on || hot.hovered || activeFocus ? Theme.wash(Theme.accent, 0.6) : Theme.line
                             activeFocusOnTab: true
-                            Keys.onReturnPressed: day.placePicked(place)
-                            Keys.onSpacePressed: day.placePicked(place)
+                            Keys.onReturnPressed: day.pick(place)
+                            Keys.onSpacePressed: day.pick(place)
                             Accessible.role: Accessible.Button
-                            Accessible.name: "Show " + (place ? place.name : "") + " on the map"
+                            Accessible.name: (place ? place.name : "") + ", stop " + modelData
                             Rectangle { x: 5; y: 5; width: 22; height: 22; radius: 11; color: Theme.accent2; Txt { anchors.centerIn: parent; text: pin.modelData; color: Theme.ink(Theme.accent2); font.pixelSize: 12; font.weight: Font.Bold } }
                             Txt { id: name; x: 34; anchors.verticalCenter: parent.verticalCenter; width: pin.width - 44; text: pin.place ? pin.place.name : ""; font.pixelSize: 13; wrapMode: Text.NoWrap; elide: Text.ElideRight }
                             HoverHandler { id: hot; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: day.placePicked(pin.place) }
+                            TapHandler { onTapped: day.pick(pin.place) }
                         }
                     }
+                }
+                RowLayout {
+                    readonly property var place: day.picked > 0 && part.modelData.stops.includes(day.picked) ? day.d.places[day.picked - 1] : null
+                    visible: !!place
+                    Layout.topMargin: 4
+                    spacing: 8
+                    Btn { small: true; kind: "primary"; text: "Directions"; glyph: "\uE8F0"; onClicked: Shell.openLink("https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(parent.place.lat.toFixed(6) + "," + parent.place.lon.toFixed(6))) }
+                    Btn { small: true; text: "Move"; glyph: "\uE787"; enabled: Api.on && day.canEdit; Accessible.name: "Move to another day or time"; onClicked: day.placeMoved(parent.place, part.modelData.kind) }
+                    Btn { small: true; text: "Take out"; glyph: "\uE711"; enabled: Api.on && day.canEdit; Accessible.name: "Take it out of the plan"; onClicked: day.placeOut(parent.place) }
                 }
             }
         }

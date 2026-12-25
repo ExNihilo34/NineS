@@ -32,7 +32,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from services import bookings, checklist, checkup, finds, keeps, mentions, live_config, metrics, notices, phrases, recall, spending
+from services import bookings, checklist, checkup, finds, keeps, mentions, live_config, metrics, notices, phrases, plan_edit, recall, spending
 from services import today as today_plan
 from services.finds import nearby_dict
 from services import trip as trips
@@ -42,7 +42,7 @@ from services.outlook import outlook
 from services.phone_photos import why_not
 from services.zones import Zones, mark, spot
 from services.places import PlaceFocus
-from services.shapes import (day_span, draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
+from services.shapes import (day_span, meters, draft_text, entry_dict, known, lookback, place_label, plan_parts, stop_dict, sun_times,
                              thin_trail, trail_miles, turn_dict, visited, without_jumps)
 from services.tts import resolve_tts_lang, synthesize_pronunciation_mp3
 from services.websearch import look_up
@@ -83,6 +83,16 @@ def _long_text(params: dict, key: str, limit: int, need: str = "") -> str:
     if need and not value:
         raise DeskError(need)
     return value
+
+
+def _point(params: dict) -> tuple[float, float]:
+    try:
+        lat, lon = float(params["lat"]), float(params["lon"])
+    except (KeyError, TypeError, ValueError):
+        raise DeskError("That place has no spot on the map.") from None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat, lon) == (0.0, 0.0):
+        raise DeskError("That place has no spot on the map.")
+    return lat, lon
 
 
 def _int(params: dict, key: str, default: int, lo: int, hi: int) -> int:
@@ -128,6 +138,7 @@ class Desk:
         self.started_at = time.time()
         self._forecasts: dict[tuple, tuple[float, Any]] = {}
         self._briefing_file = Path(cfg.db_path).parent / "desk_briefing.json"
+        self._by_hand: dict[str, tuple[str, str, dict]] = {}         # trip -> its plan before and after the last change by hand
         self.zones = Zones(Path(cfg.db_path).parent / "zones.json", self._zone_of)
 
     async def _zone_of(self, lat: float, lon: float) -> Optional[str]:
@@ -619,6 +630,101 @@ class Desk:
         if day is None:
             raise DeskError("Which day of the plan?")
         trips.update_trip(self.uid, t.id, been={**t.been, today_plan.key(day, name): params.get("been") is not False})
+        return {"id": t.id}
+
+    # - the plan, changed by hand (5.5.0) -
+    @action("trip_days")
+    async def trip_days(self, params: dict) -> dict:
+        """Every day of a trip with what is on it, to choose one from: the trip named, or the next one near a place."""
+        if params.get("id"):
+            t = self._need_trip(params)
+        else:
+            lat, lon = _point(params)
+            near = [x for x in trips.list_trips(self.uid) if x.start_date and (x.lat or x.lon) and x.status(self._trip_today(x)) != "past"
+                    and meters(lat, lon, x.lat, x.lon) / 1609.344 <= keeps.TRIP_MILES]
+            if not near:
+                raise DeskError("No coming trip with dates goes there. Save one under Trips first.")
+            t = min(near, key=lambda x: x.start_date)
+        if t.start_date is None:
+            raise DeskError("Give the trip its dates first, then it has days to put things on.")
+        planned = {d["date"]: d for d in self._plan_days(t)}
+        end, days, day = t.end_date or max([t.start_date, *(d for d, _ in trips.itinerary_days(t))]), [], t.start_date
+        while day <= end and len(days) < trips.MAX_TRIP_DAYS:
+            row = planned.get(day.isoformat())
+            days.append({"date": day.isoformat(), "label": f"{day:%a %b} {day.day}", "title": row["title"] if row else "",
+                         "places": row["places"] if row else [], "past": day < self._trip_today(t)})
+            day += timedelta(days=1)
+        return {"id": t.id, "title": t.title(), "days": days}
+
+    def _hand_change(self, t: Any, text: str, **more: Any) -> None:
+        """Save a plan changed by hand, and remember the one before it for "Undo". The plan before the last rewrite is not touched."""
+        before = t.itinerary
+        if trips.update_trip(self.uid, t.id, itinerary=text, **more) is None:
+            raise DeskError("That change could not be saved. Try again in a moment.")
+        self._by_hand[t.id] = (before, text, {k: getattr(t, k) for k in more})
+
+    def _edit_day(self, params: dict, key: str) -> date:
+        day = trips.parse_date(_text(params, key, 10))
+        if day is None:
+            raise DeskError("Which day of the plan?")
+        return day
+
+    @action("trip_put")
+    async def trip_put(self, params: dict) -> dict:
+        """Put a place on a day of the plan. No model is asked."""
+        t, day, when = self._need_trip(params), self._edit_day(params, "date"), str(params.get("when") or "")
+        place = params.get("place") if isinstance(params.get("place"), dict) else {}
+        name = _text(place, "name", 120, "Which place?")
+        lat, lon = _point(place)
+        planned = next((d for d in self._plan_days(t) if d["date"] == day.isoformat()), None)
+        if planned and any(p["name"] == name for p in planned["places"]):
+            raise DeskError(f"{name} is on that day already.")
+        try:
+            text = plan_edit.put(t, t.itinerary, day, when, plan_edit.pin(name, lat, lon), self._trip_today(t))
+        except plan_edit.PlanError as exc:
+            raise DeskError(str(exc)) from None
+        row = trips.by_hand({"name": name, "lat": lat, "lon": lon, "category": str(place.get("category") or "")[:60], "address": str(place.get("address") or "")[:80]})
+        self._hand_change(t, text, places=[row, *(p for p in t.places if p.get("name") != name)][:trips.MAX_PLACES])
+        return {"id": t.id, "date": day.isoformat(), "said": f"{name} is on {day:%a %b} {day.day}, {when}"}
+
+    @action("trip_move")
+    async def trip_move(self, params: dict) -> dict:
+        """Move a place of the plan to another day or time of day, with what was written about it."""
+        t, day, to, when = self._need_trip(params), self._edit_day(params, "date"), self._edit_day(params, "to"), str(params.get("when") or "")
+        name, now = _text(params, "name", 200, "Which place?"), self._trip_today(t)
+        if to != day and any(p["name"] == name for d in self._plan_days(t) if d["date"] == to.isoformat() for p in d["places"]):
+            raise DeskError(f"{name} is on that day already.")
+        try:
+            rest, words = plan_edit.cut(t, t.itinerary, day, name, now)
+            text = plan_edit.put(t, rest, to, when, words, now)
+        except plan_edit.PlanError as exc:
+            raise DeskError(str(exc)) from None
+        old, been = today_plan.key(day, name), dict(t.been)
+        if old in been:
+            been[today_plan.key(to, name)] = been.pop(old)
+        self._hand_change(t, text, been=been)
+        return {"id": t.id, "date": to.isoformat(), "said": f"{name} moved to {to:%a %b} {to.day}, {when}"}
+
+    @action("trip_out")
+    async def trip_out(self, params: dict) -> dict:
+        """Take a place out of a day of the plan."""
+        t, day, name = self._need_trip(params), self._edit_day(params, "date"), _text(params, "name", 200, "Which place?")
+        try:
+            text, _ = plan_edit.cut(t, t.itinerary, day, name, self._trip_today(t))
+        except plan_edit.PlanError as exc:
+            raise DeskError(str(exc)) from None
+        self._hand_change(t, text)
+        return {"id": t.id, "date": day.isoformat(), "said": f"{name} is out of the plan"}
+
+    @action("trip_hand_undo")
+    async def trip_hand_undo(self, params: dict) -> dict:
+        """Take back the last change made by hand, as long as nothing else has changed the plan since."""
+        t = self._need_trip(params)
+        before, after, more = self._by_hand.get(t.id) or ("", None, {})
+        if t.itinerary != after:
+            raise DeskError("The plan has changed since then.")
+        trips.update_trip(self.uid, t.id, itinerary=before, **more)
+        self._by_hand.pop(t.id, None)
         return {"id": t.id}
 
     @action("booking_read")

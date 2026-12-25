@@ -34,6 +34,7 @@ logger = logging.getLogger("nines.trip")
 
 TRIPS_FILE = DATA_DIR / "trips.json"
 MAX_TRIP_DAYS = 21
+MAX_PLACES = 30                    # places of a trip the writer of plans is told about
 MAX_PLACE_SEARCHES = 6          # Google Places calls per new itinerary
 PLACES_PER_SEARCH = 5
 SEARCH_RADIUS_M = 8000          # whole-city radius
@@ -1295,7 +1296,7 @@ class TripPlanner:
                         known.add(p.name.lower())
                         trip.places.append(_compact_place(p, q))
         names = {p["name"].lower() for p in kept}
-        trip.places = ([_kept_place(p) for p in kept] + [p for p in trip.places if p["name"].lower() not in names])[:30]
+        trip.places = ([_kept_place(p) for p in kept] + [p for p in trip.places if p["name"].lower() not in names])[:MAX_PLACES]
 
         # Money, weather.
         country_ctx, forecast, usual = await asyncio.gather(
@@ -1606,6 +1607,11 @@ def _kept_place(p: dict[str, Any]) -> dict[str, Any]:
         "lat": p["lat"], "lon": p["lon"], "place_id": None,
         "maps_url": p.get("maps") or f"https://www.google.com/maps/search/?api=1&query={p['lat']:.6f},{p['lon']:.6f}", "query": KEPT,
     }
+
+
+def by_hand(p: dict[str, Any]) -> dict[str, Any]:
+    """A place the traveler put in the plan, so a later rewrite knows it."""
+    return {**_kept_place(p), "query": "put in the plan by the traveler"}
 
 
 def _compact_place(p: NearbyPlace, query: str) -> dict[str, Any]:

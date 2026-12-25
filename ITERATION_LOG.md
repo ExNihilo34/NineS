@@ -258,3 +258,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: the phrasebook on the phone, without a signal.
 - Tests: 1021 passed.
 
+## 5.5.0 (2026-12-24)
+- Goal: the plan belongs to the traveler.
+- Look upgrade: a picked stop lights up and shows what can be done with it.
+- Ease-of-use upgrade: move, take out and put in, at once, with Undo.
+- Tests: 1034 passed.
+

@@ -383,6 +383,13 @@ WHATS_NEW = {
         '• With a signal you can write a new sentence there, or add the twelve essentials for your next country.\n'
         '• *Status* moved: tap the little light at the top right.'
     ),
+    "5.5.0": (
+        "🆕 **5.5.0**: change a trip's plan by hand.\n"
+        '• **Move** a stop to another day or time, or **Take out** what does not fit. Pick a stop under a day in Trips to see the buttons.\n'
+        '• **Put it in the plan**: the small calendar beside a place you found or kept. NineS points out the day that already goes closest to it.\n'
+        '• It happens at once, no writing and no waiting, and everything else in the plan stays as it was. **Undo** takes the last change back.\n'
+        '• A trip with dates and no plan can be filled by hand, too.'
+    ),
 }
 
 

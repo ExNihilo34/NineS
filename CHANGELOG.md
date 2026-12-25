@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.5.0
+A trip's plan can be changed by hand, with one Undo.
+- Full notes: `docs/CHANGES_5.5.0.md`.
+
 ## 5.4.0
 The phrasebook is on the iPhone and works without a signal.
 - Full notes: `docs/CHANGES_5.4.0.md`.

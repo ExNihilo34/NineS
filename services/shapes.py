@@ -207,6 +207,20 @@ _KINDS = (("early", "morning"), ("morning", "morning"), ("midday", "noon"), ("no
           ("dinner", "evening"), ("evening", "evening"), ("night", "night"))
 
 
+def part_head(line: str) -> Optional[tuple[str, str, str]]:
+    """(its words, its kind, what follows on the line) when a line opens a time of day, else None.
+    "**Morning**" or "**Morning:** walk to..." does; "Morning trains are full" does not. So does "- **Morning:** walk to...",
+    but "- **Morning tip:** ..." is a tip."""
+    m = _PART.match(line)
+    if m and m["dash"] and (m.group(3).strip() or "**" not in line[:6]):
+        m = None
+    if not m or not ("**" in line[:6] or line.lstrip().startswith("#") or not (m.group(3) + m.group(4)).strip()):
+        return None
+    word = m.group(2)
+    when = f"{word}{m.group(3).rstrip(' .,-—–')}".strip()
+    return when[0].upper() + when[1:], "afternoon" if "afternoon" in word.lower() else next((k for w, k in _KINDS if w in word.lower()), ""), m.group(4)
+
+
 def plan_parts(text: str) -> dict:
     """One day of a trip plan as a timeline: its headline, its parts (morning, afternoon, evening, ...) and the
     places in it with their spots on the map, numbered in the order they come up. A day that is written another way
@@ -218,16 +232,9 @@ def plan_parts(text: str) -> dict:
     for line in lines[1:]:
         if line.strip() in ("---", "***", "___"):
             continue
-        m = _PART.match(line)
-        # "**Morning**" or "**Morning:** walk to..." starts a part; "Morning trains are full" does not.
-        # So does "- **Morning:** walk to...", but "- **Morning tip:** ..." is a tip.
-        if m and m["dash"] and (m.group(3).strip() or "**" not in line[:6]):
-            m = None
-        if m and ("**" in line[:6] or line.lstrip().startswith("#") or not (m.group(3) + m.group(4)).strip()):
-            word, rest = m.group(2), m.group(4)
-            when = f"{word}{m.group(3).rstrip(' .,-—–')}".strip()
-            kind = "afternoon" if "afternoon" in word.lower() else next((k for w, k in _KINDS if w in word.lower()), "")
-            parts.append({"when": when[0].upper() + when[1:], "kind": kind, "lines": [rest] if rest else []})
+        head_ = part_head(line)
+        if head_ is not None:
+            parts.append({"when": head_[0], "kind": head_[1], "lines": [head_[2]] if head_[2] else []})
         else:
             parts[-1]["lines"].append(line)
     out, places, seen = [], [], {}

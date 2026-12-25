@@ -1,6 +1,6 @@
 # NineS: progress
 
-**Current version:** 5.4.0 (run 31). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
+**Current version:** 5.5.0 (run 32). Updated every run. History: `ITERATION_LOG.md`; notes: `docs/CHANGES_*.md`.
 
 ## The plan
 Run 1: a native desktop program in front of the tested engine. Later runs: look at every screen with fresh eyes, pick what
@@ -60,6 +60,7 @@ Coordinator and Planner (order of work), Product Designer and Creative Director 
 | 29 | 5.2.0 | text and buttons in four sizes for the whole window, smallest height 580 | 1006 passed |
 | 30 | 5.3.0 | the iPhone page rebuilt: today's plan, costs, notes, works without a signal | 1019 passed |
 | 31 | 5.4.0 | the phrasebook on the iPhone page, readable without a signal | 1021 passed |
+| 32 | 5.5.0 | a trip's plan can be changed by hand, with one Undo | 1034 passed |
 
 ## Open problems
 - Phone photos (digests since 2.11.0, the Photos page since 3.6.0) stay empty until the owner allows it on the Mac: System

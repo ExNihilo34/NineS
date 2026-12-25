@@ -102,6 +102,7 @@ Item {
                                     Layout.topMargin: 6
                                     Btn { small: true; kind: "primary"; text: "Directions"; glyph: "\uE8F0"; onClicked: Shell.openLink("https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(row.p.address ? row.p.name + ", " + row.p.address : row.p.lat.toFixed(6) + "," + row.p.lon.toFixed(6))) }
                                     Btn { small: true; text: row.p.been ? "Not yet" : "Been there"; glyph: "\uE73E"; enabled: Api.on; onClicked: page.app.changeKept(row.p.id, { been: !row.p.been }) }
+                                    IconBtn { visible: page.app.tripNear(row.p); size: 30; glyph: "\uE787"; tip: "Put it in the trip's plan"; enabled: Api.on; onClicked: page.app.putIn.put(row.p) }
                                     IconBtn { size: 30; glyph: "\uE8BD"; tip: "Ask about it"; enabled: Api.on; onClicked: page.hub.ask("Tell me about " + row.p.name + (row.p.address ? " (" + row.p.address + ")" : "") + ": what is it known for, and when is a good time to go?") }
                                     IconBtn { size: 30; glyph: "\uE74D"; tip: "Take it off the list"; enabled: Api.on; onClicked: page.app.unkeep(row.p.id) }
                                 }

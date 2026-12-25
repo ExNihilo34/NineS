@@ -63,6 +63,13 @@ Tiles come from OpenStreetMap under its tile rules: only what is in view, kept o
 at most 256 MB), an honest program name, the credit always visible. `NINES_TILE_URL` points at another server
 (`{z}/{x}/{y}`), `NINES_NO_TILES=1` turns the pictures off.
 
+## A plan changed by hand
+A trip's plan is one text, written by the model and read by `services/shapes.py` (`plan_parts`). Since 5.5.0 the traveler can put a
+place in, move one or take one out: `services/plan_edit.py` changes only the lines concerned, never asks a model, and says so when a
+place or day is gone. `trip_put`, `trip_move` and `trip_out` keep the plan before the change for one Undo, which is refused when the
+plan has changed since. The plan before the last rewrite ("Earlier plan") is a different thing and is not touched. `PutIn.qml` is the
+one question "which day, and when", used by Trips, a search and the kept places.
+
 ## The iPhone page is not the desktop
 `web/templates/app.html` (served at `/app`) is a page on the phone's home screen, reachable from the internet behind the private link. It never gets the
 desktop's actions. `services/phone.py` holds the only six things it may do; a new one goes there, with a test in `tests/unit/test_v530_phone.py` that

@@ -204,6 +204,7 @@ Item {
                                 Btn { small: true; kind: "primary"; text: "Directions"; glyph: "\uE8F0"; onClicked: Shell.openLink(row.modelData.directions) }
                                 Btn { small: true; text: row.saved ? "Kept" : "Keep"; glyph: row.saved ? "\uE735" : "\uE734"; enabled: Api.on; Accessible.name: row.saved ? "Take it off your list" : "Keep it for later"; onClicked: row.star() }
                                 Btn { small: true; text: "Ask"; glyph: "\uE8BD"; enabled: Api.on; onClicked: page.hub.ask("Tell me about " + row.modelData.name + (row.modelData.address ? " (" + row.modelData.address + ")" : "") + ": what is it known for, and is it right for me now?") }
+                                IconBtn { visible: page.app.tripNear(row.modelData); size: 30; glyph: "\uE787"; tip: "Put it in the trip's plan"; enabled: Api.on; onClicked: page.app.putIn.put(row.modelData) }
                                 IconBtn { size: 30; glyph: "\uE8C8"; tip: "Copy name and address"; onClicked: Shell.copy(row.modelData.name + (row.modelData.address ? ", " + row.modelData.address : ""), "Copied") }
                             }
                         }
