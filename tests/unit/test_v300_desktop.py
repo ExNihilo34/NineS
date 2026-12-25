@@ -148,6 +148,9 @@ def test_the_whole_window_opens_every_page_without_a_complaint(app, tmp_path):
                 QQmlExpression(engine.contextForObject(win), win, f"open('{page}')").evaluate()
                 spin(app, lambda: False, 0.15)
                 assert win.property("page") == where, page
+            for tab in ("health", "news", "learned", "room", "window", "phone", "Searches", "words"):       # 5.8.0: one part at a time
+                QQmlExpression(engine.contextForObject(win), win, f"open('nines', {{ tab: '{tab}', at: 'result_count' }})").evaluate()
+                spin(app, lambda: False, 0.1)
         noise = [m for m in desk.QML_MESSAGES if "font" not in m.lower()]
         assert not noise, "\n".join(noise)
         win.close()

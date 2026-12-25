@@ -276,3 +276,9 @@ and one ease-of-use upgrade. Read the newest entry and "Ideas for next time" bef
 - Ease-of-use upgrade: from three steps in Discord to one tap; kept places in the pocket.
 - Tests: 1050 passed.
 
+## 5.8.0 (2026-12-24)
+- Goal: find and change any setting in two clicks.
+- Look upgrade: one calm list with the state on the right, no boxes inside boxes.
+- Ease-of-use upgrade: the state of everything at a glance; settings in Ctrl+K.
+- Tests: 1053 passed.
+

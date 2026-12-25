@@ -402,6 +402,12 @@ WHATS_NEW = {
         '• **Kept** shows the places you like, sorted by how far they are from you. That works without a signal, too.\n'
         "• Touch the star beside a place to keep it. It is on the PC's map a moment later."
     ),
+    "5.8.0": (
+        '🆕 **5.8.0**: a tidy page for NineS itself.\n'
+        '• The NineS page is a list now: health, news, what it learned, and every group of settings. Each line says how it stands, such as "Dark, 100%" or "Everything works".\n'
+        '• Click a line and only that part opens beside it. No more scrolling past everything to reach one switch.\n'
+        '• **Ctrl+K finds a setting.** Type "radius" or "countdown" and it opens at the right line.'
+    ),
 }
 
 

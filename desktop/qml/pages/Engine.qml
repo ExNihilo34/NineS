@@ -13,7 +13,8 @@ Item {
     property string roomShow: "status"
     property bool reflecting: false
     function shown() { load() }
-    onTabChanged: load()
+    onTabChanged: { scroll.contentY = 0; load() }
+    component Part: Card { flat: true; pad: 0; Layout.fillWidth: true }
     Component.onCompleted: load()
     function load() {
         const quiet = m => {}
@@ -26,25 +27,23 @@ Item {
     Timer { interval: 20000; repeat: true; running: page.visible && page.app.visible; onTriggered: if (page.tab === "health") page.load() }
 
     Scroll {
+        id: scroll
         anchors.fill: parent
-        contentHeight: col.implicitHeight + 60
+        contentHeight: col.implicitHeight + 50
         ColumnLayout {
             id: col
-            x: 28; y: 6
-            width: Math.min(parent.width - 56, 1080)
-            spacing: 18
+            x: 28; y: 22
+            width: Math.min(parent.width - 56, 860)
+            spacing: 22
 
             // --- health ---
-            Card { visible: page.tab === "health" && !Api.on; Layout.fillWidth: true; Empty { Layout.fillWidth: true; Layout.margins: 14; glyph: "\uE7BA"; title: "NineS is not running"; text: "Start it with the button above. The check-up appears here a few seconds later." } }
-            Card {
+            Card { visible: page.tab === "health" && !Api.on; flat: true; pad: 0; Layout.fillWidth: true; Empty { Layout.fillWidth: true; Layout.margins: 14; glyph: "\uE7BA"; title: "NineS is not running"; text: "Start it with the button above. The check-up appears here a few seconds later." } }
+            Part {
                 visible: page.tab === "health" && Api.on && !!page.h
-                Layout.fillWidth: true
-                pad: 26
-                tint: page.h ? Theme.wash(page.h.check.level === "ok" ? Theme.good : page.h.check.level === "watch" ? Theme.warn : Theme.bad, 0.05) : "transparent"
                 RowLayout {
                     spacing: 18
                     Dot { size: 16; level: page.h ? page.h.check.level : "idle"; Layout.margins: 8 }
-                    ColumnLayout { spacing: 0; Txt { text: page.h ? page.h.check.title : ""; font.family: Theme.display; font.pixelSize: 25; font.weight: Font.DemiBold; Layout.fillWidth: true } Txt { text: page.h ? "Version " + page.h.version + ", running for " + Fmt.lasted(page.h.up / 60) : ""; soft: true } }
+                    ColumnLayout { spacing: 0; Txt { text: page.h ? page.h.check.title : ""; font.family: Theme.display; font.pixelSize: 30; font.weight: Font.DemiBold; font.letterSpacing: -0.5; Layout.fillWidth: true; Accessible.role: Accessible.Heading; Accessible.name: text } Txt { text: page.h ? "Version " + page.h.version + ", running for " + Fmt.lasted(page.h.up / 60) : ""; soft: true } }
                     Btn { small: true; text: "Restart"; glyph: "\uE777"; visible: !!page.h && page.h.can_restart; onClicked: again.open() }
                 }
                 Rectangle { Layout.fillWidth: true; height: 1; color: Theme.line }
@@ -58,14 +57,14 @@ Item {
                 visible: page.tab === "health" && Api.on && !!page.h
                 Layout.fillWidth: true
                 columns: page.width > 900 ? 2 : 1
-                columnSpacing: 16; rowSpacing: 18
-                Card {
-                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
+                columnSpacing: 40; rowSpacing: 22
+                Part {
+                    Layout.preferredWidth: 1; Layout.fillHeight: true
                     Heading { icon: "\uE81D"; title: "Location points, last 7 days" }
                     Bars { Layout.fillWidth: true; values: page.h ? page.h.numbers.pings_per_day : []; labels: page.h ? page.h.numbers.day_keys.map((k, i) => i === 6 ? "Today" : Fmt.weekday(k, 1)) : [] }
                 }
-                Card {
-                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
+                Part {
+                    Layout.preferredWidth: 1; Layout.fillHeight: true
                     Heading { icon: "\uE9D9"; title: "The week in numbers" }
                     GridLayout {
                         columns: 2; Layout.fillWidth: true; rowSpacing: 14; columnSpacing: 20
@@ -76,14 +75,14 @@ Item {
                     }
                 }
             }
-            Card {
+            Part {
                 visible: page.tab === "health" && Api.on
-                Layout.fillWidth: true
                 Heading { icon: "\uE943"; title: "Something bothering you?"; sub: "NineS reads its own log and drafts a change for you to review. It never changes its own code." }
                 RowLayout { spacing: 10; Field { id: focus; Layout.fillWidth: true; placeholderText: "What to look at (optional): slow replies, failed searches" } Btn { id: draft; text: "Draft a proposal"; onClicked: { busy = true; Api.call("propose", { focus: focus.text }, d => { busy = false; focus.clear(); proposal.file = d.file; proposal.body = d.text; proposal.open() }, m => { busy = false; page.app.toast(m, "bad") }) } } }
             }
 
             // --- news ---
+            Heading { visible: page.tab === "news"; big: true; title: "What's new"; sub: "Every version in plain words, the newest first." }
             Repeater {
                 model: page.tab === "news" && page.news ? page.news.notes : []
                 Card {
@@ -94,29 +93,26 @@ Item {
                     Layout.fillWidth: true
                     hoverable: !wide
                     onClicked: wide = true
-                    Heading { title: { const h = Shell.plain(note.modelData.headline); return h.charAt(0).toUpperCase() + h.slice(1) }
+                    Heading { title: { const h = Shell.plain(note.modelData.headline).replace(/^[^A-Za-z0-9]+/, "").replace(/^\d+\.\d+\.\d+: */, ""); return h.charAt(0).toUpperCase() + h.slice(1) }
                         sub: "Version " + note.modelData.version + (note.modelData.version === page.news.version ? ", the one you have" : ""); IconBtn { glyph: note.wide ? "\uE70E" : "\uE70D"; tip: note.wide ? "Fold" : "Read"; onClicked: note.wide = !note.wide } }
                     Rich { visible: note.wide; source: note.modelData.text; Layout.fillWidth: true }
                 }
             }
 
             // --- learned ---
-            Card {
+            Part {
                 visible: page.tab === "learned" && !!page.learned
-                Layout.fillWidth: true
-                Heading { icon: "\uEB52"; title: "What you like"; sub: page.learned && page.learned.reflection ? page.learned.reflection : ""; Btn { small: true; text: "Think it over now"; busy: page.reflecting; enabled: Api.on && !busy; onClicked: { page.reflecting = true; Api.call("reflect", {}, d => { page.reflecting = false; page.load(); page.app.toast(d.rules.length || d.words.length ? "Learned something new" : "Nothing new this time", "ok") }, m => { page.reflecting = false; page.app.toast(m, "bad") }) } } }
+                Heading { big: true; title: "What you like"; sub: page.learned && page.learned.reflection ? page.learned.reflection : ""; Btn { small: true; text: "Think it over now"; busy: page.reflecting; enabled: Api.on && !busy; onClicked: { page.reflecting = true; Api.call("reflect", {}, d => { page.reflecting = false; page.load(); page.app.toast(d.rules.length || d.words.length ? "Learned something new" : "Nothing new this time", "ok") }, m => { page.reflecting = false; page.app.toast(m, "bad") }) } } }
                 Repeater { model: page.learned ? page.learned.likes : []; RowLayout { required property string modelData; spacing: 12; Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 7; width: 6; height: 6; radius: 3; color: Theme.accent } Txt { text: Shell.plain(modelData); color: Theme.text2; Layout.fillWidth: true } } }
                 Txt { visible: !!page.learned && page.learned.likes.length === 0; text: "Still getting to know you."; soft: true }
             }
-            Card {
+            Part {
                 visible: page.tab === "learned" && !!page.learned
-                Layout.fillWidth: true
                 Heading { icon: "\uE8BD"; title: "How it talks to you" }
                 Repeater { model: page.learned ? page.learned.manner : []; RowLayout { required property string modelData; spacing: 12; Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 7; width: 6; height: 6; radius: 3; color: Theme.accent2 } Txt { text: Shell.plain(modelData); color: Theme.text2; Layout.fillWidth: true } } }
             }
-            Card {
+            Part {
                 visible: page.tab === "learned" && !!page.learned
-                Layout.fillWidth: true
                 Heading { icon: "\uE8FD"; title: "Rules it gave itself"; sub: "Take one off and NineS won't learn it again." }
                 Repeater { model: page.learned ? page.learned.rules : []; RowLayout { required property var modelData; spacing: 12; ColumnLayout { spacing: 1; Txt { text: modelData.text; Layout.fillWidth: true } Txt { visible: modelData.reason !== ""; text: modelData.reason; soft: true; font.pixelSize: 12; Layout.fillWidth: true } } IconBtn { glyph: "\uE74D"; tip: "Remove this rule"; onClicked: Api.call("rule_remove", { id: modelData.id }, () => page.load()) } } }
                 Txt { visible: !!page.learned && page.learned.rules.length === 0; text: "None yet."; soft: true }
@@ -124,10 +120,9 @@ Item {
             RowLayout { visible: page.tab === "learned" && !!page.learned; spacing: 10; Btn { small: true; kind: "danger"; text: "Forget what I like"; onClicked: { forget.what = "profile"; forget.open() } } Btn { small: true; kind: "danger"; text: "Remove all its rules"; onClicked: { forget.what = "rules"; forget.open() } } }
 
             // --- meeting room ---
-            Card {
+            Part {
                 visible: page.tab === "room"
-                Layout.fillWidth: true
-                Heading { icon: "\uE716"; title: "The agents' meeting room"; sub: "Where NineS and your other agents compare notes. Your location, trips and journal never go there." }
+                Heading { big: true; title: "The agents' meeting room"; sub: "Where NineS and your other agents compare notes. Your location, trips and journal never go there." }
                 Segmented { options: [{ key: "status", label: "Who's there" }, { key: "plans", label: "Plans" }, { key: "memory", label: "What NineS keeps in mind" }]; value: page.roomShow; onPicked: k => { page.roomShow = k; page.load() } }
                 Rich { source: page.room || ""; Layout.fillWidth: true }
             }

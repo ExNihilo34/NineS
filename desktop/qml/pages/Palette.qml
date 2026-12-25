@@ -36,12 +36,18 @@ Popup {
         { label: "What's new", hint: "Every version in plain words", glyph: "\uE735", run: () => app.open("engine", "news") },
         { label: "Connect my phone", hint: "Location page, app and OwnTracks", glyph: "\uE8EA", run: () => app.open("settings", "phone") },
         { label: "Larger or smaller text", hint: "The size of everything in the window", glyph: "\uE8D2", run: () => app.open("settings") },
+        { label: "What NineS learned about you", hint: "What you like, and its rules", glyph: "\uEB52", run: () => app.open("engine", "learned") },
         { label: Theme.dark ? "Light look" : "Dark look", hint: "Switch the colors", glyph: Theme.dark ? "\uE706" : "\uE708", run: () => { Theme.look = Theme.dark ? "light" : "dark"; Shell.setPref("look", Theme.look) } }]
     readonly property var found: {
         const q = box.text.trim().toLowerCase()
-        const hits = !q ? actions : actions.filter(a => q.split(/\s+/).every(w => (a.label + " " + a.hint).toLowerCase().includes(w)))
+        const hits = !q ? actions : actions.concat(knobs).filter(a => q.split(/\s+/).every(w => (a.label + " " + a.hint + " " + (a.under || "")).toLowerCase().includes(w)))
         return q ? hits.slice(0, mine.length ? 3 : 20).map(a => Object.assign({ part: "Do" }, a)).concat(mine).concat([{ part: "Or", label: "Ask NineS: " + box.text.trim(), hint: "Send it as a question", glyph: "\uE8BD", run: () => app.open("ask", { text: box.text.trim() }) },
                                 { label: "Find nearby: " + box.text.trim(), hint: "Search places around you", glyph: "\uE721", run: () => app.open("nearby", { what: box.text.trim() }) }]) : hits
+    }
+    // Every setting by its name. They only show once something is typed.
+    property var knobs: []
+    function loadKnobs() {
+        Api.call("settings", {}, d => knobs = d.settings.map(x => ({ label: x.label, under: x.help, hint: "Setting: " + String(x.shown).replace(/\*/g, ""), glyph: "\uE713", run: () => app.open("nines", { tab: x.section, at: x.key }) })), () => knobs = [])
     }
     // What is yours: places, journal, stops, trips, bookings, costs, phrases and answers.
     readonly property var kinds: ({ kept: ["Kept place", "\uE735"], trip: ["Trip", "\uE709"], booking: ["Booking", "\uE8EC"], cost: ["Cost", "\uE8C7"], plan: ["Trip plan", "\uE787"], journal: ["Journal", "\uE82D"],
@@ -61,7 +67,7 @@ Popup {
         }
     }
     function choose(i) { const a = found[i]; if (!a) return; const job = a.run; pal.close(); job() }
-    onOpened: { box.clear(); mine = []; at = 0; box.forceActiveFocus() }
+    onOpened: { loadKnobs(); box.clear(); mine = []; at = 0; box.forceActiveFocus() }
     enter: Transition { ParallelAnimation { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.fast } NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: Theme.medium; easing.type: Easing.OutCubic } } }
     exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Theme.fast } }
     Overlay.modal: Rectangle { color: Theme.dark ? "#a0050912" : "#55203050" }

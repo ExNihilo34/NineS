@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.FIX. Full notes for each release are in `docs/CHANGES_<version>.md`.
 
+## 5.8.0
+The NineS page became a list that shows how each thing stands, with one part open beside it.
+- Full notes: `docs/CHANGES_5.8.0.md`.
+
 ## 5.7.0
 The iPhone page finds what is around, and carries the kept places.
 - Full notes: `docs/CHANGES_5.7.0.md`.

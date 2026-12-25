@@ -3,17 +3,22 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import NineS
 
+// The settings, one part at a time: "window", "phone", "words", or the name of a section NineS sends.
 Item {
     id: page
     property var app
+    property string part: "window"
+    property string at: ""                                // the setting to point at, found with Ctrl+K
     property var s: null
     property var words: null
     property var phone: null
     property var kinds: []
     property string tried: ""
+    readonly property var titles: ({ "Notes I send by myself": "Notes it sends by itself" })
+    readonly property var about: ({ "Searches": "How far to look, and how many places to show.", "Briefings": "A short report when you arrive somewhere new.",
+                                    "Notes I send by myself": "What NineS may tell you on Discord without being asked.", "Thinking": "What writes NineS's words." })
     readonly property var sections: s ? s.settings.reduce((a, x) => { if (!a.includes(x.section)) a.push(x.section); return a }, []) : []
-    function receive(q) { if (q === "phone") { load(); reveal.start() } }
-    Timer { id: reveal; interval: 250; onTriggered: scroll.contentY = Math.min(scroll.contentHeight - scroll.height, phoneCard.y) }
+    onPartChanged: scroll.contentY = 0
     function shown() { load() }
     Component.onCompleted: load()
     Connections { target: Api; function onOnChanged() { page.load() } }
@@ -25,23 +30,46 @@ Item {
     }
     function set(key, value) { Api.call("setting_set", { key: key, value: value }, d => load(), m => { app.toast(m, "bad"); load() }) }
 
-    component Line: RowLayout { Layout.fillWidth: true; spacing: 16; property string name; property string hint; property bool changed: false; property string key: ""
-        ColumnLayout { spacing: 1; Txt { text: name; font.weight: Font.DemiBold; Layout.fillWidth: true } Txt { visible: hint !== ""; text: hint; soft: true; font.pixelSize: 13; Layout.fillWidth: true } }
-        IconBtn { visible: changed; size: 28; glyph: "\uE7A7"; tip: "Back to the default"; onClicked: Api.call("setting_reset", { key: key }, () => page.load()) } }
+    component Part: Card { flat: true; pad: 0; gap: 0; Layout.fillWidth: true }
+    component Line: Rectangle {                           // one setting: what it is, and on the right what it is set to
+        id: row
+        property string name
+        property string hint
+        property bool changed: false
+        property string key: ""
+        default property alias extra: right.data
+        Layout.fillWidth: true
+        implicitHeight: Math.max(64, words.implicitHeight + 22)
+        radius: 12
+        color: page.at !== "" && page.at === key ? Theme.wash(Theme.accent, 0.16) : "transparent"
+        RowLayout {
+            anchors { fill: parent; leftMargin: row.color.a > 0 ? 14 : 0; rightMargin: anchors.leftMargin }
+            spacing: 16
+            ColumnLayout {
+                id: words
+                spacing: 1
+                Txt { text: row.name; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                Txt { visible: row.hint !== ""; text: row.hint; soft: true; font.pixelSize: 13; Layout.fillWidth: true }
+            }
+            IconBtn { visible: row.changed; size: 28; glyph: "\uE7A7"; tip: "Back to the default"; onClicked: Api.call("setting_reset", { key: row.key }, () => page.load()) }
+            RowLayout { id: right; spacing: 8 }
+        }
+        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.line }
+    }
 
     Scroll {
         id: scroll
         anchors.fill: parent
-        contentHeight: col.implicitHeight + 60
+        contentHeight: col.implicitHeight + 50
         ColumnLayout {
             id: col
-            x: 28; y: 6
-            width: Math.min(parent.width - 56, 1080)
+            x: 28; y: 22
+            width: Math.min(parent.width - 56, 860)
             spacing: 18
 
-            Card {
-                Layout.fillWidth: true
-                Heading { icon: "\uE790"; title: "This window" }
+            Part {
+                visible: page.part === "window"
+                Heading { big: true; title: "This window"; sub: "How NineS looks on this PC."; Layout.bottomMargin: 10 }
                 Line { name: "Look"; hint: "Follow Windows, or always one or the other"; Segmented { options: [{ key: "system", label: "Windows" }, { key: "dark", label: "Dark" }, { key: "light", label: "Light" }]; value: Theme.look; onPicked: k => { Theme.look = k; Shell.setPref("look", k) } } }
                 Line {
                     id: sizing
@@ -56,14 +84,13 @@ Item {
                 Line { name: "On your desktop"; hint: "Puts a NineS shortcut there"; Btn { small: true; text: "Add shortcut"; glyph: "\uE718"; onClicked: Shell.addToDesktop() } }
             }
 
-            Card { visible: !Api.on; Layout.fillWidth: true; Empty { Layout.fillWidth: true; Layout.margins: 12; glyph: "\uE713"; title: "The rest needs NineS running"; text: "Start it with the button above, and its settings appear here." } }
+            Card { visible: !Api.on && page.part !== "window"; flat: true; pad: 0; Layout.fillWidth: true; Empty { Layout.fillWidth: true; Layout.margins: 12; glyph: "\uE713"; title: "The rest needs NineS running"; text: "Start it with the button above, and its settings appear here." } }
 
-            Card {
-                id: phoneCard
-                visible: Api.on
-                Layout.fillWidth: true
-                Heading { icon: "\uE8EA"; title: "Your phone"; sub: page.phone && page.phone.last ? "Last heard from it " + Fmt.ago(page.phone.last.recorded_at, Fmt.tick) : "How NineS knows where you are"; Btn { small: true; text: page.phone ? "Hide the links" : "Show the links"; onClicked: { if (page.phone) page.phone = null; else Api.call("phone", {}, d => page.phone = d) } } }
-                Txt { visible: !!page.phone; text: "These links are private: anyone who has one can send locations as you. Scan the code with your own phone's camera, or copy the link."; color: Theme.warn; font.pixelSize: 13; Layout.fillWidth: true }
+            Part {
+                visible: Api.on && page.part === "phone"
+                Heading { big: true; Layout.bottomMargin: 14; title: "Your phone"; sub: page.phone && page.phone.last ? "Last heard from it " + Fmt.ago(page.phone.last.recorded_at, Fmt.tick) : "How NineS knows where you are"; Btn { small: true; text: page.phone ? "Hide the links" : "Show the links"; onClicked: { if (page.phone) page.phone = null; else Api.call("phone", {}, d => page.phone = d) } } }
+                Txt { visible: !!page.phone; text: "These links are private: anyone who has one can send locations as you. Scan the code with your own phone's camera, or copy the link."; color: Theme.warn; font.pixelSize: 13; Layout.fillWidth: true; Layout.bottomMargin: 8 }
+                Txt { visible: !page.phone; text: "The iPhone app, the location page and OwnTracks each have a private link. Show them when your phone is in your hand."; color: Theme.text2; Layout.fillWidth: true }
                 Repeater {
                     model: page.phone ? [["The iPhone app", "Open it in Safari, then Share, Add to Home Screen", page.phone.app], ["Location page", "Sends where you are while it is open", page.phone.page], ["OwnTracks address", "In OwnTracks: Settings, Mode HTTP, paste it as the URL. It keeps sending by itself", page.phone.owntracks], ["Status page", "Is NineS OK? From anywhere", page.phone.status]] : []
                     Line { required property var modelData; name: modelData[0]; hint: modelData[1]; Btn { small: true; text: "Scan"; glyph: "\uED14"; onClicked: scan.show(modelData[0], modelData[1], modelData[2]) } Btn { small: true; text: "Copy link"; glyph: "\uE8C8"; onClicked: Shell.copy(modelData[2], "Link copied. Treat it like a password.") } }
@@ -72,12 +99,12 @@ Item {
 
             Repeater {
                 model: Api.on ? page.sections : []
-                Card {
+                Part {
                     id: sec
                     required property string modelData
                     required property int index
-                    Layout.fillWidth: true
-                    Heading { icon: ["\uE721", "\uE707", "\uE715", "\uE8D2", "\uE713"][Math.min(4, sec.index)]; title: sec.modelData }
+                    visible: page.part === modelData
+                    Heading { big: true; title: page.titles[sec.modelData] || sec.modelData; sub: page.about[sec.modelData] || ""; Layout.bottomMargin: 10 }
                     Line { visible: sec.index === 1; name: "Briefings by themselves"; hint: "A short report on Discord when you settle somewhere new"; Toggle { name: "Briefings by themselves"; on: page.s ? page.s.proactive : false; onFlipped: to => Api.call("proactive", { on: to }, () => page.load()) } }
                     Repeater {
                         model: page.s ? page.s.settings.filter(x => x.section === sec.modelData) : []
@@ -95,14 +122,14 @@ Item {
                             }
                         }
                     }
-                    Txt { visible: sec.modelData === "Thinking" && !!page.s && page.s.writer === "Oracle"; text: "Oracle, on your Mac, writes NineS's words now. The two models above only step in when Oracle can't be reached."; soft: true; font.pixelSize: 13; Layout.fillWidth: true }
+                    Txt { visible: sec.modelData === "Thinking" && !!page.s && page.s.writer === "Oracle"; text: "Oracle, on your Mac, writes NineS's words now. The two models above only step in when Oracle can't be reached."; soft: true; font.pixelSize: 13; Layout.fillWidth: true; Layout.topMargin: 14 }
                 }
             }
 
-            Card {
-                visible: Api.on && !!page.words
-                Layout.fillWidth: true
-                Heading { icon: "\uE8D2"; title: "Your words for places"; sub: "Teach NineS what you mean: “boba” can count as a cafe." }
+            Part {
+                visible: Api.on && !!page.words && page.part === "words"
+                gap: 14
+                Heading { big: true; title: "Your words for places"; sub: "Teach NineS what you mean: “boba” can count as a cafe." }
                 Flow {
                     visible: !!page.words && (page.words.words.length > 0 || page.words.off.length > 0)
                     Layout.fillWidth: true; spacing: 8
